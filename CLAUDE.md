@@ -1,0 +1,94 @@
+# msieve-polyselect
+
+A standalone GPU polynomial selector for GNFS, degree 5, in one executable. It runs
+stage 1 (Kleinjung collision search), size optimization (sopt), seed selection, root
+optimization (ropt), and scoring, and writes `best.poly`. It is being extracted from
+`/home/kylea/msieve-s`, where today the work is spread over msieve, CADO-NFS, separate
+CUDA tools and a Python driver.
+
+Read these first:
+
+- `STANDALONE_PLAN.md`: goals, definition of done, milestones and their parity gates,
+  open questions, status log.
+- `SOURCE_MAP.md`: what the current production pipeline does step by step, which files
+  to port from msieve-s, every CADO call on the production path, what to leave behind,
+  and the golden fixtures.
+
+## Ground rules
+
+- **Parity before improvement.** Port the validated numerical code; don't re-derive it.
+  Each ported module must reproduce msieve-s outputs bit for bit on the golden fixtures
+  before it is simplified or optimized. Speedups are a later, separate step, measured
+  against the ported version.
+- **msieve-s is the reference, not a dependency.** Building and running this project
+  must not need msieve-s, CADO-NFS or Python. Parity tests compare against golden files.
+  Small ones are committed under `fixtures/`; large ones are referenced by path and
+  sha256. Running msieve-s code is only for regenerating a golden file. Treat its build
+  outputs and `stage23_gpu/runs/` directories as read-only.
+- **Goldens come only from this machine's CADO build.** Backups from the user's other
+  machine were made with a newer CADO sopt, and about 10% of their sopt results differ.
+- **Only the production path comes here.** Experimental options stay in msieve-s:
+  residue classes, u-scan basins, alpha-screen and trace-cell. One moves here only after
+  it wins a test sieve there.
+- **No silent drops.** Any GPU path that can fail (overflow, recursion cap, non-finite
+  value) needs an exact GMP host path in this tree. Any fixed-capacity buffer (stage 1's
+  found array, the collision engine's buffers) must detect overflow and replay the work.
+  Fallback and replay counts are logged. A result logged as partial still counts as a
+  drop. One example is the reference's `partial_murphy_searches`; the port uses the host
+  path for those cells instead.
+- **Rankings go through a named ordering policy** (`STANDALONE_PLAN.md`, "Ordering
+  policies"). `legacy-v1` reproduces the reference's text quantization and tie order.
+  `canonical-v1` has no input-order dependence. Within a policy, the same input and
+  config give byte-identical outputs regardless of thread count, launch size, batch
+  boundaries or hit arrival order.
+- **Floating point.** CADO's C code is unfused, but `double_poly.cpp` uses fma (Horner,
+  false position). Matching it needs `-ffp-contract=off` / `--fmad=false` plus explicit
+  `fma()` where CADO fuses. `include/host_log.h` in msieve-s reproduces the host's `log`.
+- **Licence.** LGPL-2.1, because sopt, alpha and MurphyE are ported from CADO-NFS (as
+  `msieve-s/stage23_gpu` already is). The msieve-derived stage 1 is public domain.
+
+## Machine (WSL2, one RTX 5070, sm_120, CUDA 12.8)
+
+- **Check that the GPU is free in the same command as every GPU run:**
+  `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader`.
+  The user's `ecm_client.py` runs `ecm -gpu` unannounced. They may also have a live
+  polyselect running (`pgrep -af msieve`) or sievers.
+- Bound kernel launches. The existing tools do it two ways:
+  - `s23_ropt -launch 30` caps each launch at about 2^30 cells, subject to minimum
+    batching. It is a size, not a time (default 32).
+  - `s23_sopt -slice 10` is a time slice in seconds.
+
+  Windows TDR is 60 s, but long launches still lag the desktop. Run at most two
+  concurrent GPU workers; four freeze the desktop even with short launches.
+- Never `pkill -f` or `kill $(pgrep -f ...)`, because they hit the harness's shell
+  wrappers. Use run_in_background with TaskStop, or the PID from `$!`.
+- Never `find /`. Search inside the project, or use pkg-config or `dpkg -L`.
+- Try new settings one run at a time, never with `xargs -P`. Nine parallel s23_ropt runs
+  once OOM-crashed WSL. Keep long-run data in the project, not /tmp.
+- Under WSL2, `steady_clock`/`CLOCK_MONOTONIC` runs 3–5% fast, so time benchmarks with
+  the wall clock (`date`, `/usr/bin/time`). The first CUDA context can take 10+ s, so
+  time kernels after it exists. A/B timing means at least five interleaved pairs.
+- Never run polyselect concurrently with CUDA linear algebra (VRAM).
+- ncu works (counters enabled in the Windows NVIDIA Control Panel). Use `--set basic` on
+  sm_120.
+- The CPU is often busy with the user's sievers. Stage 1's host thread is sensitive to
+  CPU contention, so check hits/s before comparing anything per hour.
+
+## Reference tree
+
+- `/home/kylea/msieve-s`: the msieve fork, `stage23_gpu/` (GPU sopt/ropt tools),
+  `stage23_bench/` (tools and data), and `scripts/gpu_pipeline.py` (the current driver).
+  - Build msieve with `make CUDA=120 all`, running `make clean` first when switching
+    compute capability.
+  - Build the GPU tools with `make -C stage23_gpu s23_sopt s23_ropt CUDA=120`. They find
+    CADO through `nfs_config.ini`.
+- Design history, all in msieve-s:
+  - `GPU_STAGE23_PLAN.md`: sopt/ropt design, known problems, results.
+  - `ROPT_OPTIMIZATION_PLAN.md`
+  - `POLYSELECT_OPTIMIZATION_NOTES.md`: stage 1 profiling and the Gerbicz engine.
+  - `TWO_LEVEL_SCATTER_PLAN.md` and `FUSED_TRANS_SCATTER_PLAN.md`
+- Test sieving (the judge of polynomial quality): `~/code/cuda-sieve/bench/testsieve.sh`.
+  It stays external.
+- Claude memory from msieve-s sessions is in `~/.claude/projects/-home-kylea-msieve-s/memory/`
+  (index in `MEMORY.md`). Read the entries for an area before working on it, and check
+  them against the code before relying on them.

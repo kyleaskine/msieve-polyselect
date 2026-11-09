@@ -1,0 +1,180 @@
+# Source map: what to port from msieve-s
+
+Paths are relative to `/home/kylea/msieve-s` unless absolute. Line counts are as of
+2026-11-09. Check them against the code before relying on them, because msieve-s is still
+changing.
+
+## 1. The production pipeline today
+
+The user runs stage 1 as `./msieve -np1 -nps "min_coeff=… max_coeff=… collengine=gerbicz …"`,
+which writes `msieve.dat.ms`. In this fork `-nps` skips msieve's own size optimization:
+`gnfs/poly/stage2/stage2.c:234-248` runs `pol_expand` and then writes the raw polynomial
+and returns. `optimize_initial` and everything after it is dead code. The only filter
+into `.ms` is `pol_expand`'s `|c_{d-2}|` bound (stage1_norm).
+
+Stage 2/3 is `nfs_optimize.sh --gpu …`, which calls `scripts/gpu_pipeline.py`. The
+settings below are production, from `stage23_gpu/runs/20261103_new_jobs/c194/settings.json`.
+`--params`, `-lattice` and `-qband` are not constants: each job takes them from its
+sieve profile (see after the table).
+
+Every row is passed through `normalize_row` (`stage23_bench/tools/final_scoring.py:18`)
+before scoring (`gpu_pipeline.py:727`, and again at `:797` in final validation). It
+divides the content out of the algebraic coefficients and records it as
+`source_content`. Dedupe therefore works on the content-free polynomial plus skew, and
+`finalists.poly` prints `source_content`.
+
+| # | step | what it does | tool |
+|---|---|---|---|
+| 1 | raw | Dedupe by CADO-format text, keeping the first occurrence in input order. One n only. | python + sqlite |
+| 2 | sopt_e0 | `s23_sopt -sopteffort 0 -t 8 -dev 0 -slice 10` on every unique poly. Prints each pair with CADO's expected stats. | s23_sopt (+CADO) |
+| 3 | index_e0 | sqlite index `ORDER BY expe, id`, where expe is exp_E **parsed from text, 2 decimals** and id is input order. | python |
+| 4 | select_inputs | The top `extract`=1000 by (exp_E, input order). | python |
+| 5 | resopt | `s23_sopt -sopteffort 50` on those 1000. Its input is each poly's **raw** stage 1 text (the `raw` column, `gpu_pipeline.py:479`), not its e0 output. | s23_sopt |
+| 6 | seeds | Sort the resopt output by (exp_E 2-dec, `polyfmt.msieve_ms_line()` text) (`gpu_pipeline.py:492`) and take the top `seeds`=300. The line is rebuilt from the resopt output as `c5 … c0 Y1 Y0 proj exp_E 0`, with proj and exp_E `%.2f`. It is compared as a Python string in byte order, so signed numbers compare as text, not numerically. For each seed, add content-derived seeds `_dN` (`stage23_bench/tools/content_seeds.py`): f' = (f + (u0 x + v0) g)/d. | python |
+| 7 | breadth | Per seed: `s23_ropt -poly S -search -budget 3 -maxcells 2e11 -aw 1.3 -rerank 4096 -top 3 -refine 200 -maxlines 1000 -umax 20000 -launch 30 -t 2 -refine-gpu -pool-out …`, 2 workers, batch size 16. `-refine 200` is `keep`: each search exports 200 polys, but only the first `score_top`=32 per search are scored (`gpu_pipeline.py:720`). C188 ran 317 breadth searches (300 seeds plus 17 `_dN`). | s23_ropt (+CADO alpha) |
+| 8 | score breadth | `cado_murphy -t 8 -K 4000 -Keval 16000 -Bf -Bg -area (from job params) -lattice … -qband … -nlat 32 -npts 2048 -latseed 0`. Lattice and qband are per job: C194 used `-lattice 17,32768 -qband 80e6,450e6,7`; C188 used `--params job:32,33,15,50000000 -lattice 15,16384 -qband 50000000,230000000,7`. | cado_murphy (CADO) |
+| 9 | depth | The best search of each of the top `depth_seeds`=16 distinct parent families, rerun with `-maxcells 6e12`, then scored as in 8. | s23_ropt, cado_murphy |
+| 10 | murphy | For the top `murphy_seeds`=4 families: replay the saved proxy pool (`-pool-in`) with `-murphy -Bf -Bg -area -murphy-points 16000 -murphy-eval-points 64000 -maxeval 384 -murphy-gpu`. Exit code 3 means some MurphyE cells failed and the rest were exported (`s23_ropt.cu:1680`, `ropt_batch.h:162`). Production runs batched and accepts 0 and 3 (`gpu_pipeline.py:584`, `:595`). The unbatched path also accepts 1 (`:694`), which only older frozen builds return for a partial result. See the plan's M3. | s23_ropt |
+| 11 | final | Finalists are the top `finalists`=32 unique rows of breadth plus depth, plus **every** murphy row. Murphy rows skip intermediate scoring (`gpu_pipeline.py:844-855`). Skew proposals with standard and job Murphy (`final_*_proposals`) are scored with lattice and qband switched off (`:805`). The final score then runs over the union of declared rows and proposals (348 rows on C188): `-K 16000 -Keval 256000 -nlat 256 -npts 4096 -latseed 2 -useskew`. | cado_murphy |
+| 12 | export | Exact resultant check, then `best.poly`, `finalists.poly`, `summary.json`, `report.txt`. | python |
+
+`--params job:lpbr,lpba,I,qmin` sets Bf, Bg and the area
+(`stage23_bench/tools/score_polys.py:76`, `derived`). The run directories record the
+`lattice` and `qband` values in `stage23_bench/data/gpu_pipeline/*.json` and `sieve_profiles.json`.
+
+**Quantization and tie order (the `legacy-v1` policy must reproduce all of it).** Every
+ranking uses values parsed back from text:
+
+| value | printed by | format | ranked at |
+|---|---|---|---|
+| exp_E (e0 and resopt) | CADO `cado_poly_fprintf_stats` | `%.2f` | `gpu_pipeline.py` `index_sopt` (sqlite `expe REAL`), `:492` |
+| lattice band score | `cado_murphy.cpp:479` | `%.6e` | `gpu_pipeline.py:755` (`score()`), then `leading_searches`, finalists |
+| MurphyE | `cado_murphy.cpp:479` | `%.6e` | the same, when not in lattice mode |
+| skew (score output) | `cado_murphy.cpp:479` | `%.17g` | read back as the configuration's skew |
+| skew (polynomial text) | Python `str(float)` in `cado_poly_text` (`polyfmt.py:204`) | shortest round-trip string; integers print as `1234.0`, exponent notation from 1e16 | dedupe key, pool files fed to `cado_murphy`, `best.poly`, `finalists.poly` |
+| finalist score | `gpu_pipeline.py:873` (`finalists.poly` header) | `%.12g` | reported only |
+| rel(q) per q point | `cado_murphy.cpp:479` | `%.4f` | reported only |
+
+A byte-identical `best.poly` needs a formatter that reproduces Python's float `repr`
+exactly. Neither `%.17g` nor bare `std::to_chars` does.
+
+- Step 4 breaks exp_E ties by input order (sqlite `ORDER BY expe, id`). Streaming
+  changes input order, which is why `canonical-v1` exists.
+- Step 6 breaks ties by `msieve_ms_line()` text rebuilt from the resopt output (not the
+  stage 1 `.ms` text), compared in byte order.
+- `score()` sorts with Python's stable sort on `-score`, so equal scores keep insertion
+  order.
+- `unique_rows` deduplicates by `cado_poly_text` of the normalized (content-free) row,
+  which includes skew when present. Final validation deliberately keeps the same
+  polynomial at different skews as separate configurations.
+- **Import is one parser.** `-nps` writes multiline `n:`/`c5:`…/`Y1:`/`Y0:` blocks, the same
+  key-value format as CADO raw polynomials, and one parser reads both. The step 1 dedupe
+  key orders the fields as n, Y0, Y1, c0…c5.
+
+## 2. CADO calls on the production path (all must go)
+
+| where | call | role | replacement |
+|---|---|---|---|
+| `stage23_gpu/tools/cado_io.c` (228 lines) | `cado_poly_*`, `mpz_poly_*` | read and print polynomials | own I/O |
+| `cio_print_pair` (`cado_io.c:203-224`) | `cado_poly_compute_expected_stats`, `cado_poly_fprintf_stats` | **exp_E, lognorm, alpha, proj, real roots for every e0 poly. exp_E is the seed key.** | own expected stats, matching exactly |
+| `s23_sopt.cu:530` | `cio_cado_sopt` (CADO `size_optimization`) | fallback for `SOPT_FAIL` (4 polys in 2.7M across C188/C180), and for everything if `host_log` doesn't match | own exact host sopt |
+| `s23_ropt.cu:1428` → `rs_exact_cell` → `include/rhost.h:93` | `cio_alpha_rot` (CADO `get_alpha`, content divided out) | rerank of 4096 candidates. The direct call at `:1425` runs only under the experimental `-alpha-screen`. | own alpha (affine+proj, B = 2000) |
+| ropt GPU refine/MurphyE host fallbacks | via `cio_alpha_rot`, `murphy_rank.cpp` | exact recheck when GPU arithmetic bails | own host alpha and MurphyE |
+| `stage23_gpu/tools/murphy_rank.cpp` (161 lines) | `get_alpha`, `polyselect_norms`, `MurphyE` | host MurphyE for ropt's murphy phase | own |
+| `stage23_bench/tools/cado_murphy.cpp` (540) + `murphy_search.h` (336) + `murphy_quadrature.h` | `MurphyE`, `get_alpha`, `dickman_rho` | every score step (8, 9, 11), including the `-lattice` band model | own; `murphy_rho.h` exists |
+| `stage23_gpu/tools/cado_io.h` | `cio_alpha_bound` | `get_alpha_bound()` = 2000 | constant |
+
+`cio_sopt_skew` is only a wrapper around our own `include/sopt_skew.h` (CADO's
+`sopt_get_skewness` reproduced in doubles), so it is not a CADO dependency.
+Reference-only uses (`-compare`, `test_*` against CADO) stay in msieve-s.
+
+## 3. Stage 2/3 code to port: `stage23_gpu/`
+
+The device code is `__host__ __device__` templates in `include/*.h`, so host tests run
+the same source the GPU runs. Keep that property.
+
+**sopt (`tools/s23_sopt.cu`, 617 lines: batching, slicing, OpenMP, output):**
+`sopt.h` 718, `sopt_lll.h` 113, `sopt_math.h` 18, `sopt_skew.h` 13, `lll_exact.h` 200,
+`mpint.h` 447 (fixed-width `Int<LL>`), `host_log.h` 426 + `tools/host_log_check.h` 119,
+`dpoly.h` 194, `norms.h` 135, `alpha_proj.h` 270 (CADO projective alpha, Hanrot
+`special_val0`, Bareiss discriminant), `hd.h` 30, `gmp_bridge.h` 29.
+Diagnostics only: `tools/sopt_trace.h`.
+
+**ropt (`tools/s23_ropt.cu`, 1719 long lines, 87 KB):**
+- Production path: `rseed.h` 32, `rsize.h` 541, `rblock.h` 96, `rsegment.h` 81,
+  `rpool.h` 83, `rhost.h` 97, `rprimes.h` 21, `rsieve.h` 342, `murphy_rho.h` 219,
+  `tools/rsieve_cuda.h` 210, `tools/murphy_cuda.h` 189, `tools/murphy_cell.h` 42,
+  `tools/ropt_batch.h` 163 (batched jobs and the event protocol), `tools/ropt_profile.h` 18,
+  `tools/murphy_rank.h` 52 (the interface to `murphy_rank.cpp`, which §2 replaces).
+- **Keep the `rscreen` code that full refinement uses.** `-refine-gpu` (production) runs
+  through `rs_screen_gpu(..., final_refine=true)` in `tools/rscreen_cuda.h` (243) and
+  `include/rscreen.h` (78). Only the `-alpha-screen` option is experimental.
+- Leave behind (experimental): `rclass.h` 125, `rclass_rank.h` 260, `rscan.h` 250,
+  `rtrace.h` 40, and the residue, classes, u-scan, trace-cell, alpha-screen and plan
+  branches of `s23_ropt.cu`. Its includes are at `s23_ropt.cu:153-188`.
+
+**Tests worth porting with the code:**
+`tests/test_mpint.cpp`, `test_lll.cpp` (cases from `tests/gen_cases.py`), `test_rsieve.cpp`,
+`test_rselect.cpp`, `test_host_log*.cpp/.cu`, `test_murphy_rho.cpp`,
+`test_murphy_integral.cpp`, `test_murphy_cell.cpp`, `test_murphy_cuda.cu`,
+`test_device.cu`, and `make test-rsieve-gpu`. The CADO references in them become golden
+files.
+
+## 4. Stage 1 code to port: msieve
+
+On the production path:
+- `gnfs/poly/stage1/stage1.c` 670, `stage1.h` 300 (`poly_search_t`, with a
+  `stage1_callback_t` interface that is the natural seam), `stage1_roots.c` 687,
+  `stage1_sieve_gpu.c` 2255, `stage1_core_gpu/stage1_core.cu` 716, `cuda_intrinsics.h`
+  359, `cpu_intrinsics.h` 163.
+  - `stage1_sieve_gpu.c` makes about 58 driver-API calls to 23 distinct functions,
+    including the deprecated `cuFuncSetBlockShape` and `cuLaunchGridAsync`.
+  - It only builds the engine library names: `cub/sort_engine.so` at :1668 and
+    `cub/collision_engine.so` at :1767, overridable with `colllib=`. The `dlopen`/`dlsym`
+    itself is in `common/util.c:541-576`.
+  - It loads `stage1_core.ptx` at :1825-1892, relative to the working directory.
+- `cub/collision_engine.cu` 1164 + `collision_engine.h` 73 + `collision_bucket.h` 40 (the
+  Gerbicz engine; `collengine=gerbicz`).
+- **A capacity drop to fix in the port:** `stage1_sieve_gpu.c:699-704` counts
+  found-array saturation (`found_saturated_batches`, printed by `collstats=1`). It then
+  clamps to `FOUND_ARRAY_SIZE - 1` and drops the rest. In May the measured headroom on
+  the engine's caps was 380–850×, so it probably never fires. It still needs detection
+  and replay, tested with tiny capacities.
+- `pol_expand` in `gnfs/poly/stage2/stage2.c`, and the parameter tables in
+  `gnfs/poly/poly_param.c` 210. Pieces of `poly.c` 225, `polyutil.c` 224 and
+  `poly_skew.c` 519 as needed.
+- msieve infrastructure, to replace rather than port: `msieve_obj` flags and logging,
+  `common/cuda_xface.c` 216, `common/thread.c` 625, `common/util.c:541-576` (engine
+  `dlopen`), savefile. Stage 1 is mostly GMP. Its msieve arithmetic is four single-word
+  modular helpers used in `stage1_roots.c` (`mp_modmul_1`, `mp_modinv_1`, `mp_expo_1`,
+  `mp_modsub_1`) plus one `mp_t` in `cpu_intrinsics.h:133`.
+- Audit controls for fixed-work parity: `stage1_audit.h` (`stage1_provenance=`,
+  `stage1_qmin=`, `stage1_qmax=`, `stage1_aprog=`), `stage1_audit_sha256.h`,
+  `stage23_bench/tools/stage1_provenance.py`.
+
+Leave behind: `stage1_sieve_cpu.c`, `cub/sort_engine.cu` (the parity reference),
+msieve stage 2 (`optimize*.c`, `root_sieve*.c`), and everything outside `gnfs/poly`.
+
+Kernel history worth reading before touching stage 1:
+- `POLYSELECT_OPTIMIZATION_NOTES.md`: the kernel table at coeff 420 (trans 37%,
+  scatter_roots and filter next).
+- The memory entry `project_gerbicz_bench_status.md`: every retired optimization line,
+  and why.
+
+## 5. Golden fixtures
+
+Small ones get committed to `fixtures/`. Large ones go in `fixtures/large/MANIFEST`
+(path + sha256), copied into `fixtures/large/` (gitignored) before the msieve-s run
+directories can move.
+
+| fixture | source | use |
+|---|---|---|
+| c146 sopt acceptance: 13,000 e0 references, 3,000 e50 (`top` set) | `stage23_bench/data/c146/sopt_sample.tsv.gz` (2.3 MB); `stage23_gpu/Makefile:230-246`, `stage23_bench/tools/sopt_compare.py` | M2 |
+| root-sieve polys | `RSIEVE_POLYS` in `stage23_gpu/Makefile:61`: c146/c161/c204/c168 winners and the c168 content seeds s0051/s0068 | M1, M3 |
+| C188 full run | `stage23_gpu/runs/20261106_new_jobs/c188/`: `inputs/source.raw` 718 MB, `preprocess/msieve.dat.deduped.ms` 686 MB, `preprocess/cado_sopt_unsorted.txt` 1.7 GB, `pipeline/`, `seeds/`, `breadth/`, `depth/`, `murphy/`, `scores/`, `results/` | M1–M4 |
+| C194 full run | `stage23_gpu/runs/20261103_new_jobs/c194/` (same layout) | M3, M4 |
+| C180 run | `stage23_gpu/runs/20261106_new_jobs/c180/` (fallback poly 1040095) | M2 |
+| sopt fallback polys | C188 deduped input indices 423956, 816790 and 829261; C180 index 1040095, 0-based in s23_sopt's input order (`total` starts at 0) | M2 |
+| stage 1 coeff 420 (C157 test number, deg 5) | **regenerate.** The May fingerprint (12,739 polys, md5 `ef7d7676…` after canonical record-sort) predates later stage 1 changes, and `profiling/msieve.gerbicz.dat.ms` is gone. N is in git history: `git show 3e8ee4e:worktodo.ini` (2026-05-26, the Gerbicz engine commit), the only 157-digit N `worktodo.ini` ever held, and contemporary with the May 24–26 profiling. N = `1644061684274690124286767583350561442368249170888538754522083737301227220933982770673388315052923055029604368272393930492824942994791875344456870684687976039`. Kept because the stage 1 profiling history (`POLYSELECT_OPTIMIZATION_NOTES.md`, coeffs 420 and 60060) uses it. A hit count near 12,739 confirms the N; small drift is expected from later stage 1 changes. | M5 |
+| exact alpha/exp_E dump | write a one-off CADO-linked dump tool in msieve-s (alpha and exp_E as `%a` hex doubles) over a fixed C188 sample | M1 |
+| test sieve results | `stage23_bench/data/*/testsieve_*`, `stage23_bench/tools/pair_testsieve.py` | M7 quality checks |
