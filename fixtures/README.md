@@ -1,0 +1,26 @@
+# Fixtures
+
+Golden files from msieve-s, the parity reference. `fixtures/reference_env.json`
+records the environment they came from: msieve-s revision and diff, executable hashes
+and build records, the CADO build, compilers, glibc, GMP, the CUDA driver, and the
+golden runs' commands. Bit-exactness is defined against that environment.
+
+Regenerate the record with `python3 -I tools/reference_env.py > fixtures/reference_env.json`.
+Refreeze with `python3 -I tools/freeze_fixtures.py`; reruns leave identical files alone.
+
+## Committed
+
+| path | what | source | gate |
+|---|---|---|---|
+| `c146/sopt_sample.tsv.gz`, `c146/n.txt` | sopt acceptance: 13,000 raw polys (10,000 `random`, 3,000 `top`) with effort-0 references, plus effort-50 references for the `top` set | `stage23_bench/data/c146/` | M2 |
+| `rsieve/` | the root-sieve test polys (`RSIEVE_POLYS` in `stage23_gpu/Makefile`), same relative paths as under `stage23_bench/data/` | `stage23_bench/data/` | M1, M3 |
+| `sopt_fallback/<run>_<index>.raw.poly` | the four polys s23_sopt sent to CADO ("port flagged it"); the record at that 0-based index of the run's `msieve.dat.deduped.ms` | C188 and C180 runs | M2 |
+| `sopt_fallback/<run>_<index>.sopt_e0.txt` | their effort-0 output pairs as printed in `cado_sopt_unsorted.txt` (the raw input echoed, then CADO's result and stats) | C188 and C180 runs | M2 |
+| `stage1/c157_420.canonical.ms.gz`, `stage1/c157_420.json` | GPU stage 1 hit set for a_d = 420 of the C157 test number, canonically sorted (a multiset: 12,739 records, 11,805 distinct), and its provenance. `tools/stage1_canonical.py` is the reference canonicalization | regenerated 2026-11-09 with current msieve-s; equals the May 2026 fingerprint | M5 |
+| `numeric/*.dump.tsv` and their inputs | CADO reference values as `%a` hex doubles: per-polynomial skews, lognorms, alphas, rotation-gain terms, exp_E and MurphyE; `dickman_rho` and `expected_alpha` grids. Column meanings are in `tools/reference/ref_dump.cpp` | `tools/reference/` (`make -C tools/reference dumps`) | M1 |
+| `reference_env.json` | the reference environment record | `tools/reference_env.py` | all |
+
+## Large (`fixtures/large/`, gitignored)
+
+`fixtures/large/README.md` describes the layout. `MANIFEST` and `SOURCES.tsv` are
+committed; `make check-fixtures` verifies every file against `MANIFEST`.

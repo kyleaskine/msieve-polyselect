@@ -1,0 +1,8 @@
+# ref_dump: CADO reference values, doubles as %a
+# alpha bound B = 2000, ALPHA_BOUND_SMALL = 100, NORM_MARGIN = 0x1.999999999999ap-3
+# skew recomputed (cado_poly_set_skewness_if_undefined)
+#index	nrroots	skew	L2_skew	lognorm	lognorm_at_L2_skew	alpha_f	alpha_g	alpha_proj_B	alpha_proj_100	alpha_affine_B	kmin0	kmax0	kmin1	kmax1	kmin2	kmax2	expected_alpha_logS	rotation_gain	exp_E
+0	5	0x1.d71bb08ac65fp+17	0x1.a0ed19e985333p+17	0x1.cf5deab8eb45dp+5	0x1.cf19de9cfc399p+5	-0x1.d6bd845d79773p+1	0x1.23d1cbd47ab51p-1	-0x1.4ab50a00071e5p+1	-0x1.4ab50a00071e5p+1	-0x1.1810f4bae4b2cp+0	-0x1.d03p+12	0x1.d03p+12	0x0p+0	0x0p+0	0x0p+0	0x0p+0	-0x1.a284edfea73f9p+1	-0x1.70369598f0c89p+2	0x1.a1571805cd2ccp+5
+1	5	0x1.ba722813e6b8fp+20	0x1.99cae3c6c6519p+20	0x1.ee3b48a0f182ap+5	0x1.ee13f38967f98p+5	-0x1.212d4f10fa9e5p+1	0x1.23d1cbd47ab51p-1	-0x1.7c28f02e04589p+1	-0x1.7c28f02e04589p+1	0x1.6bee847426e8ep-1	-0x1.2cdaep+21	0x1.2cdad8p+21	-0x1p+2	0x1p+2	0x0p+0	0x0p+0	-0x1.2616d2cf49f47p+2	-0x1.d75e7e197f53fp+2	0x1.b34f78ddc1982p+5
+2	3	0x1.39a815a45c93dp+18	0x1.dc0f718a24b3cp+17	0x1.e9ce9bc925f6ap+5	0x1.e92fb41406d95p+5	-0x1.3049385feabcp+1	0x1.23d1cbd47ab51p-1	-0x1.a4ac1505ac50fp+1	-0x1.a4ac1505ac50fp+1	0x1.d18b72970654p-1	-0x1.63a8p+13	0x1.63a8p+13	0x0p+0	0x0p+0	0x0p+0	0x0p+0	-0x1.ad1b787ab08a8p+1	-0x1.a27d6059c8076p+2	0x1.b57eefbdecf5bp+5
+3	5	0x1.cdbbbeb1fbae8p+19	0x1.aba2c59694f41p+19	0x1.ef29a3caade69p+5	0x1.ef024842db209p+5	-0x1.60e8cc9831fadp+1	0x1.23d1cbd47ab51p-1	-0x1.74fb0cdfb8c7bp+1	-0x1.74fb0cdfb8c7bp+1	0x1.412404786cd6cp-3	-0x1.199bcp+19	0x1.199bcp+19	-0x1p+0	0x1p+0	0x0p+0	0x0p+0	-0x1.0dbfd0e07ec8bp+2	-0x1.bb708a838e5fbp+2	0x1.b7bb927a3c1aap+5

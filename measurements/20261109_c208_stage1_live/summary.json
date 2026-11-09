@@ -1,0 +1,25 @@
+{
+ "pid": 1965097,
+ "seconds": 600.2,
+ "gpu_samples": 5861,
+ "gpu_util_mean": 88.6,
+ "gpu_util_median": 89.0,
+ "gpu_util_p10": 86.0,
+ "gpu_util_p90": 91.0,
+ "gpu_util_below_50_fraction": 0.0,
+ "mem_util_mean": 49.1,
+ "power_mean_w": 208.0,
+ "sm_clock_mean_mhz": 2902,
+ "thread_cpu_percent": {
+  "msieve 1965097": 0.0,
+  "cuda00002000009 1965098": 0.0,
+  "msieve 1965099": 0.0,
+  "msieve 1965102": 100.0,
+  "msieve 1965103": 0.0,
+  "cuda-EvtHandlr 1965104": 0.0,
+  "msieve 1965108": 0.0
+ },
+ "ms_bytes_appended": 1692553,
+ "hits_appended": 3524,
+ "hits_per_s": 5.872
+}

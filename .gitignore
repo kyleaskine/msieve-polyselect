@@ -1,0 +1,6 @@
+/build/
+/fixtures/large/*
+!/fixtures/large/MANIFEST
+!/fixtures/large/SOURCES.tsv
+!/fixtures/large/README.md
+__pycache__/

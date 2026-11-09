@@ -163,18 +163,22 @@ Kernel history worth reading before touching stage 1:
 
 ## 5. Golden fixtures
 
-Small ones get committed to `fixtures/`. Large ones go in `fixtures/large/MANIFEST`
-(path + sha256), copied into `fixtures/large/` (gitignored) before the msieve-s run
-directories can move.
+Frozen 2026-11-09 (`tools/freeze_fixtures.py`; layout and provenance in
+`fixtures/README.md`, `fixtures/large/README.md` and `fixtures/reference_env.json`).
+Small ones are committed under `fixtures/`. The run directories are mirrored into
+`fixtures/large/` (gitignored; `MANIFEST` and `SOURCES.tsv` committed; files of 64 MiB
+or more are hard links to the msieve-s files). `make check-fixtures` verifies them.
+All three runs used the same frozen s23_sopt, s23_ropt and cado_murphy, and those are
+byte-identical to the current msieve-s build outputs.
 
-| fixture | source | use |
-|---|---|---|
-| c146 sopt acceptance: 13,000 e0 references, 3,000 e50 (`top` set) | `stage23_bench/data/c146/sopt_sample.tsv.gz` (2.3 MB); `stage23_gpu/Makefile:230-246`, `stage23_bench/tools/sopt_compare.py` | M2 |
-| root-sieve polys | `RSIEVE_POLYS` in `stage23_gpu/Makefile:61`: c146/c161/c204/c168 winners and the c168 content seeds s0051/s0068 | M1, M3 |
-| C188 full run | `stage23_gpu/runs/20261106_new_jobs/c188/`: `inputs/source.raw` 718 MB, `preprocess/msieve.dat.deduped.ms` 686 MB, `preprocess/cado_sopt_unsorted.txt` 1.7 GB, `pipeline/`, `seeds/`, `breadth/`, `depth/`, `murphy/`, `scores/`, `results/` | M1–M4 |
-| C194 full run | `stage23_gpu/runs/20261103_new_jobs/c194/` (same layout) | M3, M4 |
-| C180 run | `stage23_gpu/runs/20261106_new_jobs/c180/` (fallback poly 1040095) | M2 |
-| sopt fallback polys | C188 deduped input indices 423956, 816790 and 829261; C180 index 1040095, 0-based in s23_sopt's input order (`total` starts at 0) | M2 |
-| stage 1 coeff 420 (C157 test number, deg 5) | **regenerate.** The May fingerprint (12,739 polys, md5 `ef7d7676…` after canonical record-sort) predates later stage 1 changes, and `profiling/msieve.gerbicz.dat.ms` is gone. N is in git history: `git show 3e8ee4e:worktodo.ini` (2026-05-26, the Gerbicz engine commit), the only 157-digit N `worktodo.ini` ever held, and contemporary with the May 24–26 profiling. N = `1644061684274690124286767583350561442368249170888538754522083737301227220933982770673388315052923055029604368272393930492824942994791875344456870684687976039`. Kept because the stage 1 profiling history (`POLYSELECT_OPTIMIZATION_NOTES.md`, coeffs 420 and 60060) uses it. A hit count near 12,739 confirms the N; small drift is expected from later stage 1 changes. | M5 |
-| exact alpha/exp_E dump | write a one-off CADO-linked dump tool in msieve-s (alpha and exp_E as `%a` hex doubles) over a fixed C188 sample | M1 |
-| test sieve results | `stage23_bench/data/*/testsieve_*`, `stage23_bench/tools/pair_testsieve.py` | M7 quality checks |
+| fixture | here | source | use |
+|---|---|---|---|
+| c146 sopt acceptance: 13,000 e0 references, 3,000 e50 (`top` set) | `fixtures/c146/` | `stage23_bench/data/c146/sopt_sample.tsv.gz` (2.3 MB); `stage23_gpu/Makefile:230-246`, `stage23_bench/tools/sopt_compare.py` | M2 |
+| root-sieve polys | `fixtures/rsieve/` | `RSIEVE_POLYS` in `stage23_gpu/Makefile:61`: c146/c161/c204/c168 winners and the c168 content seeds s0051/s0068 | M1, M3 |
+| C188 full run | `fixtures/large/c188/` | `stage23_gpu/runs/20261106_new_jobs/c188/`: `inputs/source.raw` 718 MB, `preprocess/msieve.dat.deduped.ms` 686 MB, `preprocess/cado_sopt_unsorted.txt` 1.7 GB, `pipeline/`, `seeds/`, `breadth/`, `depth/`, `murphy/`, `scores/`, `results/` | M1–M4 |
+| C194 full run | `fixtures/large/c194/` | `stage23_gpu/runs/20261103_new_jobs/c194/` (same layout) | M3, M4 |
+| C180 run | `fixtures/large/c180/` | `stage23_gpu/runs/20261106_new_jobs/c180/` (fallback poly 1040095) | M2 |
+| sopt fallback polys | `fixtures/sopt_fallback/` | C188 deduped input indices 423956, 816790 and 829261; C180 index 1040095, 0-based in s23_sopt's input order (`total` starts at 0). Each has its raw record and its e0 output pair; the freeze checks the echoed input against the record. | M2 |
+| stage 1 coeff 420 (C157 test number, deg 5) | `fixtures/stage1/`, raw run in `fixtures/large/stage1_c157_420/` | Regenerated 2026-11-09 with current msieve-s: 12,739 records (11,805 distinct), md5 `ef7d7676615235c41caa228698940511`, **identical to the May fingerprint**. Canonical form: blank-line-separated records sorted bytewise, each followed by one newline. N from `git show 3e8ee4e:worktodo.ini` (2026-05-26, the Gerbicz engine commit) = `1644061684274690124286767583350561442368249170888538754522083737301227220933982770673388315052923055029604368272393930492824942994791875344456870684687976039`. To rerun: put N in `worktodo.ini` in the work directory, because `-nps` takes a following command-line N as its own argument string. | M5 |
+| exact alpha/exp_E/MurphyE dump | `fixtures/numeric/`, made by `tools/reference/` | `ref_dump`, CADO-linked and outside the build and test path, prints `%a` hex doubles: per polynomial, skews, lognorms, alpha (f, g, projective at B = 2000 and 100, affine), `expected_growth`, `expected_alpha`, rotation gain, exp_E and CADO `MurphyE` at K = 1000/4000/16000/256000; plus `dickman_rho` and `expected_alpha` grids. Samples: 1,001 C188 e0 pairs (every 1563rd, with their printed stats lines), the four fallback polys, and the C188 and C194 final-validation rows at their declared skews. `verify_dumps.py` ties the dumps to the goldens: all 1,001 stats lines (`%.3f` skew, `%.2f` lognorm/exp_E/alpha/proj, real roots) and all 691 final rows' `MurphyE` (`%.6e`, K = 256000, against `scores/final.tsv`) reproduce exactly | M1 |
+| test sieve results | (not copied) | `stage23_bench/data/*/testsieve_*`, `stage23_bench/tools/pair_testsieve.py` | M7 quality checks |

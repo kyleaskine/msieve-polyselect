@@ -218,7 +218,8 @@ the frozen reference environment (M0). "Same score" isn't enough. Record the res
 the status log below.
 
 **M0: skeleton and reference freeze.**
-- `git init`, Makefile, test runner (`make test` host-only, `make test-gpu`).
+- Repository (the user makes the commits), Makefile, test runner (`make test` host-only,
+  `make test-gpu`).
 - Freeze the small goldens into `fixtures/`, and write the sha256 manifest for the large
   ones.
 - **Reference environment manifest.** Record:
@@ -236,13 +237,18 @@ the status log below.
 
   Bit-exactness is defined against this named environment: WSL2, this machine, sm_120.
   Any other environment needs its own gate.
-- **Generate the numerical dumps now**, before any porting: a one-off CADO-linked tool in
-  msieve-s that dumps alpha, exp_E and MurphyE as `%a` hex doubles over fixed samples.
-- **Clean-environment smoke test.** Build and run in a container or other environment
-  without CADO, msieve-s or python3. A source scan (`make check-standalone`) supplements
-  it but doesn't replace it.
+- **Generate the numerical dumps now**, before any porting: a one-off CADO-linked tool
+  that dumps alpha, exp_E and MurphyE as `%a` hex doubles over fixed samples. It lives
+  in this tree under `tools/reference/`, outside the build and test path, so msieve-s
+  stays untouched and the tool is versioned with the goldens it made.
+- **Clean-environment smoke test.** Build and run in an environment without CADO,
+  msieve-s or python3. `make check-clean-env` (`GPU=1` for the GPU tests) builds a copy
+  of the tree in a user and mount namespace that empties `~/msieve-s` and `~/cado-nfs`
+  and masks every python3 binary. Docker isn't usable here: the user can't reach its
+  socket, and the NVIDIA container toolkit isn't installed. A source scan
+  (`make check-standalone`) supplements it but doesn't replace it.
 - **Measure stage 1's spare GPU capacity** on a live run (open question 5). It decides how
-  much M6 is worth.
+  much M6 is worth. Done 2026-11-09 by passive sampling; the nsys timeline is still to do.
 
 **M1: polynomial core and scoring.**
 - Parse and print the CADO and msieve formats.
@@ -250,8 +256,12 @@ the status log below.
 - L2 skewness and lognorm.
 - Alpha:
   - CADO `get_alpha`, affine plus projective, primes up to `ALPHA_BOUND` = 2000.
-  - `get_alpha_projective`, B = 100.
-  - `expected_alpha`.
+  - `get_alpha_projective` at **both** bounds. The stats line's "proj" is
+    `get_alpha_projective(f, get_alpha_bound())`, B = 2000
+    (`cado_poly_compute_stats`), and it reaches the seed tie-break text through
+    `msieve_ms_line`. exp_E's rotation gain uses B = `ALPHA_BOUND_SMALL` = 100
+    (`expected_rotation_gain`).
+  - `expected_alpha`, `expected_growth` and `expected_rotation_gain`.
   - Extend msieve-s `include/alpha_proj.h`, which already ports Hanrot's `special_val0`,
     with an exact GMP host path past its recursion cap.
 - Expected stats as `cado_poly_compute_expected_stats` prints them.
@@ -260,8 +270,9 @@ the status log below.
 - The `legacy-v1` policy module.
 
 Gate:
-- The M0 dumps match as doubles.
-- The e0 stats lines for a fixed C188 sample match CADO's text exactly.
+- The M0 dumps (`fixtures/numeric/*.dump.tsv`) match bit for bit.
+- The e0 stats lines for the C188 sample (`fixtures/numeric/c188_e0_sample.txt`) match
+  CADO's text exactly, including "1 real root" in the singular.
 - `scores/*.tsv` of the C188 and C194 runs are reproduced from their `scores/*.poly`
   inputs.
 
@@ -332,11 +343,9 @@ Gate:
   engine: candidate and value-match buffers, the hash table, the match arena.
 
 Gate:
-- Regenerate the coeff 420 golden with current msieve-s first. The May md5 in
-  `POLYSELECT_OPTIMIZATION_NOTES.md` predates later stage 1 changes, and its file
-  `profiling/msieve.gerbicz.dat.ms` no longer exists. The C157's N comes from msieve-s
-  git history (`SOURCE_MAP.md` §5).
-- The canonically sorted hit set is identical.
+- The canonically sorted hit set for coeff 420 equals `fixtures/stage1/` (regenerated
+  2026-11-09 with current msieve-s, identical to the May fingerprint; `SOURCE_MAP.md` §5).
+  Stage 1 emits duplicate polys, so the comparison is of multisets.
 - A bounded fixed-work slice on a C19x also matches, using msieve-s's
   `stage1_qmin`/`stage1_qmax`/`stage1_aprog` audit controls.
 - **Forced saturation.** Test builds with tiny capacities produce the same hit sets as
@@ -361,6 +370,11 @@ Gate:
   formatting and I/O.
 
 **M7: kernel and pipeline work**, measured against M6. Candidates:
+- **Stage 1 host/GPU overlap.** On the live C208 the host thread was saturated and the
+  GPU idle about 11% of the time (open question 5). Double-buffer batches so the
+  found-array readback, candidate processing and next-batch setup run while the GPU
+  works. The upper bound is about 11% of stage 1 time, which is more than all of stage
+  2/3. Confirm with an nsys timeline first.
 - Stage 1 Option B: drop `gpu_root_array` and keep values in `bucket_storage`.
 - Sharing the GPU across stages.
 - ropt breadth and depth (1585 s, now the largest stage 2/3 cost).
@@ -398,9 +412,19 @@ Gate:
    or is the hit log enough?
 4. **Which compute capabilities should be embedded?** sm_120 covers the local 5070 and
    rented 5090s.
-5. **How much GPU does stage 1 leave idle?** Sample `nvidia-smi` utilization and run an
-   nsys timeline on a live production stage 1. The trans kernel showed GPU utilization in
-   the low to mid 80s (%) in May. It needs re-measuring on the current code.
+5. **How much GPU does stage 1 leave idle?** *Partly answered 2026-11-09*
+   (`measurements/20261109_c208_stage1_live/`). On a live C208 the GPU ran a kernel
+   88.6% of the time (p10–p90 86–91%) at 208 W of 250 W, while the stage 1 host thread
+   was at 100% of a core. The context uses blocking sync, so that is work, not spinning.
+   Hits came at 5.87/s.
+   - Streaming sopt e0 would need about 0.65% of the GPU, so GPU capacity doesn't limit
+     M6.
+   - But it can save at most about 2100 s against a stage 1 of about 64 h for a 1.36M
+     target, under 1% of time to best.poly.
+   - The bigger lever is the saturated host thread. Overlapping host work with GPU work
+     could gain up to about 11% in stage 1 (M7).
+
+   Still open: an nsys timeline of a short dedicated run, to see what fills the gaps.
 6. **Where will stage 1 usually run, rented or local?** On rented GPUs, streaming sopt
    spends rented time. Keep stage 1 and stage 2/3 separable regardless.
 
@@ -413,3 +437,6 @@ Gate:
 | 2026-11-09 | plan | second GPT review: ordered publication of a contiguous prefix plus `STOP` record, `hits.log` as the backlog store with `E0_DONE` recovery, the ~400 s treated as a measured category, c146 counts (13,000 e0 / 3,000 e50), Murphy audit tolerances. Ready for M0 |
 | 2026-11-09 | plan | review by a Claude session in this directory, all points confirmed against msieve-s: engine `dlopen` is in `common/util.c`, the driver-API count, msieve arithmetic is four `mp_*_1` helpers, the production `cio_alpha_rot` path is via `rs_exact_cell`, lattice/qband are per job. `legacy-v1` additions: `normalize_row`, Python skew `repr`, seed tie text, resopt on raw inputs, `score_top`, finalists and proposal details. Also added: the partial-MurphyE drop, the output-identity scope, the contended timing baseline, M0 manifest items |
 | 2026-11-09 | plan | C157 N recovered from msieve-s `3e8ee4e:worktodo.ini` and kept for the coeff 420 golden. Line references fixed: proposals at `gpu_pipeline.py:805`; partial MurphyE is exit 3 on the batched production path (`:584`). From here, sessions in this directory drive the project |
+| 2026-11-09 | M0 | Skeleton: Makefile (source-hash build identity), `polyselect version`, test runner, FP-contraction tests on host and device (pass under the project flags, fail with contraction on), `check-standalone`, `check-fixtures`, `check-clean-env` (namespace sandbox; passes with GPU tests, same source hash as the in-tree build). `fixtures/reference_env.json` recorded: the three golden runs share s23_sopt `2107e32f`, s23_ropt `4d9545b8`, cado_murphy `c35419df`, byte-identical to the current msieve-s builds; toolchain is CUDA 13.4 (not 12.8), gcc 13.3, glibc 2.39, GMP 6.3.0 in `/usr/local`. Fixtures frozen (6,557 files in `fixtures/large/`, 18 large ones hard-linked). Coeff 420 golden regenerated: 12,739 records, md5 `ef7d7676…`, identical to May. Left in M0: the CADO dump tool, and measuring stage 1's spare GPU capacity on a live run |
+| 2026-11-09 | M0 | Live C208 stage 1 sampled passively for 600 s (`measurements/20261109_c208_stage1_live/`): GPU busy 88.6%, 208 W of 250 W, host thread 100% (blocking sync, so real work), 5.87 hits/s. Streaming e0 needs about 0.65% of the GPU but saves under 1% of time to best.poly. Host/GPU overlap (up to about 11% of stage 1) added to M7. CADO dump tool `tools/reference/ref_dump` (CADO-linked, outside the build) wrote `fixtures/numeric/`; `verify_dumps.py` confirms all 1,001 C188 e0 stats lines and all 691 C188/C194 final MurphyE values reproduce exactly. Found while writing it: the stats line's proj alpha uses B = 2000, not 100 (M1 updated). CADO's compile flags are recorded. **M0 done** except the nsys timeline, which needs a free GPU window |
+| 2026-11-09 | M0 | Correction from a code review: this row's first version said CADO is unfused because it builds in ISO dialects. That holds only for its C files. g++ contracts in ISO C++ mode too, so `murphyE.cpp.o` has 12 FMA instructions and `double_poly.cpp.o` 249; no C object has any. The msieve-s memory `project_cado_fp_rounding` already said so. CLAUDE.md's floating-point rule now says to objdump each CADO object before porting it. Also fixed from the review: Makefile flag order, stale tests, toolchain in the build identity, `gpu_idle.sh` failing open, `check-standalone` pattern gaps, the clean environment exposing other CADO and msieve trees, hard-linked goldens left writable, stage 1 fixture provenance, and tool robustness |

@@ -41,14 +41,34 @@ Read these first:
   `canonical-v1` has no input-order dependence. Within a policy, the same input and
   config give byte-identical outputs regardless of thread count, launch size, batch
   boundaries or hit arrival order.
-- **Floating point.** CADO's C code is unfused, but `double_poly.cpp` uses fma (Horner,
-  false position). Matching it needs `-ffp-contract=off` / `--fmad=false` plus explicit
-  `fma()` where CADO fuses. `include/host_log.h` in msieve-s reproduces the host's `log`.
+- **Floating point.** CADO's C files (`-std=c99`) are unfused. Its C++ files
+  (`-std=c++20 -O3 -march=native`) are fused wherever g++ chose to, because g++
+  contracts by default even in ISO C++ mode. On the production path that is
+  `double_poly.cpp` (249 FMA instructions: Horner steps, false position) and
+  `murphyE.cpp` (12). Before porting a CADO function, objdump its object file to find
+  the fused operations. Then build with `-ffp-contract=off` / `--fmad=false` and call
+  `fma()` explicitly at exactly those points. `include/host_log.h` in msieve-s
+  reproduces the host's `log`.
 - **Licence.** LGPL-2.1, because sopt, alpha and MurphyE are ported from CADO-NFS (as
   `msieve-s/stage23_gpu` already is). The msieve-derived stage 1 is public domain.
 
-## Machine (WSL2, one RTX 5070, sm_120, CUDA 12.8)
+## This tree
 
+- `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
+  `make check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1]`.
+- The user makes all git commits. Don't run git commands that change the repository.
+- Fixtures and their provenance: `fixtures/README.md`. Regenerate the reference
+  record or refreeze with `tools/reference_env.py` and `tools/freeze_fixtures.py`.
+  CADO reference values: `make -C tools/reference dumps` (writes `fixtures/numeric/` and
+  verifies it against the goldens). Tools may use Python and CADO; nothing on the build
+  or test path may.
+- Measurements go in `measurements/<date>_<what>/` with a README: conditions, method,
+  results and what they mean.
+
+## Machine (WSL2, one RTX 5070, sm_120, CUDA 13.4)
+
+- `/usr/local/cuda` points at CUDA 13.4, which built the msieve-s reference tools and
+  `stage1_core.ptx`. CUDA 12.8 is also installed. GMP 6.3.0 is in `/usr/local`.
 - **Check that the GPU is free in the same command as every GPU run:**
   `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader`.
   The user's `ecm_client.py` runs `ecm -gpu` unannounced. They may also have a live

@@ -1,0 +1,32 @@
+{
+  "fixture": "stage1/c157_420.canonical.ms.gz",
+  "what": "GPU stage 1 hit set (Gerbicz engine) for one leading coefficient, a_d = 420, of the C157 test number, degree 5",
+  "n": "1644061684274690124286767583350561442368249170888538754522083737301227220933982770673388315052923055029604368272393930492824942994791875344456870684687976039",
+  "n_source": "msieve-s git show 3e8ee4e:worktodo.ini (2026-05-26, the Gerbicz engine commit)",
+  "canonical_form": "msieve.dat.ms split into blank-line-separated records (n:, c5:..c0:, Y1:, Y0:), each stripped of surrounding newlines, sorted bytewise, each written followed by one newline. Duplicates are kept: this is a multiset.",
+  "records": 12739,
+  "unique_records": 11805,
+  "md5_canonical": "ef7d7676615235c41caa228698940511",
+  "sha256_canonical": "d89b96598c48aa1e4a489da56c9a02b485ffe4472e9cb70d203194420b51b6ff",
+  "matches_may_2026_fingerprint": "yes: same md5 and count as POLYSELECT_OPTIMIZATION_NOTES.md (2026-05-26)",
+  "generated": "2026-11-09T14:01:39-05:00",
+  "command": "cd WORKDIR && /home/kylea/msieve-s/msieve -np1 \"min_coeff=420 max_coeff=420 collengine=gerbicz collstats=1 colllib=/home/kylea/msieve-s/cub/collision_engine.so\" -nps   (N in WORKDIR/worktodo.ini; stage1_core.ptx copied into WORKDIR)",
+  "raw_run_dir": "fixtures/large/stage1_c157_420 (msieve.log, stdout/stderr with /usr/bin/time -v)",
+  "reference": {
+    "msieve_s_head": "376cddbd981904dcdc5f3d76687d51accb0994a3",
+    "msieve_s_tree": "no uncommitted changes under gnfs/, cub/, common/, include/, Makefile, demo.c; build outputs newer than their sources",
+    "msieve_sha256": "2b307dedb6777cb544940d277055cae59d631ec004c6a5dfda74fc308c519ef4",
+    "stage1_core_ptx_sha256": "5517a4f0270ee1258bae09a3243f8b442a175ca8d7751a9c4fbb24aa47a747d3",
+    "stage1_core_ptx_toolchain": "CUDA 13.4 (V13.4.92), .target sm_120",
+    "collision_engine_so_sha256": "0b49cb06884eee1d8f086b5ad022666c03869f8210142cde423e45b5339d204a"
+  },
+  "run": {
+    "wall": "1:33.04",
+    "gpu": "NVIDIA GeForce RTX 5070, driver 617.42, 6% utilization at start",
+    "cpu_conditions": "msieve -nc1 filtering (-t 14) and ecm -pp1 running; load average about 14",
+    "collision_stats": "batches 12456 engine 54.958s max_bucket 2414 candidates 69228520 dedup 17344960 matched 35196261 grows 0 hash_caps 0 arena_attempts 12456 arena_fallbacks 3",
+    "found_array": "batches 12456 peak 11 saturated 0 total 12739 cap 1000",
+    "vs_may": "candidates/dedup/matched differ from May by 4/1/4 of tens of millions; found and the hit set are identical"
+  },
+  "use": "M5 gate: the port's canonically sorted hit set for a_d = 420 must equal this file"
+}
