@@ -1,0 +1,11 @@
+# run	step	arguments (cado_murphy, from checkpoints/score_<step>.json)
+c188	breadth	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 2.68435456e+16 -lattice 15,16384 -qband 50000000,230000000,7 -nlat 32 -npts 2048 -latseed 0
+c188	depth	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 2.68435456e+16 -lattice 15,16384 -qband 50000000,230000000,7 -nlat 32 -npts 2048 -latseed 0
+c188	final	-K 16000 -Keval 256000 -Bf 8589934592.0 -Bg 4294967296.0 -area 2.68435456e+16 -lattice 15,16384 -qband 50000000,230000000,7 -nlat 256 -npts 4096 -latseed 2 -useskew
+c188	final_job_proposals	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 2.68435456e+16
+c188	final_standard_proposals	-K 4000 -Keval 16000
+c194	breadth	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 3.4359738368e+17 -lattice 17,32768 -qband 80000000,450000000,7 -nlat 32 -npts 2048 -latseed 0
+c194	depth	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 3.4359738368e+17 -lattice 17,32768 -qband 80000000,450000000,7 -nlat 32 -npts 2048 -latseed 0
+c194	final	-K 16000 -Keval 256000 -Bf 8589934592.0 -Bg 4294967296.0 -area 3.4359738368e+17 -lattice 17,32768 -qband 80000000,450000000,7 -nlat 256 -npts 4096 -latseed 2 -useskew
+c194	final_job_proposals	-K 4000 -Keval 16000 -Bf 8589934592.0 -Bg 4294967296.0 -area 3.4359738368e+17
+c194	final_standard_proposals	-K 4000 -Keval 16000

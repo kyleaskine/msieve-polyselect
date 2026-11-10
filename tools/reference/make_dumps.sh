@@ -32,6 +32,7 @@ install -m 644 "$large/c194/scores/final.poly" "$out/c194_final.poly"
 "$dump" -keep-skew -Bf 8589934592.0 -Bg 4294967296.0 -area 3.4359738368e+17 -K 1000,4000,16000,256000 \
     "$out/c194_final.poly" > "$out/c194_final.dump.tsv"
 
+"$dump" -dpoly-mul "$out/c188_e0_sample.txt" > "$out/dpoly_mul.dump.tsv"
 "$dump" -rho > "$out/dickman_rho.dump.tsv"
 "$dump" -expected-alpha > "$out/expected_alpha.dump.tsv"
 install -m 644 "$large/c188/scores/final.tsv" "$out/c188_final.scores.tsv"

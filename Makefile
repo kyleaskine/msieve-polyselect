@@ -5,6 +5,8 @@
 #   make test-gpu            GPU tests; refuses to run while the GPU is busy (FORCE_GPU=1 overrides)
 #   make check-standalone    source scan: no CADO, msieve-s, home paths or Python on the build path
 #   make check-fixtures      verify fixtures/large against fixtures/large/MANIFEST
+#   make gate-scores         M1 gate: reproduce the C188/C194 scores/*.tsv byte for byte (needs
+#                            fixtures/large; ROWS=N checks the first N rows of each step)
 #   make check-clean-env     build and test a copy with the home directory hidden (msieve-s, CADO and
 #                            every other tree there) and Python masked (GPU=1 adds the GPU tests)
 #
@@ -37,13 +39,16 @@ SRC_HOST := $(sort $(shell find src -name '*.cpp'))
 SRC_CU   := $(sort $(shell find src -name '*.cu'))
 SRC_ALL  := $(sort $(shell find src -type f \( -name '*.cpp' -o -name '*.cu' -o -name '*.h' -o -name '*.cuh' \)))
 OBJ      := $(SRC_HOST:%.cpp=$(BUILD)/%.o) $(SRC_CU:%.cu=$(BUILD)/%.cu.o)
+# Host-only objects other than main, as a library for the host tests: they test the
+# same object code the program links.
+LIB_HOST_OBJ := $(filter-out $(BUILD)/src/driver/main.o,$(SRC_HOST:%.cpp=$(BUILD)/%.o))
 
 TEST_HOST := $(sort $(wildcard tests/test_*.cpp))
 TEST_CU   := $(sort $(wildcard tests/test_*.cu))
 TEST_HOST_BIN := $(TEST_HOST:tests/%.cpp=$(BUILD)/tests/%)
 TEST_CU_BIN   := $(TEST_CU:tests/%.cu=$(BUILD)/tests/%)
 
-.PHONY: all test test-gpu check-standalone check-fixtures check-clean-env clean FORCE
+.PHONY: all test test-gpu gate-scores check-standalone check-fixtures check-clean-env clean FORCE
 all: $(BUILD)/polyselect
 
 # ---- build identity --------------------------------------------------------------------
@@ -86,9 +91,13 @@ $(BUILD)/%.cu.o: %.cu Makefile $(BUILD)/flags.stamp | $(BUILD)/source_hash.h
 $(BUILD)/polyselect: $(OBJ)
 	$(NVCC) -arch=sm_$(CUDA) -ccbin $(CXX) -Xcompiler -fopenmp $^ -o $@ $(LDLIBS)
 
-$(BUILD)/tests/%: tests/%.cpp tests/check.h Makefile $(BUILD)/flags.stamp
+$(BUILD)/libps_host.a: $(LIB_HOST_OBJ)
+	rm -f $@
+	ar rcs $@ $^
+
+$(BUILD)/tests/%: tests/%.cpp tests/check.h Makefile $(BUILD)/flags.stamp $(BUILD)/libps_host.a
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) -Itests $< -o $@ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) -Itests $< -o $@ $(BUILD)/libps_host.a $(LDLIBS)
 
 $(BUILD)/tests/%: tests/%.cu tests/check.h Makefile $(BUILD)/flags.stamp
 	@mkdir -p $(dir $@)
@@ -107,6 +116,9 @@ test-gpu: $(TEST_CU_BIN) $(BUILD)/polyselect
 # scan catches regressions early.
 check-standalone:
 	@sh tests/check_standalone.sh
+
+gate-scores: $(BUILD)/polyselect
+	@BIN=$(BUILD)/polyselect sh tests/gate_scores.sh $(or $(ROWS),0)
 
 check-fixtures:
 	@cd fixtures/large && sha256sum --quiet -c MANIFEST && echo "fixtures/large: all files match MANIFEST"

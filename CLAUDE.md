@@ -56,6 +56,11 @@ Read these first:
 
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
   `make check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1]`.
+- Parity gates that need `fixtures/large` run outside `make test`: `make gate-scores
+  [ROWS=N]` (runs at nice 19, about 30 CPU-minutes in full).
+- Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O),
+  `src/score` (alpha, norms, stats, rho, MurphyE, the cado_murphy scorer),
+  `src/policy` (legacy-v1 text rules), `src/driver` (subcommands).
 - The user makes all git commits. Don't run git commands that change the repository.
 - Fixtures and their provenance: `fixtures/README.md`. Regenerate the reference
   record or refreeze with `tools/reference_env.py` and `tools/freeze_fixtures.py`.

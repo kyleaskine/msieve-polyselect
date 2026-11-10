@@ -5,6 +5,7 @@
 #include <cstring>
 #include <gmp.h>
 
+#include "driver/commands.h"
 #include "driver/device_info.h"
 #include "source_hash.h"
 
@@ -32,7 +33,7 @@ const Command commands[] = {
     {"import", "take an existing .ms or CADO raw file into a run directory", nullptr},
     {"ropt", "seeds through to best.poly", nullptr},
     {"sopt", "size optimization of a polynomial file (tests, diagnostics)", nullptr},
-    {"score", "score a polynomial file (tests, diagnostics)", nullptr},
+    {"score", "MurphyE or lattice band score of a polynomial file (cado_murphy's modes)", ps::cmd_score},
     {"version", "print the source hash, build flags and devices", cmd_version},
 };
 

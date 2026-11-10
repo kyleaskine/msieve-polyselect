@@ -18,6 +18,8 @@ Refreeze with `python3 -I tools/freeze_fixtures.py`; reruns leave identical file
 | `sopt_fallback/<run>_<index>.sopt_e0.txt` | their effort-0 output pairs as printed in `cado_sopt_unsorted.txt` (the raw input echoed, then CADO's result and stats) | C188 and C180 runs | M2 |
 | `stage1/c157_420.canonical.ms.gz`, `stage1/c157_420.json` | GPU stage 1 hit set for a_d = 420 of the C157 test number, canonically sorted (a multiset: 12,739 records, 11,805 distinct), and its provenance. `tools/stage1_canonical.py` is the reference canonicalization | regenerated 2026-11-09 with current msieve-s; equals the May 2026 fingerprint | M5 |
 | `numeric/*.dump.tsv` and their inputs | CADO reference values as `%a` hex doubles: per-polynomial skews, lognorms, alphas, rotation-gain terms, exp_E and MurphyE; `dickman_rho` and `expected_alpha` grids. Column meanings are in `tools/reference/ref_dump.cpp` | `tools/reference/` (`make -C tools/reference dumps`) | M1 |
+| `policy/float_repr.tsv` | doubles and Python's `repr` of each (edge values, notation switch points, 20,000 random bit patterns, the golden final skews) | `tools/policy_goldens.py` | M1 (legacy-v1) |
+| `gates/scores.tsv` | the cado_murphy arguments of every C188 and C194 score step, from the runs' checkpoints; `make gate-scores` replays them | `tools/score_gate_list.py` | M1 |
 | `reference_env.json` | the reference environment record | `tools/reference_env.py` | all |
 
 ## Large (`fixtures/large/`, gitignored)

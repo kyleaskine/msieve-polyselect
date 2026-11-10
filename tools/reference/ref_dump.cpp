@@ -7,6 +7,12 @@
  *   ref_dump [-keep-skew] [-Bf X -Bg Y -area A] [-K k1,k2,...] FILE...  per polynomial
  *   ref_dump -rho                                                       dickman_rho grid
  *   ref_dump -expected-alpha                                            expected_alpha grid
+ *   ref_dump -dpoly-mul FILE...                                         double_poly_mul
+ *
+ * -dpoly-mul prints, per polynomial, CADO's double_poly_mul(t, t) and (f, g) on the
+ * coefficients as doubles (columns ttK, fgK), t = c0 + c1 x + c2 x^2 + c3 x^3. double_poly.cpp is fused by g++, and
+ * the skewness fixtures alone can't tell a fused product from an unfused one, because
+ * every product there has a linear factor.
  *
  * Polynomial mode reads CADO-format blocks (n:, Y0:, Y1:, c0: ..., optional skew:),
  * like stage23_bench/tools/cado_expe.c. Without -keep-skew the skew is recomputed, as
@@ -38,6 +44,7 @@
 #include <gmp.h>
 
 #include "cado_poly.h"
+#include "double_poly.h"
 #include "gmp_aux.h"
 #include "mpz_poly.h"
 /* auxiliary.h declares cado_poly_stats_* outside its extern "C" block, but the library
@@ -79,6 +86,7 @@ static int read_next(FILE *in, cado_poly cpoly)
 
 struct Options {
     bool keep_skew = false;
+    bool dpoly_mul = false;
     double Bf = 0, Bg = 0, area = 0;
     std::vector<int> K;
 };
@@ -139,13 +147,46 @@ static void row(int index, cado_poly cpoly, const Options &o)
     cado_poly_stats_clear(stats);
 }
 
+/* double_poly_mul(t, t) and (f, g) on the coefficients as doubles, t = f mod x^4 */
+static void mul_row(int index, cado_poly cpoly)
+{
+    double_poly F, G, h;
+    double_poly_init(F, -1);
+    double_poly_init(G, -1);
+    double_poly_init(h, -1);
+    double_poly_set_mpz_poly(F, cpoly->pols[ALG_SIDE]);
+    double_poly_set_mpz_poly(G, cpoly->pols[RAT_SIDE]);
+    printf("%d", index);
+    /* t = c0 + c1 x + c2 x^2 + c3 x^3, so t*t (degree 6) fits the port's DPoly */
+    double_poly T;
+    double_poly_init(T, 3);
+    for (int k = 0; k <= 3; k++)
+        T->coeff[k] = F->coeff[k];
+    double_poly_cleandeg(T, 3);
+    double_poly_mul(h, T, T);
+    for (int k = 0; k <= 6; k++)
+        printf("\t%a", k <= h->deg ? h->coeff[k] : 0.0);
+    double_poly_clear(T);
+    double_poly_mul(h, F, G);
+    for (int k = 0; k <= h->deg; k++)
+        printf("\t%a", h->coeff[k]);
+    printf("\n");
+    double_poly_clear(F);
+    double_poly_clear(G);
+    double_poly_clear(h);
+}
+
 static int polys(FILE *in, const char *name, int &index, const Options &o)
 {
     cado_poly cpoly;
     cado_poly_init(cpoly);
     int r;
-    while ((r = read_next(in, cpoly)) > 0)
-        row(index++, cpoly, o);
+    while ((r = read_next(in, cpoly)) > 0) {
+        if (o.dpoly_mul)
+            mul_row(index++, cpoly);
+        else
+            row(index++, cpoly, o);
+    }
     cado_poly_clear(cpoly);
     if (r < 0)
         fprintf(stderr, "ref_dump: %s: bad polynomial block after %d polynomials\n", name, index);
@@ -204,6 +245,8 @@ int main(int argc, char *argv[])
             return 0;
         } else if (!strcmp(argv[i], "-keep-skew")) {
             o.keep_skew = true;
+        } else if (!strcmp(argv[i], "-dpoly-mul")) {
+            o.dpoly_mul = true;
         } else if (!strcmp(argv[i], "-Bf") && i + 1 < argc) {
             o.Bf = strtod(argv[++i], nullptr);
         } else if (!strcmp(argv[i], "-Bg") && i + 1 < argc) {
@@ -233,7 +276,15 @@ int main(int argc, char *argv[])
         fprintf(stderr, "ref_dump: -K needs -Bf, -Bg and -area\n");
         return 2;
     }
-    header(o);
+    if (o.dpoly_mul) {
+        printf("# ref_dump: double_poly_mul(t, t) then (f, g), t = f mod x^4, doubles as %%a\n#index");
+        for (int k = 0; k <= 6; k++)
+            printf("\ttt%d", k);
+        for (int k = 0; k <= 6; k++)
+            printf("\tfg%d", k);
+        printf("\n");
+    } else
+        header(o);
     int index = 0, bad = 0;
     if (files.empty())
         bad |= polys(stdin, "stdin", index, o) < 0;
