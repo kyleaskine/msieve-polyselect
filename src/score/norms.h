@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "core/dpoly.h"
+#include "core/host_log.h"
 
 namespace ps {
 
@@ -36,10 +37,13 @@ PS_HD uint32_t coeffs_integral(int d, int k)
 #endif
 }
 
-/* The host's log. Device code will need msieve-s's host_log.h here (M2). */
+/* The host's own log on the host; on the device, the glibc port (core/host_log.h) that
+ * check_device (core/host_log_check.h) selected, so device norms equal host norms. Each
+ * .cu file whose kernels use these norms must run check_device itself: the selection is
+ * per file, and an unchecked file's kernels trap. */
 PS_HD double norms_log(double x)
 {
-    return log(x);
+    return matched_log::log(x);
 }
 
 PS_HD double L2_lognorm_d(const DPoly &p, double s)

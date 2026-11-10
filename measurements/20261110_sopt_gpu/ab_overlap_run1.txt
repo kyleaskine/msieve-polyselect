@@ -1,0 +1,11 @@
+before 1 154.754476338  prepare 1.26 s lll 4.72 s dedupe 0.19 s descent 28.52 s reduce 0.01 s; 65 launches
+after 1 144.807731191  prepare 2.53 s lll 5.37 s dedupe 0.85 s descent 30.30 s reduce 0.02 s; 65 launches
+after 2 375.780378849  prepare 3.32 s lll 5.35 s dedupe 1.86 s descent 30.44 s reduce 0.01 s; 65 launches
+before 2 552.629407294  prepare 2.68 s lll 5.34 s dedupe 1.65 s descent 30.91 s reduce 0.01 s; 65 launches
+before 3 81.286094401  prepare 0.95 s lll 4.36 s dedupe 0.05 s descent 29.13 s reduce 0.01 s; 65 launches
+after 3 35.062656664  prepare 1.00 s lll 4.40 s dedupe 0.05 s descent 29.12 s reduce 0.02 s; 65 launches
+after 4 34.602362881  prepare 0.98 s lll 4.40 s dedupe 0.04 s descent 29.29 s reduce 0.01 s; 65 launches
+before 4 55.893733886  prepare 0.94 s lll 4.35 s dedupe 0.04 s descent 29.12 s reduce 0.01 s; 65 launches
+before 5 48.905291855  prepare 0.95 s lll 4.34 s dedupe 0.04 s descent 28.82 s reduce 0.01 s; 65 launches
+after 5 32.670249676  prepare 0.93 s lll 4.18 s dedupe 0.04 s descent 27.49 s reduce 0.01 s; 65 launches
+exit 0

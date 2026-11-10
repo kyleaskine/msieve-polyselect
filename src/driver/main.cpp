@@ -32,7 +32,7 @@ const Command commands[] = {
     {"stage1", "stage 1 alone (optionally streaming sopt effort 0)", nullptr},
     {"import", "take an existing .ms or CADO raw file into a run directory", nullptr},
     {"ropt", "seeds through to best.poly", nullptr},
-    {"sopt", "size optimization of a polynomial file (tests, diagnostics)", nullptr},
+    {"sopt", "CADO-compatible size optimization of a polynomial file", ps::cmd_sopt},
     {"score", "MurphyE or lattice band score of a polynomial file (cado_murphy's modes)", ps::cmd_score},
     {"version", "print the source hash, build flags and devices", cmd_version},
 };

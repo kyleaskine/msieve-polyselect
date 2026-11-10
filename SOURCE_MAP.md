@@ -94,8 +94,11 @@ The device code is `__host__ __device__` templates in `include/*.h`, so host tes
 the same source the GPU runs. Keep that property.
 
 **sopt (`tools/s23_sopt.cu`, 617 lines: batching, slicing, OpenMP, output):**
-`sopt.h` 718, `sopt_lll.h` 113, `sopt_math.h` 18, `sopt_skew.h` 13, `lll_exact.h` 200,
-`mpint.h` 447 (fixed-width `Int<LL>`), `host_log.h` 426 + `tools/host_log_check.h` 119,
+`sopt.h` 718, `sopt_lll.h` 113, `sopt_math.h` 18, `sopt_skew.h` 13 (here the skew is at
+least 1: below |f_d| CADO's sopt aborts), `lll_exact.h` 200
+(GPL-derived from CADO's `lll.c`, so not ported: replaced by `src/sopt/lll_integral.h`),
+`mpint.h` 447 (fixed-width `Int<LL>`; the LLL uses this project's `src/sopt/szint.h`
+instead), `host_log.h` 426 + `tools/host_log_check.h` 119,
 `dpoly.h` 194, `norms.h` 135, `alpha_proj.h` 270 (CADO projective alpha, Hanrot
 `special_val0`, Bareiss discriminant), `hd.h` 30, `gmp_bridge.h` 29.
 Diagnostics only: `tools/sopt_trace.h`.

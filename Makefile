@@ -7,6 +7,9 @@
 #   make check-fixtures      verify fixtures/large against fixtures/large/MANIFEST
 #   make gate-scores         M1 gate: reproduce the C188/C194 scores/*.tsv byte for byte (needs
 #                            fixtures/large; ROWS=N checks the first N rows of each step)
+#   make gate-sopt           M2 gate: size optimization against the reference (needs fixtures/large;
+#                            STEPS="c146 resopt e0", E0_ROWS=N, 0 = all 1.56M; SOPT_PATH=gpu runs
+#                            the GPU path, refusing while the GPU is busy)
 #   make check-clean-env     build and test a copy with the home directory hidden (msieve-s, CADO and
 #                            every other tree there) and Python masked (GPU=1 adds the GPU tests)
 #
@@ -47,8 +50,10 @@ TEST_HOST := $(sort $(wildcard tests/test_*.cpp))
 TEST_CU   := $(sort $(wildcard tests/test_*.cu))
 TEST_HOST_BIN := $(TEST_HOST:tests/%.cpp=$(BUILD)/tests/%)
 TEST_CU_BIN   := $(TEST_CU:tests/%.cu=$(BUILD)/tests/%)
+# test_sopt again, with the GPU path (tests/test_sopt.cpp built with -DPS_TEST_GPU)
+TEST_GPU_BIN  := $(TEST_CU_BIN) $(BUILD)/tests/test_sopt_gpu
 
-.PHONY: all test test-gpu gate-scores check-standalone check-fixtures check-clean-env clean FORCE
+.PHONY: all test test-gpu gate-scores gate-sopt check-standalone check-fixtures check-clean-env clean FORCE
 all: $(BUILD)/polyselect
 
 # ---- build identity --------------------------------------------------------------------
@@ -97,7 +102,23 @@ $(BUILD)/libps_host.a: $(LIB_HOST_OBJ)
 
 $(BUILD)/tests/%: tests/%.cpp tests/check.h Makefile $(BUILD)/flags.stamp $(BUILD)/libps_host.a
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) -Itests $< -o $@ $(BUILD)/libps_host.a $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) $(TEST_DEFS) -Itests $< -o $@ $(BUILD)/libps_host.a $(LDLIBS)
+
+# M2 forced fallback: these compile src/sopt/sopt_batch.cpp themselves, with recursion
+# caps of 2 and a 2304-bit LLL integer (each forces fallbacks on the C188 sample), and
+# with 96-bit coefficients (too narrow to load the C188 raw inputs, about 2^119)
+$(BUILD)/tests/test_sopt_caps: TEST_DEFS := -DPS_SOPT_MAX_RECURSION=2 -DPS_VAL0_MAX_DEPTH=2 \
+                                            -DPS_SOPT_LP=16 -DPS_SOPT_LL=72
+$(BUILD)/tests/test_sopt_narrow: TEST_DEFS := -DPS_SOPT_LP=3
+$(BUILD)/tests/test_sopt_narrow: tests/test_sopt_caps.cpp
+
+$(BUILD)/tests/test_sopt_gpu.o: tests/test_sopt.cpp tests/check.h Makefile $(BUILD)/flags.stamp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) -DPS_TEST_GPU -Itests -c $< -o $@
+
+$(BUILD)/tests/test_sopt_gpu: $(BUILD)/tests/test_sopt_gpu.o $(SRC_CU:%.cu=$(BUILD)/%.cu.o) \
+                              $(BUILD)/libps_host.a
+	$(NVCC) -arch=sm_$(CUDA) -ccbin $(CXX) -Xcompiler -fopenmp $^ -o $@ $(LDLIBS)
 
 $(BUILD)/tests/%: tests/%.cu tests/check.h Makefile $(BUILD)/flags.stamp
 	@mkdir -p $(dir $@)
@@ -108,9 +129,9 @@ $(BUILD)/tests/%: tests/%.cu tests/check.h Makefile $(BUILD)/flags.stamp
 test: $(TEST_HOST_BIN)
 	@sh tests/run.sh $(TEST_HOST_BIN)
 
-test-gpu: $(TEST_CU_BIN) $(BUILD)/polyselect
+test-gpu: $(TEST_GPU_BIN) $(BUILD)/polyselect
 	@FORCE_GPU=$(FORCE_GPU) sh tests/gpu_idle.sh
-	@sh tests/run.sh $(TEST_CU_BIN)
+	@sh tests/run.sh $(TEST_GPU_BIN)
 
 # The clean-environment smoke test (STANDALONE_PLAN.md, M0) is the real check; this
 # scan catches regressions early.
@@ -119,6 +140,9 @@ check-standalone:
 
 gate-scores: $(BUILD)/polyselect
 	@BIN=$(BUILD)/polyselect sh tests/gate_scores.sh $(or $(ROWS),0)
+
+gate-sopt: $(BUILD)/polyselect $(BUILD)/tests/test_sopt $(if $(filter gpu,$(SOPT_PATH)),$(BUILD)/tests/test_sopt_gpu)
+	@BIN=$(BUILD)/polyselect SOPT_PATH=$(SOPT_PATH) sh tests/gate_sopt.sh $(STEPS)
 
 check-fixtures:
 	@cd fixtures/large && sha256sum --quiet -c MANIFEST && echo "fixtures/large: all files match MANIFEST"
@@ -129,4 +153,4 @@ check-clean-env:
 clean:
 	rm -rf $(BUILD)
 
--include $(OBJ:.o=.d) $(TEST_HOST_BIN:=.d) $(TEST_CU_BIN:=.d)
+-include $(OBJ:.o=.d) $(TEST_HOST_BIN:=.d) $(TEST_CU_BIN:=.d) $(BUILD)/tests/test_sopt_gpu.d

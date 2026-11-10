@@ -16,10 +16,15 @@ Read these first:
 
 ## Ground rules
 
-- **Parity before improvement.** Port the validated numerical code; don't re-derive it.
-  Each ported module must reproduce msieve-s outputs bit for bit on the golden fixtures
-  before it is simplified or optimized. Speedups are a later, separate step, measured
-  against the ported version.
+- **Port first; exact parity is a tool, not a requirement.** Port the validated
+  numerical code rather than re-deriving it, since a straight port is the fastest way
+  to correct code, and keep the bit-exact checks it passes as regression tests. But the
+  user decided (2026-11-09) that exact parity with CADO or msieve-s is not required:
+  polynomial selection is a search, and the goal is a good polynomial, not CADO's exact
+  steps. So a change may alter results (another LLL, a cheaper screen, a different
+  tie-break) if it is deterministic and no worse in quality: for sopt the objective
+  (full-precision exp_E) over the c146 and C188 sets, for ropt and scoring the final
+  lattice score, and test sieving as the judge. Measure and report every result change.
 - **msieve-s is the reference, not a dependency.** Building and running this project
   must not need msieve-s, CADO-NFS or Python. Parity tests compare against golden files.
   Small ones are committed under `fixtures/`; large ones are referenced by path and
@@ -51,16 +56,38 @@ Read these first:
   reproduces the host's `log`.
 - **Licence.** LGPL-2.1, because sopt, alpha and MurphyE are ported from CADO-NFS (as
   `msieve-s/stage23_gpu` already is). The msieve-derived stage 1 is public domain.
+  Nothing GPL may come in: CADO's `utils/lll.c` is GPL by its header, so this project
+  has its own integral LLL (`src/sopt/lll_integral.h`, written from Cohen's Algorithm
+  2.6.7) in place of ports of it, and msieve-s's `lll_exact.h` (a port of lll.c) is not
+  used. Check the licence header of anything ported.
 
 ## This tree
 
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
   `make check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1]`.
 - Parity gates that need `fixtures/large` run outside `make test`: `make gate-scores
-  [ROWS=N]` (runs at nice 19, about 30 CPU-minutes in full).
-- Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O),
-  `src/score` (alpha, norms, stats, rho, MurphyE, the cado_murphy scorer),
-  `src/policy` (legacy-v1 text rules), `src/driver` (subcommands).
+  [ROWS=N]` and `make gate-sopt [STEPS=...] [E0_ROWS=N] [SOPT_PATH=gpu]`, at nice 19.
+  `SOPT_PATH=gpu` checks the GPU is idle before each step and fails if the run fell
+  back to the CPU.
+- Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O,
+  glibc's log for the device), `src/score` (alpha, norms, stats, rho, MurphyE, the
+  cado_murphy scorer), `src/sopt` (size optimization: the exact GMP path
+  `sopt_exact`, the fixed-width port from msieve-s in namespace `ps::dev`, its CPU and
+  GPU batch drivers; `polyselect sopt` runs on the GPU by default, falls back to the
+  CPU port if the GPU is unavailable, and stops if the device log check fails; `-cpu`
+  and `-exact` otherwise), `src/policy` (legacy-v1 text rules), `src/driver`
+  (subcommands).
+- The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
+  not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
+  limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten
+  wide arithmetic on the device should be size-aware. The one wide `Int<L>` user left is
+  the descent's alpha discriminant (`alpha_proj.h`, `Int<128>`), ported unchanged from
+  msieve-s; descent is now most of the GPU time, so converting it is an M7 candidate.
+- Code that runs on the device lives in `ps::dev` or is `PS_HD`, and calls
+  `matched_log::log`, which is the host's own log on the host and the verified glibc
+  port on the device. The port's variant is set per .cu file (no `-rdc`): every .cu
+  file whose kernels take a log (norms, sopt) must run `matched_log::check_device`
+  itself, or those kernels trap.
 - The user makes all git commits. Don't run git commands that change the repository.
 - Fixtures and their provenance: `fixtures/README.md`. Regenerate the reference
   record or refreeze with `tools/reference_env.py` and `tools/freeze_fixtures.py`.

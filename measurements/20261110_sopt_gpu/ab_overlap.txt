@@ -1,0 +1,13 @@
+ 10:45:13 up 16 days, 22:54,  1 user,  load average: 4.63, 12.11, 17.05
+before 1 99.798994336  prepare 0.95 s lll 4.53 s dedupe 0.20 s descent 28.84 s reduce 0.01 s; 65 launches
+after 1 46.778172155  prepare 1.04 s lll 4.42 s dedupe 0.08 s descent 28.38 s reduce 0.03 s; 65 launches
+after 2 44.392192617  prepare 1.16 s lll 4.43 s dedupe 0.18 s descent 28.69 s reduce 0.13 s; 65 launches
+before 2 67.472329647  prepare 0.96 s lll 4.31 s dedupe 0.05 s descent 28.81 s reduce 0.01 s; 65 launches
+before 3 58.015784048  prepare 0.94 s lll 4.35 s dedupe 0.05 s descent 28.65 s reduce 0.01 s; 65 launches
+after 3 53.766275764  prepare 1.33 s lll 4.75 s dedupe 0.58 s descent 29.07 s reduce 0.03 s; 65 launches
+after 4 47.618636076  prepare 1.06 s lll 4.52 s dedupe 0.19 s descent 29.03 s reduce 0.10 s; 65 launches
+before 4 61.012707055  prepare 0.95 s lll 4.33 s dedupe 0.04 s descent 28.83 s reduce 0.01 s; 65 launches
+before 5 54.457923636  prepare 0.97 s lll 4.38 s dedupe 0.05 s descent 29.04 s reduce 0.01 s; 65 launches
+after 5 35.046616965  prepare 0.98 s lll 4.35 s dedupe 0.05 s descent 28.86 s reduce 0.01 s; 65 launches
+exit 0
+ 10:54:41 up 16 days, 23:04,  1 user,  load average: 8.04, 12.86, 15.74

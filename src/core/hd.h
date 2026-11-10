@@ -12,3 +12,19 @@
 #define PS_HD inline
 #define PS_HD_CALL inline
 #endif
+
+#include <stdint.h>
+
+namespace ps {
+
+/* Number of leading zero bits of a nonzero 32-bit word. */
+PS_HD int clz32(uint32_t x)
+{
+#if defined(__CUDA_ARCH__)
+    return __clz((int)x);
+#else
+    return __builtin_clz(x);
+#endif
+}
+
+} // namespace ps
