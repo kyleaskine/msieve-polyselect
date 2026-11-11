@@ -1,0 +1,1334 @@
+# polyselect ropt-search: NVIDIA GeForce RTX 5070, device log verified
+# batch job 1/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0001.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 1 status 0, 0.558 s wall
+# batch job 2/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0002.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 2 status 0, 0.580 s wall
+# batch job 3/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 1 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0003.poly, saved-pool replay, size model 0.00 s, refine 0.69 s
+# batch job 3 status 0, 0.710 s wall
+# batch job 4/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0004.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 4 status 0, 0.594 s wall
+# batch job 5/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0005.poly, saved-pool replay, size model 0.00 s, refine 0.54 s
+# batch job 5 status 0, 0.578 s wall
+# batch job 6/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0006.poly, saved-pool replay, size model 0.00 s, refine 0.54 s
+# batch job 6 status 0, 0.562 s wall
+# batch job 7/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0007.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 7 status 0, 0.450 s wall
+# batch job 8/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0008.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 8 status 0, 0.621 s wall
+# batch job 9/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0009.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 9 status 0, 0.468 s wall
+# batch job 10/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0010.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 10 status 0, 0.634 s wall
+# batch job 11/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0011.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 11 status 0, 0.518 s wall
+# batch job 12/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0012.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 12 status 0, 0.600 s wall
+# batch job 13/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0013.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 13 status 0, 0.465 s wall
+# batch job 14/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0014.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 14 status 0, 0.479 s wall
+# batch job 15/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0015.poly, saved-pool replay, size model 0.00 s, refine 0.69 s
+# batch job 15 status 0, 0.712 s wall
+# batch job 16/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0016.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 16 status 0, 0.410 s wall
+# batch job 17/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0017.poly, saved-pool replay, size model 0.00 s, refine 0.59 s
+# batch job 17 status 0, 0.609 s wall
+# batch job 18/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0018.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 18 status 0, 0.479 s wall
+# batch job 19/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0019.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 19 status 0, 0.509 s wall
+# batch job 20/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0020.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 20 status 0, 0.526 s wall
+# batch job 21/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0021.poly, saved-pool replay, size model 0.00 s, refine 0.66 s
+# batch job 21 status 0, 0.693 s wall
+# batch job 22/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0021_d2.poly, saved-pool replay, size model 0.00 s, refine 0.63 s
+# batch job 22 status 0, 0.644 s wall
+# batch job 23/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0022.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 23 status 0, 0.425 s wall
+# batch job 24/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0023.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 24 status 0, 0.395 s wall
+# batch job 25/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0024.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 25 status 0, 0.458 s wall
+# batch job 26/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0025.poly, saved-pool replay, size model 0.00 s, refine 0.65 s
+# batch job 26 status 0, 0.688 s wall
+# batch job 27/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0026.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 27 status 0, 0.532 s wall
+# batch job 28/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0027.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 28 status 0, 0.543 s wall
+# batch job 29/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0028.poly, saved-pool replay, size model 0.00 s, refine 0.59 s
+# batch job 29 status 0, 0.617 s wall
+# batch job 30/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0029.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 30 status 0, 0.511 s wall
+# batch job 31/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0030.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 31 status 0, 0.440 s wall
+# batch job 32/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0031.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 32 status 0, 0.416 s wall
+# batch job 33/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0032.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 33 status 0, 0.475 s wall
+# batch job 34/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0033.poly, saved-pool replay, size model 0.00 s, refine 0.61 s
+# batch job 34 status 0, 0.657 s wall
+# batch job 35/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0034.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 35 status 0, 0.565 s wall
+# batch job 36/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0035.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 36 status 0, 0.547 s wall
+# batch job 37/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0036.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 37 status 0, 0.385 s wall
+# batch job 38/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0037.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 38 status 0, 0.630 s wall
+# batch job 39/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0038.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 39 status 0, 0.578 s wall
+# batch job 40/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0039.poly, saved-pool replay, size model 0.00 s, refine 0.63 s
+# batch job 40 status 0, 0.662 s wall
+# batch job 41/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0040.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 41 status 0, 0.428 s wall
+# batch job 42/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0041.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 42 status 0, 0.478 s wall
+# batch job 43/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0042.poly, saved-pool replay, size model 0.00 s, refine 0.31 s
+# batch job 43 status 0, 0.323 s wall
+# batch job 44/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0043.poly, saved-pool replay, size model 0.00 s, refine 0.30 s
+# batch job 44 status 0, 0.311 s wall
+# batch job 45/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0044.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 45 status 0, 0.484 s wall
+# batch job 46/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0045.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 46 status 0, 0.352 s wall
+# batch job 47/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0045_d3.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 47 status 0, 0.382 s wall
+# batch job 48/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0046.poly, saved-pool replay, size model 0.00 s, refine 0.28 s
+# batch job 48 status 0, 0.299 s wall
+# batch job 49/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0047.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 49 status 0, 0.458 s wall
+# batch job 50/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0048.poly, saved-pool replay, size model 0.00 s, refine 0.33 s
+# batch job 50 status 0, 0.348 s wall
+# batch job 51/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0049.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 51 status 0, 0.468 s wall
+# batch job 52/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0050.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 52 status 0, 0.541 s wall
+# batch job 53/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0051.poly, saved-pool replay, size model 0.00 s, refine 0.64 s
+# batch job 53 status 0, 0.659 s wall
+# batch job 54/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0052.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 54 status 0, 0.462 s wall
+# batch job 55/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0053.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 55 status 0, 0.524 s wall
+# batch job 56/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0054.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 56 status 0, 0.435 s wall
+# batch job 57/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0055.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 57 status 0, 0.412 s wall
+# batch job 58/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0056.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 58 status 0, 0.454 s wall
+# batch job 59/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0057.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 59 status 0, 0.604 s wall
+# batch job 60/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0058.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 60 status 0, 0.338 s wall
+# batch job 61/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0059.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 61 status 0, 0.518 s wall
+# batch job 62/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0060.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 62 status 0, 0.384 s wall
+# batch job 63/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0061.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 63 status 0, 0.446 s wall
+# batch job 64/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0062.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 64 status 0, 0.361 s wall
+# batch job 65/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0063.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 65 status 0, 0.468 s wall
+# batch job 66/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0064.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 66 status 0, 0.452 s wall
+# batch job 67/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0065.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 67 status 0, 0.420 s wall
+# batch job 68/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0066.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 68 status 0, 0.556 s wall
+# batch job 69/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0067.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 69 status 0, 0.345 s wall
+# batch job 70/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0068.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 70 status 0, 0.371 s wall
+# batch job 71/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0069.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 71 status 0, 0.405 s wall
+# batch job 72/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0070.poly, saved-pool replay, size model 0.00 s, refine 0.48 s
+# batch job 72 status 0, 0.497 s wall
+# batch job 73/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0071.poly, saved-pool replay, size model 0.00 s, refine 0.33 s
+# batch job 73 status 0, 0.353 s wall
+# batch job 74/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0072.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 74 status 0, 0.364 s wall
+# batch job 75/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0072_d2.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 75 status 0, 0.525 s wall
+# batch job 76/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0073.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 76 status 0, 0.473 s wall
+# batch job 77/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0074.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 77 status 0, 0.392 s wall
+# batch job 78/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0075.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 78 status 0, 0.588 s wall
+# batch job 79/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0076.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 79 status 0, 0.339 s wall
+# batch job 80/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0077.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 80 status 0, 0.401 s wall
+# batch job 81/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0078.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 81 status 0, 0.464 s wall
+# batch job 82/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0079.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 82 status 0, 0.388 s wall
+# batch job 83/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0080.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 83 status 0, 0.471 s wall
+# batch job 84/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0080_d3.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 84 status 0, 0.552 s wall
+# batch job 85/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0081.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 85 status 0, 0.465 s wall
+# batch job 86/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0082.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 86 status 0, 0.481 s wall
+# batch job 87/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0083.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 87 status 0, 0.408 s wall
+# batch job 88/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0084.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 88 status 0, 0.557 s wall
+# batch job 89/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0085.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 89 status 0, 0.605 s wall
+# batch job 90/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0086.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 90 status 0, 0.444 s wall
+# batch job 91/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0087.poly, saved-pool replay, size model 0.00 s, refine 0.48 s
+# batch job 91 status 0, 0.496 s wall
+# batch job 92/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0088.poly, saved-pool replay, size model 0.00 s, refine 0.35 s
+# batch job 92 status 0, 0.368 s wall
+# batch job 93/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0089.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 93 status 0, 0.440 s wall
+# batch job 94/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0090.poly, saved-pool replay, size model 0.00 s, refine 0.29 s
+# batch job 94 status 0, 0.308 s wall
+# batch job 95/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0091.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 95 status 0, 0.404 s wall
+# batch job 96/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0092.poly, saved-pool replay, size model 0.00 s, refine 0.29 s
+# batch job 96 status 0, 0.319 s wall
+# batch job 97/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0093.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 97 status 0, 0.422 s wall
+# batch job 98/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0094.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 98 status 0, 0.546 s wall
+# batch job 99/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0095.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 99 status 0, 0.536 s wall
+# batch job 100/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0096.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 100 status 0, 0.470 s wall
+# batch job 101/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0097.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 101 status 0, 0.447 s wall
+# batch job 102/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0098.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 102 status 0, 0.595 s wall
+# batch job 103/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0099.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 103 status 0, 0.363 s wall
+# batch job 104/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0100.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 104 status 0, 0.332 s wall
+# batch job 105/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0101.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 105 status 0, 0.428 s wall
+# batch job 106/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0102.poly, saved-pool replay, size model 0.00 s, refine 0.30 s
+# batch job 106 status 0, 0.316 s wall
+# batch job 107/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0103.poly, saved-pool replay, size model 0.00 s, refine 0.31 s
+# batch job 107 status 0, 0.328 s wall
+# batch job 108/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0104.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 108 status 0, 0.362 s wall
+# batch job 109/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0104_d2.poly, saved-pool replay, size model 0.00 s, refine 0.31 s
+# batch job 109 status 0, 0.320 s wall
+# batch job 110/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0105.poly, saved-pool replay, size model 0.00 s, refine 0.30 s
+# batch job 110 status 0, 0.318 s wall
+# batch job 111/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0106.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 111 status 0, 0.328 s wall
+# batch job 112/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0107.poly, saved-pool replay, size model 0.00 s, refine 0.23 s
+# batch job 112 status 0, 0.247 s wall
+# batch job 113/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0108.poly, saved-pool replay, size model 0.00 s, refine 0.29 s
+# batch job 113 status 0, 0.299 s wall
+# batch job 114/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0109.poly, saved-pool replay, size model 0.00 s, refine 0.27 s
+# batch job 114 status 0, 0.277 s wall
+# batch job 115/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0110.poly, saved-pool replay, size model 0.00 s, refine 0.26 s
+# batch job 115 status 0, 0.272 s wall
+# batch job 116/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0111.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 116 status 0, 0.578 s wall
+# batch job 117/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0112.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 117 status 0, 0.477 s wall
+# batch job 118/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0113.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 118 status 0, 0.429 s wall
+# batch job 119/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0114.poly, saved-pool replay, size model 0.00 s, refine 0.48 s
+# batch job 119 status 0, 0.496 s wall
+# batch job 120/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0115.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 120 status 0, 0.512 s wall
+# batch job 121/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0116.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 121 status 0, 0.404 s wall
+# batch job 122/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0117.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 122 status 0, 0.438 s wall
+# batch job 123/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0118.poly, saved-pool replay, size model 0.00 s, refine 0.35 s
+# batch job 123 status 0, 0.366 s wall
+# batch job 124/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0119.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 124 status 0, 0.564 s wall
+# batch job 125/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0120.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 125 status 0, 0.473 s wall
+# batch job 126/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0121.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 126 status 0, 0.402 s wall
+# batch job 127/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0122.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 127 status 0, 0.384 s wall
+# batch job 128/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0123.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 128 status 0, 0.528 s wall
+# batch job 129/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0124.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 129 status 0, 0.462 s wall
+# batch job 130/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0125.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 130 status 0, 0.593 s wall
+# batch job 131/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0126.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 131 status 0, 0.486 s wall
+# batch job 132/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0127.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 132 status 0, 0.496 s wall
+# batch job 133/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0128.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 133 status 0, 0.518 s wall
+# batch job 134/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0129.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 134 status 0, 0.394 s wall
+# batch job 135/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0130.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 135 status 0, 0.461 s wall
+# batch job 136/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0131.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 136 status 0, 0.529 s wall
+# batch job 137/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0132.poly, saved-pool replay, size model 0.00 s, refine 0.29 s
+# batch job 137 status 0, 0.309 s wall
+# batch job 138/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0133.poly, saved-pool replay, size model 0.00 s, refine 0.27 s
+# batch job 138 status 0, 0.291 s wall
+# batch job 139/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0134.poly, saved-pool replay, size model 0.00 s, refine 0.33 s
+# batch job 139 status 0, 0.343 s wall
+# batch job 140/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0135.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 140 status 0, 0.439 s wall
+# batch job 141/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0136.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 141 status 0, 0.558 s wall
+# batch job 142/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0137.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 142 status 0, 0.536 s wall
+# batch job 143/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0138.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 143 status 0, 0.536 s wall
+# batch job 144/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0139.poly, saved-pool replay, size model 0.00 s, refine 0.29 s
+# batch job 144 status 0, 0.308 s wall
+# batch job 145/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0139_d2.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 145 status 0, 0.417 s wall
+# batch job 146/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0140.poly, saved-pool replay, size model 0.00 s, refine 0.35 s
+# batch job 146 status 0, 0.359 s wall
+# batch job 147/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0141.poly, saved-pool replay, size model 0.00 s, refine 0.35 s
+# batch job 147 status 0, 0.366 s wall
+# batch job 148/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0142.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 148 status 0, 0.407 s wall
+# batch job 149/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0142_d2.poly, saved-pool replay, size model 0.00 s, refine 0.36 s
+# batch job 149 status 0, 0.380 s wall
+# batch job 150/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0143.poly, saved-pool replay, size model 0.00 s, refine 0.62 s
+# batch job 150 status 0, 0.644 s wall
+# batch job 151/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0143_d2.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 151 status 0, 0.564 s wall
+# batch job 152/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0144.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 152 status 0, 0.603 s wall
+# batch job 153/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0145.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 153 status 0, 0.617 s wall
+# batch job 154/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0146.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 154 status 0, 0.330 s wall
+# batch job 155/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0147.poly, saved-pool replay, size model 0.00 s, refine 0.62 s
+# batch job 155 status 0, 0.647 s wall
+# batch job 156/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0148.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 156 status 0, 0.510 s wall
+# batch job 157/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0149.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 157 status 0, 0.480 s wall
+# batch job 158/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0150.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 158 status 0, 0.402 s wall
+# batch job 159/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0151.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 159 status 0, 0.412 s wall
+# batch job 160/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0152.poly, saved-pool replay, size model 0.00 s, refine 0.32 s
+# batch job 160 status 0, 0.342 s wall
+# batch job 161/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0152_d3.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 161 status 0, 0.403 s wall
+# batch job 162/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0153.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 162 status 0, 0.407 s wall
+# batch job 163/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0154.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 163 status 0, 0.497 s wall
+# batch job 164/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0155.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 164 status 0, 0.571 s wall
+# batch job 165/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0156.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 165 status 0, 0.392 s wall
+# batch job 166/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0157.poly, saved-pool replay, size model 0.00 s, refine 0.66 s
+# batch job 166 status 0, 0.685 s wall
+# batch job 167/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0158.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 167 status 0, 0.548 s wall
+# batch job 168/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0159.poly, saved-pool replay, size model 0.00 s, refine 0.66 s
+# batch job 168 status 0, 0.677 s wall
+# batch job 169/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0160.poly, saved-pool replay, size model 0.00 s, refine 0.64 s
+# batch job 169 status 0, 0.688 s wall
+# batch job 170/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0161.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 170 status 0, 0.518 s wall
+# batch job 171/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0162.poly, saved-pool replay, size model 0.00 s, refine 0.63 s
+# batch job 171 status 0, 0.696 s wall
+# batch job 172/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0163.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 172 status 0, 0.436 s wall
+# batch job 173/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0164.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 173 status 0, 0.583 s wall
+# batch job 174/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0165.poly, saved-pool replay, size model 0.00 s, refine 0.36 s
+# batch job 174 status 0, 0.398 s wall
+# batch job 175/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0166.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 175 status 0, 0.517 s wall
+# batch job 176/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0167.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 176 status 0, 0.594 s wall
+# batch job 177/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0168.poly, saved-pool replay, size model 0.00 s, refine 0.73 s
+# batch job 177 status 0, 0.792 s wall
+# batch job 178/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0169.poly, saved-pool replay, size model 0.00 s, refine 0.71 s
+# batch job 178 status 0, 0.729 s wall
+# batch job 179/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0170.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 179 status 0, 0.641 s wall
+# batch job 180/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0171.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 180 status 0, 0.505 s wall
+# batch job 181/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0172.poly, saved-pool replay, size model 0.00 s, refine 0.76 s
+# batch job 181 status 0, 0.790 s wall
+# batch job 182/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0173.poly, saved-pool replay, size model 0.00 s, refine 0.73 s
+# batch job 182 status 0, 0.778 s wall
+# batch job 183/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0174.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 183 status 0, 0.477 s wall
+# batch job 184/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0175.poly, saved-pool replay, size model 0.00 s, refine 0.48 s
+# batch job 184 status 0, 0.526 s wall
+# batch job 185/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0176.poly, saved-pool replay, size model 0.00 s, refine 0.65 s
+# batch job 185 status 0, 0.675 s wall
+# batch job 186/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0177.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 186 status 0, 0.473 s wall
+# batch job 187/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0178.poly, saved-pool replay, size model 0.00 s, refine 0.59 s
+# batch job 187 status 0, 0.621 s wall
+# batch job 188/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0179.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 188 status 0, 0.521 s wall
+# batch job 189/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0180.poly, saved-pool replay, size model 0.00 s, refine 0.48 s
+# batch job 189 status 0, 0.505 s wall
+# batch job 190/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0181.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 190 status 0, 0.482 s wall
+# batch job 191/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0182.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 191 status 0, 0.692 s wall
+# batch job 192/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0183.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 192 status 0, 0.553 s wall
+# batch job 193/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0184.poly, saved-pool replay, size model 0.00 s, refine 0.69 s
+# batch job 193 status 0, 0.719 s wall
+# batch job 194/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0184_d2.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 194 status 0, 0.613 s wall
+# batch job 195/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0185.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 195 status 0, 0.452 s wall
+# batch job 196/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0186.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 196 status 0, 0.578 s wall
+# batch job 197/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0187.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 197 status 0, 0.645 s wall
+# batch job 198/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0188.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 198 status 0, 0.577 s wall
+# batch job 199/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0189.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 199 status 0, 0.611 s wall
+# batch job 200/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0190.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 200 status 0, 0.467 s wall
+# batch job 201/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0191.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 201 status 0, 0.423 s wall
+# batch job 202/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0192.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 202 status 0, 0.478 s wall
+# batch job 203/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0193.poly, saved-pool replay, size model 0.00 s, refine 0.54 s
+# batch job 203 status 0, 0.563 s wall
+# batch job 204/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0194.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 204 status 0, 0.489 s wall
+# batch job 205/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0195.poly, saved-pool replay, size model 0.00 s, refine 0.65 s
+# batch job 205 status 0, 0.667 s wall
+# batch job 206/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0196.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 206 status 0, 0.588 s wall
+# batch job 207/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0197.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 207 status 0, 0.494 s wall
+# batch job 208/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0198.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 208 status 0, 0.437 s wall
+# batch job 209/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0199.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 209 status 0, 0.416 s wall
+# batch job 210/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0200.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 210 status 0, 0.413 s wall
+# batch job 211/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0201.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 211 status 0, 0.355 s wall
+# batch job 212/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0202.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 212 status 0, 0.433 s wall
+# batch job 213/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0203.poly, saved-pool replay, size model 0.00 s, refine 0.54 s
+# batch job 213 status 0, 0.590 s wall
+# batch job 214/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0204.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 214 status 0, 0.562 s wall
+# batch job 215/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0205.poly, saved-pool replay, size model 0.00 s, refine 0.76 s
+# batch job 215 status 0, 0.778 s wall
+# batch job 216/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0206.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 216 status 0, 0.561 s wall
+# batch job 217/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0207.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 217 status 0, 0.551 s wall
+# batch job 218/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0208.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 218 status 0, 0.449 s wall
+# batch job 219/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0209.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 219 status 0, 0.448 s wall
+# batch job 220/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0210.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 220 status 0, 0.442 s wall
+# batch job 221/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0211.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 221 status 0, 0.542 s wall
+# batch job 222/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0212.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 222 status 0, 0.486 s wall
+# batch job 223/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0213.poly, saved-pool replay, size model 0.00 s, refine 0.54 s
+# batch job 223 status 0, 0.559 s wall
+# batch job 224/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0214.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 224 status 0, 0.581 s wall
+# batch job 225/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0215.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 225 status 0, 0.550 s wall
+# batch job 226/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0215_d2.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 226 status 0, 0.504 s wall
+# batch job 227/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0216.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 227 status 0, 0.476 s wall
+# batch job 228/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0217.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 228 status 0, 0.453 s wall
+# batch job 229/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0218.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 229 status 0, 0.587 s wall
+# batch job 230/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0219.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 230 status 0, 0.560 s wall
+# batch job 231/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0220.poly, saved-pool replay, size model 0.00 s, refine 0.66 s
+# batch job 231 status 0, 0.687 s wall
+# batch job 232/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0221.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 232 status 0, 0.593 s wall
+# batch job 233/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0222.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 233 status 0, 0.563 s wall
+# batch job 234/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0223.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 234 status 0, 0.583 s wall
+# batch job 235/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0224.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 235 status 0, 0.447 s wall
+# batch job 236/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0225.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 236 status 0, 0.563 s wall
+# batch job 237/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0226.poly, saved-pool replay, size model 0.00 s, refine 0.81 s
+# batch job 237 status 0, 0.843 s wall
+# batch job 238/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0227.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 238 status 0, 0.385 s wall
+# batch job 239/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0228.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 239 status 0, 0.490 s wall
+# batch job 240/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0229.poly, saved-pool replay, size model 0.00 s, refine 0.62 s
+# batch job 240 status 0, 0.644 s wall
+# batch job 241/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0230.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 241 status 0, 0.590 s wall
+# batch job 242/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0231.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 242 status 0, 0.544 s wall
+# batch job 243/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0232.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 243 status 0, 0.532 s wall
+# batch job 244/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0233.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 244 status 0, 0.466 s wall
+# batch job 245/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0234.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 245 status 0, 0.584 s wall
+# batch job 246/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0235.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 246 status 0, 0.426 s wall
+# batch job 247/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0236.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 247 status 0, 0.579 s wall
+# batch job 248/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0237.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 248 status 0, 0.497 s wall
+# batch job 249/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0238.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 249 status 0, 0.532 s wall
+# batch job 250/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0239.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 250 status 0, 0.545 s wall
+# batch job 251/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0240.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 251 status 0, 0.479 s wall
+# batch job 252/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0241.poly, saved-pool replay, size model 0.00 s, refine 0.31 s
+# batch job 252 status 0, 0.331 s wall
+# batch job 253/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0242.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 253 status 0, 0.460 s wall
+# batch job 254/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0243.poly, saved-pool replay, size model 0.00 s, refine 0.63 s
+# batch job 254 status 0, 0.661 s wall
+# batch job 255/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0244.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 255 status 0, 0.441 s wall
+# batch job 256/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0245.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 256 status 0, 0.403 s wall
+# batch job 257/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0245_d2.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 257 status 0, 0.515 s wall
+# batch job 258/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0246.poly, saved-pool replay, size model 0.00 s, refine 0.30 s
+# batch job 258 status 0, 0.346 s wall
+# batch job 259/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0247.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 259 status 0, 0.434 s wall
+# batch job 260/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0248.poly, saved-pool replay, size model 0.00 s, refine 0.64 s
+# batch job 260 status 0, 0.673 s wall
+# batch job 261/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0249.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 261 status 0, 0.549 s wall
+# batch job 262/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0250.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 262 status 0, 0.441 s wall
+# batch job 263/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0251.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 263 status 0, 0.483 s wall
+# batch job 264/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0252.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 264 status 0, 0.362 s wall
+# batch job 265/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0253.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 265 status 0, 0.546 s wall
+# batch job 266/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0254.poly, saved-pool replay, size model 0.00 s, refine 0.55 s
+# batch job 266 status 0, 0.572 s wall
+# batch job 267/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0255.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 267 status 0, 0.408 s wall
+# batch job 268/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0256.poly, saved-pool replay, size model 0.00 s, refine 0.60 s
+# batch job 268 status 0, 0.620 s wall
+# batch job 269/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0257.poly, saved-pool replay, size model 0.00 s, refine 0.37 s
+# batch job 269 status 0, 0.405 s wall
+# batch job 270/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0257_d2.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 270 status 0, 0.433 s wall
+# batch job 271/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0258.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 271 status 0, 0.428 s wall
+# batch job 272/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0259.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 272 status 0, 0.492 s wall
+# batch job 273/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0260.poly, saved-pool replay, size model 0.00 s, refine 0.35 s
+# batch job 273 status 0, 0.380 s wall
+# batch job 274/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0261.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 274 status 0, 0.458 s wall
+# batch job 275/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0261_d2.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 275 status 0, 0.536 s wall
+# batch job 276/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0262.poly, saved-pool replay, size model 0.00 s, refine 0.62 s
+# batch job 276 status 0, 0.649 s wall
+# batch job 277/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0263.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 277 status 0, 0.429 s wall
+# batch job 278/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0264.poly, saved-pool replay, size model 0.00 s, refine 0.44 s
+# batch job 278 status 0, 0.477 s wall
+# batch job 279/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0264_d2.poly, saved-pool replay, size model 0.00 s, refine 0.47 s
+# batch job 279 status 0, 0.493 s wall
+# batch job 280/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0265.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 280 status 0, 0.451 s wall
+# batch job 281/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0266.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 281 status 0, 0.417 s wall
+# batch job 282/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0267.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 282 status 0, 0.448 s wall
+# batch job 283/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0268.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 283 status 0, 0.420 s wall
+# batch job 284/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0269.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 284 status 0, 0.563 s wall
+# batch job 285/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0270.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 285 status 0, 0.421 s wall
+# batch job 286/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0271.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 286 status 0, 0.536 s wall
+# batch job 287/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0272.poly, saved-pool replay, size model 0.00 s, refine 0.33 s
+# batch job 287 status 0, 0.356 s wall
+# batch job 288/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0273.poly, saved-pool replay, size model 0.00 s, refine 0.36 s
+# batch job 288 status 0, 0.399 s wall
+# batch job 289/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0274.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 289 status 0, 0.577 s wall
+# batch job 290/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0275.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 290 status 0, 0.604 s wall
+# batch job 291/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0276.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 291 status 0, 0.474 s wall
+# batch job 292/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0277.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 292 status 0, 0.472 s wall
+# batch job 293/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0278.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 293 status 0, 0.416 s wall
+# batch job 294/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0279.poly, saved-pool replay, size model 0.00 s, refine 0.38 s
+# batch job 294 status 0, 0.409 s wall
+# batch job 295/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0280.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 295 status 0, 0.513 s wall
+# batch job 296/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0281.poly, saved-pool replay, size model 0.00 s, refine 0.34 s
+# batch job 296 status 0, 0.382 s wall
+# batch job 297/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0282.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 297 status 0, 0.509 s wall
+# batch job 298/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0282_d2.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 298 status 0, 0.529 s wall
+# batch job 299/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0283.poly, saved-pool replay, size model 0.00 s, refine 0.52 s
+# batch job 299 status 0, 0.558 s wall
+# batch job 300/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0284.poly, saved-pool replay, size model 0.00 s, refine 0.45 s
+# batch job 300 status 0, 0.469 s wall
+# batch job 301/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0285.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 301 status 0, 0.440 s wall
+# batch job 302/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0286.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 302 status 0, 0.446 s wall
+# batch job 303/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0287.poly, saved-pool replay, size model 0.00 s, refine 0.61 s
+# batch job 303 status 0, 0.626 s wall
+# batch job 304/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0288.poly, saved-pool replay, size model 0.00 s, refine 0.42 s
+# batch job 304 status 0, 0.433 s wall
+# batch job 305/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0289.poly, saved-pool replay, size model 0.00 s, refine 0.64 s
+# batch job 305 status 0, 0.659 s wall
+# batch job 306/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0290.poly, saved-pool replay, size model 0.00 s, refine 0.49 s
+# batch job 306 status 0, 0.528 s wall
+# batch job 307/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0291.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 307 status 0, 0.445 s wall
+# batch job 308/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0292.poly, saved-pool replay, size model 0.00 s, refine 0.51 s
+# batch job 308 status 0, 0.531 s wall
+# batch job 309/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0293.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 309 status 0, 0.417 s wall
+# batch job 310/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0294.poly, saved-pool replay, size model 0.00 s, refine 0.39 s
+# batch job 310 status 0, 0.415 s wall
+# batch job 311/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0295.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 311 status 0, 0.462 s wall
+# batch job 312/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0296.poly, saved-pool replay, size model 0.00 s, refine 0.41 s
+# batch job 312 status 0, 0.425 s wall
+# batch job 313/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0296_d2.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 313 status 0, 0.467 s wall
+# batch job 314/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0297.poly, saved-pool replay, size model 0.00 s, refine 0.33 s
+# batch job 314 status 0, 0.351 s wall
+# batch job 315/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0298.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 315 status 0, 0.452 s wall
+# batch job 316/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0299.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 316 status 0, 0.420 s wall
+# batch job 317/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0300.poly, saved-pool replay, size model 0.00 s, refine 0.40 s
+# batch job 317 status 0, 0.411 s wall
+# batch job 318/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0001.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 318 status 0, 0.595 s wall
+# batch job 319/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0003.poly, saved-pool replay, size model 0.00 s, refine 0.56 s
+# batch job 319 status 0, 0.587 s wall
+# batch job 320/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0004.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 320 status 0, 0.520 s wall
+# batch job 321/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0006.poly, saved-pool replay, size model 0.00 s, refine 0.69 s
+# batch job 321 status 0, 0.731 s wall
+# batch job 322/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0010.poly, saved-pool replay, size model 0.00 s, refine 0.59 s
+# batch job 322 status 0, 0.618 s wall
+# batch job 323/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0013.poly, saved-pool replay, size model 0.00 s, refine 0.58 s
+# batch job 323 status 0, 0.593 s wall
+# batch job 324/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0019.poly, saved-pool replay, size model 0.00 s, refine 0.43 s
+# batch job 324 status 0, 0.454 s wall
+# batch job 325/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0027.poly, saved-pool replay, size model 0.00 s, refine 0.67 s
+# batch job 325 status 0, 0.680 s wall
+# batch job 326/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0032.poly, saved-pool replay, size model 0.00 s, refine 0.69 s
+# batch job 326 status 0, 0.706 s wall
+# batch job 327/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0038.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 327 status 0, 0.595 s wall
+# batch job 328/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0040.poly, saved-pool replay, size model 0.00 s, refine 0.53 s
+# batch job 328 status 0, 0.552 s wall
+# batch job 329/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0046.poly, saved-pool replay, size model 0.00 s, refine 0.50 s
+# batch job 329 status 0, 0.528 s wall
+# batch job 330/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0053.poly, saved-pool replay, size model 0.00 s, refine 0.79 s
+# batch job 330 status 0, 0.854 s wall
+# batch job 331/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0078.poly, saved-pool replay, size model 0.00 s, refine 0.74 s
+# batch job 331 status 0, 0.764 s wall
+# batch job 332/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0150.poly, saved-pool replay, size model 0.00 s, refine 0.57 s
+# batch job 332 status 0, 0.598 s wall
+# batch job 333/333 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0177.poly, saved-pool replay, size model 0.00 s, refine 0.46 s
+# batch job 333 status 0, 0.474 s wall
+# batch: 333 jobs, 165.678 s wall

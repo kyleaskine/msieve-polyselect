@@ -34,7 +34,7 @@ divides the content out of the algebraic coefficients and records it as
 | 7 | breadth | Per seed: `s23_ropt -poly S -search -budget 3 -maxcells 2e11 -aw 1.3 -rerank 4096 -top 3 -refine 200 -maxlines 1000 -umax 20000 -launch 30 -t 2 -refine-gpu -pool-out …`, 2 workers, batch size 16. `-refine 200` is `keep`: each search exports 200 polys, but only the first `score_top`=32 per search are scored (`gpu_pipeline.py:720`). C188 ran 317 breadth searches (300 seeds plus 17 `_dN`). | s23_ropt (+CADO alpha) |
 | 8 | score breadth | `cado_murphy -t 8 -K 4000 -Keval 16000 -Bf -Bg -area (from job params) -lattice … -qband … -nlat 32 -npts 2048 -latseed 0`. Lattice and qband are per job: C194 used `-lattice 17,32768 -qband 80e6,450e6,7`; C188 used `--params job:32,33,15,50000000 -lattice 15,16384 -qband 50000000,230000000,7`. | cado_murphy (CADO) |
 | 9 | depth | The best search of each of the top `depth_seeds`=16 distinct parent families, rerun with `-maxcells 6e12`, then scored as in 8. | s23_ropt, cado_murphy |
-| 10 | murphy | For the top `murphy_seeds`=4 families: replay the saved proxy pool (`-pool-in`) with `-murphy -Bf -Bg -area -murphy-points 16000 -murphy-eval-points 64000 -maxeval 384 -murphy-gpu`. Exit code 3 means some MurphyE cells failed and the rest were exported (`s23_ropt.cu:1680`, `ropt_batch.h:162`). Production runs batched and accepts 0 and 3 (`gpu_pipeline.py:584`, `:595`). The unbatched path also accepts 1 (`:694`), which only older frozen builds return for a partial result. See the plan's M3. | s23_ropt |
+| 10 | murphy | For the top `murphy_seeds`=4 families: replay the saved proxy pool (`-pool-in`) with `-murphy -Bf -Bg -area -murphy-points 16000 -murphy-eval-points 64000 -maxeval 384 -murphy-gpu`. Exit code 3 means some MurphyE cells failed and the rest were exported (`s23_ropt.cu:1680`, `ropt_batch.h:162`). Production runs batched and accepts 0 and 3 (`gpu_pipeline.py:584`, `:595`). The unbatched path also accepts 1 (`:694`), which only older frozen builds return for a partial result. The port has no exit 3 (see the plan's M3, "Partial MurphyE"). | s23_ropt |
 | 11 | final | Finalists are the top `finalists`=32 unique rows of breadth plus depth, plus **every** murphy row. Murphy rows skip intermediate scoring (`gpu_pipeline.py:844-855`). Skew proposals with standard and job Murphy (`final_*_proposals`) are scored with lattice and qband switched off (`:805`). The final score then runs over the union of declared rows and proposals (348 rows on C188): `-K 16000 -Keval 256000 -nlat 256 -npts 4096 -latseed 2 -useskew`. | cado_murphy |
 | 12 | export | Exact resultant check, then `best.poly`, `finalists.poly`, `summary.json`, `report.txt`. | python |
 
@@ -115,6 +115,16 @@ Diagnostics only: `tools/sopt_trace.h`.
 - Leave behind (experimental): `rclass.h` 125, `rclass_rank.h` 260, `rscan.h` 250,
   `rtrace.h` 40, and the residue, classes, u-scan, trace-cell, alpha-screen and plan
   branches of `s23_ropt.cu`. Its includes are at `s23_ropt.cu:153-188`.
+- Ported in M3 (2026-11-10) to `src/ropt/`: `rsieve.h` (with `rprimes.h` and
+  `rseed.h`), `rblock.h` (with `rsegment.h`, without the strided variant), `rsize.h`
+  (its default searches only: no `-exactskew`/`-oldsearch` switches), `rscreen.h`,
+  `rhost.{h,cpp}` (with `rpool.h`), `murphy_refine.{h,cpp}` (`murphy_rank.cpp` and
+  `murphy_search.h`'s search, on M1's alpha and integral), `murphy_cell.h`, `ropt.{h,cpp}`
+  (`ropt_job`'s search mode) and `ropt_gpu.cu` (the sieve kernels, `rscreen_cuda.h`,
+  `murphy_cuda.h`); `ropt_batch.h` became `polyselect ropt-search -batch`, without the
+  event protocol (the M4 driver calls the job directly). `murphy_rho.h` is M1's
+  `score/rho.h` (the same code). Tests: `test_rsieve`, `test_rselect`, `test_rscreen` and
+  `test_murphy_cell` are `tests/test_ropt.cpp`.
 
 **Tests worth porting with the code:**
 `tests/test_mpint.cpp`, `test_lll.cpp` (cases from `tests/gen_cases.py`), `test_rsieve.cpp`,

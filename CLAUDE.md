@@ -39,8 +39,10 @@ Read these first:
   value) needs an exact GMP host path in this tree. Any fixed-capacity buffer (stage 1's
   found array, the collision engine's buffers) must detect overflow and replay the work.
   Fallback and replay counts are logged. A result logged as partial still counts as a
-  drop. One example is the reference's `partial_murphy_searches`; the port uses the host
-  path for those cells instead.
+  drop. One example is the reference's `partial_murphy_searches` (s23_ropt's exit 3):
+  the port has no partial status. A device failure during a MurphyE stage redoes all its
+  cells on the host. A cell left without a value (f not square-free, a zero MurphyE
+  integral) is left out, and counted in the log.
 - **Rankings go through a named ordering policy** (`STANDALONE_PLAN.md`, "Ordering
   policies"). `legacy-v1` reproduces the reference's text quantization and tie order.
   `canonical-v1` has no input-order dependence. Within a policy, the same input and
@@ -66,17 +68,20 @@ Read these first:
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
   `make check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1]`.
 - Parity gates that need `fixtures/large` run outside `make test`: `make gate-scores
-  [ROWS=N]` and `make gate-sopt [STEPS=...] [E0_ROWS=N] [SOPT_PATH=gpu]`, at nice 19.
+  [ROWS=N]`, `make gate-sopt [STEPS=...] [E0_ROWS=N] [SOPT_PATH=gpu]` and `make
+  gate-ropt [STEPS=...] [RUNS=...] [SEEDS=N] [ROPT_PATH=cpu]`, at nice 19.
   `SOPT_PATH=gpu` checks the GPU is idle before each step and fails if the run fell
-  back to the CPU.
+  back to the CPU; gate-ropt runs on the GPU by default and checks the same way.
 - Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O,
   glibc's log for the device), `src/score` (alpha, norms, stats, rho, MurphyE, the
   cado_murphy scorer), `src/sopt` (size optimization: the exact GMP path
   `sopt_exact`, the fixed-width port from msieve-s in namespace `ps::dev`, its CPU and
   GPU batch drivers; `polyselect sopt` runs on the GPU by default, falls back to the
   CPU port if the GPU is unavailable, and stops if the device log check fails; `-cpu`
-  and `-exact` otherwise), `src/policy` (legacy-v1 text rules), `src/driver`
-  (subcommands).
+  and `-exact` otherwise), `src/ropt` (root optimization of one seed: sieve tables and
+  blocks, the size model, refinement, pools, MurphyE refinement, the GPU kernels;
+  `polyselect ropt-search`, s23_ropt's search mode, single or `-batch`), `src/policy`
+  (legacy-v1 text rules), `src/driver` (subcommands).
 - The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
   not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
   limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten
@@ -86,8 +91,10 @@ Read these first:
 - Code that runs on the device lives in `ps::dev` or is `PS_HD`, and calls
   `matched_log::log`, which is the host's own log on the host and the verified glibc
   port on the device. The port's variant is set per .cu file (no `-rdc`): every .cu
-  file whose kernels take a log (norms, sopt) must run `matched_log::check_device`
-  itself, or those kernels trap.
+  file whose kernels take a log (norms, sopt, ropt) must run `matched_log::check_device`
+  itself, or those kernels trap. One deliberate exception: ropt's MurphyE kernel uses
+  CUDA's `log`, as the reference's does. It sums with a tree reduction anyway, so GPU
+  MurphyE agrees with the host's to the audit's 2e-10, not bitwise.
 - The user makes all git commits. Don't run git commands that change the repository.
 - Fixtures and their provenance: `fixtures/README.md`. Regenerate the reference
   record or refreeze with `tools/reference_env.py` and `tools/freeze_fixtures.py`.

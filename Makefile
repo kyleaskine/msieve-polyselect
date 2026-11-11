@@ -10,6 +10,9 @@
 #   make gate-sopt           M2 gate: size optimization against the reference (needs fixtures/large;
 #                            STEPS="c146 resopt e0", E0_ROWS=N, 0 = all 1.56M; SOPT_PATH=gpu runs
 #                            the GPU path, refusing while the GPU is busy)
+#   make gate-ropt           M3 gate: root optimization against the reference (needs fixtures/large;
+#                            STEPS="replay breadth depth murphy", RUNS="c188 c194", SEEDS=N per step;
+#                            on the GPU, refusing while it is busy; ROPT_PATH=cpu for the CPU)
 #   make check-clean-env     build and test a copy with the home directory hidden (msieve-s, CADO and
 #                            every other tree there) and Python masked (GPU=1 adds the GPU tests)
 #
@@ -50,10 +53,10 @@ TEST_HOST := $(sort $(wildcard tests/test_*.cpp))
 TEST_CU   := $(sort $(wildcard tests/test_*.cu))
 TEST_HOST_BIN := $(TEST_HOST:tests/%.cpp=$(BUILD)/tests/%)
 TEST_CU_BIN   := $(TEST_CU:tests/%.cu=$(BUILD)/tests/%)
-# test_sopt again, with the GPU path (tests/test_sopt.cpp built with -DPS_TEST_GPU)
-TEST_GPU_BIN  := $(TEST_CU_BIN) $(BUILD)/tests/test_sopt_gpu
+# test_sopt and test_ropt again, with the GPU paths (built with -DPS_TEST_GPU)
+TEST_GPU_BIN  := $(TEST_CU_BIN) $(BUILD)/tests/test_sopt_gpu $(BUILD)/tests/test_ropt_gpu
 
-.PHONY: all test test-gpu gate-scores gate-sopt check-standalone check-fixtures check-clean-env clean FORCE
+.PHONY: all test test-gpu gate-scores gate-sopt gate-ropt check-standalone check-fixtures check-clean-env clean FORCE
 all: $(BUILD)/polyselect
 
 # ---- build identity --------------------------------------------------------------------
@@ -112,12 +115,12 @@ $(BUILD)/tests/test_sopt_caps: TEST_DEFS := -DPS_SOPT_MAX_RECURSION=2 -DPS_VAL0_
 $(BUILD)/tests/test_sopt_narrow: TEST_DEFS := -DPS_SOPT_LP=3
 $(BUILD)/tests/test_sopt_narrow: tests/test_sopt_caps.cpp
 
-$(BUILD)/tests/test_sopt_gpu.o: tests/test_sopt.cpp tests/check.h Makefile $(BUILD)/flags.stamp
+$(BUILD)/tests/%_gpu.o: tests/%.cpp tests/check.h Makefile $(BUILD)/flags.stamp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(REQ_CXXFLAGS) -DPS_TEST_GPU -Itests -c $< -o $@
 
-$(BUILD)/tests/test_sopt_gpu: $(BUILD)/tests/test_sopt_gpu.o $(SRC_CU:%.cu=$(BUILD)/%.cu.o) \
-                              $(BUILD)/libps_host.a
+$(BUILD)/tests/test_sopt_gpu $(BUILD)/tests/test_ropt_gpu: $(BUILD)/tests/%: $(BUILD)/tests/%.o \
+                              $(SRC_CU:%.cu=$(BUILD)/%.cu.o) $(BUILD)/libps_host.a
 	$(NVCC) -arch=sm_$(CUDA) -ccbin $(CXX) -Xcompiler -fopenmp $^ -o $@ $(LDLIBS)
 
 $(BUILD)/tests/%: tests/%.cu tests/check.h Makefile $(BUILD)/flags.stamp
@@ -144,6 +147,9 @@ gate-scores: $(BUILD)/polyselect
 gate-sopt: $(BUILD)/polyselect $(BUILD)/tests/test_sopt $(if $(filter gpu,$(SOPT_PATH)),$(BUILD)/tests/test_sopt_gpu)
 	@BIN=$(BUILD)/polyselect SOPT_PATH=$(SOPT_PATH) sh tests/gate_sopt.sh $(STEPS)
 
+gate-ropt: $(BUILD)/polyselect
+	@BIN=$(BUILD)/polyselect RUNS="$(RUNS)" SEEDS=$(SEEDS) ROPT_PATH=$(ROPT_PATH) sh tests/gate_ropt.sh $(STEPS)
+
 check-fixtures:
 	@cd fixtures/large && sha256sum --quiet -c MANIFEST && echo "fixtures/large: all files match MANIFEST"
 
@@ -153,4 +159,5 @@ check-clean-env:
 clean:
 	rm -rf $(BUILD)
 
--include $(OBJ:.o=.d) $(TEST_HOST_BIN:=.d) $(TEST_CU_BIN:=.d) $(BUILD)/tests/test_sopt_gpu.d
+-include $(OBJ:.o=.d) $(TEST_HOST_BIN:=.d) $(TEST_CU_BIN:=.d) $(BUILD)/tests/test_sopt_gpu.d \
+         $(BUILD)/tests/test_ropt_gpu.d

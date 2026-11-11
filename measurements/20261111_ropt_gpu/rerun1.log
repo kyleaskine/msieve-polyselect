@@ -1,0 +1,877 @@
+# polyselect ropt-search: NVIDIA GeForce RTX 5070, device log verified
+# batch job 1/40 begin
+# root sieve GPU: 85 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0001.poly, search: 9.09e+10 cells, sieve 1.40 s (6.48e+10 cells/s, GPU), size model 1.11 s, refine 0.26 s
+# size model: best line minimum 56.2813; 77 lines within 2.00 (u -27..49), 814 lines scanned; line scan 0.43 s, bands 0.60 s at 5 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      0  v          -750448  t         292383  Ea 47.9172  lognorm 56.3676  alpha -6.5003  alpha_s -6.1007
+u      0  v          4755728  t       -1303766  Ea 48.1905  lognorm 56.5265  alpha -6.4123  alpha_s -5.9809
+u    -24  v        115862168  t       -1955337  Ea 48.2130  lognorm 58.2222  alpha -7.6994  alpha_s -7.2630
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v         -1413448  E~ 48.6615  lognorm~ 56.6692  alpha_s -6.1598
+u    -24  v       -250630504  E~ 48.6863  lognorm~ 58.2092  alpha_s -7.3253
+u      2  v         31773930  E~ 48.7506  lognorm~ 57.1567  alpha_s -6.4662
+u     -9  v        -82619155  E~ 48.8268  lognorm~ 57.6824  alpha_s -6.8120
+u     32  v       -667995760  E~ 48.8631  lognorm~ 58.1071  alpha_s -7.1108
+u     -3  v         29070995  E~ 48.9071  lognorm~ 57.2748  alpha_s -6.4367
+u      4  v          9066556  E~ 49.0271  lognorm~ 57.2327  alpha_s -6.3120
+u     39  v       -469017169  E~ 49.0303  lognorm~ 58.2043  alpha_s -7.0569
+u      8  v        -65747080  E~ 49.0741  lognorm~ 57.4895  alpha_s -6.4734
+u      6  v        -49332310  E~ 49.1299  lognorm~ 57.3810  alpha_s -6.3470
+# wrote 200 polynomials to build/ropt_timing/s0001.poly
+# batch job 1 status 0, 2.784 s wall
+# batch job 2/40 begin
+# root sieve GPU: 92 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0002.poly, search: 9.88e+10 cells, sieve 1.48 s (6.65e+10 cells/s, GPU), size model 0.47 s, refine 0.27 s
+# size model: best line minimum 56.4434; 119 lines within 2.50 (u -87..31), 314 lines scanned; line scan 0.19 s, bands 0.15 s at 3 budgets, knots 0.14 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -20  v       -439924658  t      -23036224  Ea 48.4747  lognorm 58.4736  alpha -7.6914  alpha_s -7.5420
+u      0  v         -1801858  t       -1345247  Ea 48.6814  lognorm 56.5675  alpha -6.0662  alpha_s -5.6218
+u    -20  v       -444624386  t      -23014192  Ea 48.9653  lognorm 58.4848  alpha -7.3227  alpha_s -6.7101
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -20  v       -439924658  E~ 48.6688  lognorm~ 58.4734  alpha_s -7.5420
+u      4  v         42733006  E~ 49.1451  lognorm~ 57.9093  alpha_s -6.7417
+u      0  v         -1801858  E~ 49.5647  lognorm~ 56.8730  alpha_s -5.6218
+u     10  v        111980962  E~ 49.6908  lognorm~ 58.3694  alpha_s -6.6759
+u     -1  v          6774322  E~ 49.7713  lognorm~ 57.0704  alpha_s -5.6147
+u    -28  v       -642154802  E~ 49.8171  lognorm~ 58.5077  alpha_s -6.6850
+u    -14  v       -142401926  E~ 49.8659  lognorm~ 58.1630  alpha_s -6.3824
+u     -7  v        -14123048  E~ 49.8706  lognorm~ 57.9606  alpha_s -6.2231
+u     -2  v         13608670  E~ 49.8730  lognorm~ 57.4692  alpha_s -5.8433
+u    -32  v       -412526378  E~ 49.8868  lognorm~ 58.6308  alpha_s -6.7262
+# wrote 200 polynomials to build/ropt_timing/s0002.poly
+# batch job 2 status 0, 2.228 s wall
+# batch job 3/40 begin
+# root sieve GPU: 160 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 1 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0003.poly, search: 1.71e+11 cells, sieve 2.59 s (6.62e+10 cells/s, GPU), size model 0.43 s, refine 0.31 s
+# size model: best line minimum 56.2770; 91 lines within 2.50 (u -54..36), 364 lines scanned; line scan 0.17 s, bands 0.16 s at 3 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -14  v        -45338043  t       -8355727  Ea 47.6039  lognorm 57.9829  alpha -7.9838  alpha_s -8.0805
+u    -14  v       -383131443  t      -40048946  Ea 47.6147  lognorm 57.6482  alpha -7.7180  alpha_s -7.4365
+u    -14  v       -269034243  t      -27116070  Ea 47.7860  lognorm 57.7412  alpha -7.6579  alpha_s -7.2119
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -14  v        -45338043  E~ 47.4782  lognorm~ 57.9829  alpha_s -8.0805
+u      0  v         40342153  E~ 48.2305  lognorm~ 57.2308  alpha_s -6.9232
+u    -20  v       -401080047  E~ 48.3860  lognorm~ 58.0507  alpha_s -7.4344
+u     -7  v       -102708909  E~ 48.4007  lognorm~ 57.0328  alpha_s -6.6401
+u     -4  v        -44212023  E~ 48.4049  lognorm~ 56.7165  alpha_s -6.3935
+u      1  v         11360037  E~ 48.5030  lognorm~ 57.1109  alpha_s -6.6214
+u     -5  v        -60358947  E~ 48.5524  lognorm~ 56.7851  alpha_s -6.3328
+u     -9  v        -86534583  E~ 48.6185  lognorm~ 57.5241  alpha_s -6.8505
+u      2  v         10891161  E~ 48.6784  lognorm~ 57.3653  alpha_s -6.6823
+u     16  v        697819017  E~ 48.7429  lognorm~ 58.4532  alpha_s -7.4694
+# wrote 200 polynomials to build/ropt_timing/s0003.poly
+# batch job 3 status 0, 3.329 s wall
+# batch job 4/40 begin
+# root sieve GPU: 58 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0004.poly, search: 6.15e+10 cells, sieve 0.92 s (6.67e+10 cells/s, GPU), size model 0.18 s, refine 0.27 s
+# size model: best line minimum 56.0765; 72 lines within 3.00 (u -38..33), 171 lines scanned; line scan 0.07 s, bands 0.04 s at 1 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -3  v        -10412049  t        2263820  Ea 47.5318  lognorm 57.9600  alpha -8.0217  alpha_s -7.6885
+u      1  v        -90657217  t        3336368  Ea 48.2662  lognorm 58.3576  alpha -7.7626  alpha_s -7.2866
+u     -3  v         12262551  t        4969365  Ea 48.4960  lognorm 57.8261  alpha -7.1770  alpha_s -6.9164
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -3  v        -10412049  E~ 47.9667  lognorm~ 57.9617  alpha_s -7.6885
+u      1  v        -90657217  E~ 48.8839  lognorm~ 58.3565  alpha_s -7.2866
+u      3  v          6410943  E~ 49.2328  lognorm~ 57.8508  alpha_s -6.6292
+u    -29  v        173457843  E~ 49.4685  lognorm~ 58.9455  alpha_s -7.2899
+u      7  v         38603531  E~ 49.5714  lognorm~ 58.3124  alpha_s -6.7239
+u    -15  v        106983183  E~ 49.6928  lognorm~ 58.6131  alpha_s -6.8618
+u     25  v         61698143  E~ 49.7841  lognorm~ 58.9319  alpha_s -7.0368
+u      9  v         35230335  E~ 49.8630  lognorm~ 58.4143  alpha_s -6.5779
+u    -10  v        -52030167  E~ 49.9212  lognorm~ 58.5579  alpha_s -6.6436
+u    -27  v         11291943  E~ 49.9505  lognorm~ 58.9575  alpha_s -6.9284
+# wrote 200 polynomials to build/ropt_timing/s0004.poly
+# batch job 4 status 0, 1.371 s wall
+# batch job 5/40 begin
+# root sieve GPU: 141 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0005.poly, search: 1.51e+11 cells, sieve 2.27 s (6.64e+10 cells/s, GPU), size model 0.25 s, refine 0.26 s
+# size model: best line minimum 55.8957; 107 lines within 3.00 (u -67..39), 243 lines scanned; line scan 0.10 s, bands 0.05 s at 1 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -7  v        -32250609  t       -6033662  Ea 49.7254  lognorm 57.8382  alpha -6.2406  alpha_s -5.4757
+u     -3  v         -6596797  t       -2617517  Ea 49.8212  lognorm 57.4101  alpha -5.8376  alpha_s -5.6439
+u      9  v       -183618241  t        9699511  Ea 49.8398  lognorm 58.3726  alpha -6.5636  alpha_s -6.3145
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -3  v         -6596797  E~ 50.1021  lognorm~ 57.4391  alpha_s -5.6439
+u      9  v       -183618241  E~ 50.1625  lognorm~ 58.3713  alpha_s -6.3145
+u    -17  v       -184315051  E~ 50.3164  lognorm~ 58.2829  alpha_s -6.1281
+u    -31  v       -288949161  E~ 50.4010  lognorm~ 58.5504  alpha_s -6.2688
+u     17  v        -34595337  E~ 50.4303  lognorm~ 58.4486  alpha_s -6.1680
+u     -5  v         55840349  E~ 50.4488  lognorm~ 57.9047  alpha_s -5.7353
+u      3  v         48175561  E~ 50.5084  lognorm~ 57.8425  alpha_s -5.6416
+u     -1  v         -4896855  E~ 50.5224  lognorm~ 56.9563  alpha_s -4.9491
+u     -7  v        -32250609  E~ 50.7260  lognorm~ 57.8445  alpha_s -5.4757
+u     25  v        167639279  E~ 50.7655  lognorm~ 58.6909  alpha_s -6.0965
+# wrote 200 polynomials to build/ropt_timing/s0005.poly
+# batch job 5 status 0, 2.787 s wall
+# batch job 6/40 begin
+# root sieve GPU: 141 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0006.poly, search: 1.51e+11 cells, sieve 2.27 s (6.64e+10 cells/s, GPU), size model 1.90 s, refine 0.26 s
+# size model: best line minimum 56.8127; 89 lines within 1.50 (u -49..485), 1254 lines scanned; line scan 0.64 s, bands 1.14 s at 7 budgets, knots 0.11 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -22  v       -284051694  t      -34104444  Ea 47.2726  lognorm 57.3382  alpha -7.7427  alpha_s -7.1991
+u     -1  v         32593845  t       -2389163  Ea 47.3866  lognorm 57.5802  alpha -7.8413  alpha_s -7.4697
+u    -22  v       -324249852  t      -35886774  Ea 48.0611  lognorm 57.1974  alpha -7.0279  alpha_s -6.9642
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -1  v         32593845  E~ 47.8711  lognorm~ 57.5817  alpha_s -7.4697
+u    -22  v       -284051694  E~ 47.9792  lognorm~ 57.3380  alpha_s -7.1991
+u    -19  v       -156553269  E~ 48.6250  lognorm~ 57.3799  alpha_s -6.7346
+u    -15  v       -137031513  E~ 48.8520  lognorm~ 57.3321  alpha_s -6.5232
+u     13  v        768111243  E~ 48.9474  lognorm~ 58.1079  alpha_s -7.0465
+u    -25  v       -331031043  E~ 48.9738  lognorm~ 57.5774  alpha_s -6.6181
+u    -43  v      -1102664349  E~ 49.0034  lognorm~ 58.1912  alpha_s -7.0676
+u    -13  v       -141952179  E~ 49.2099  lognorm~ 57.4301  alpha_s -6.3232
+u    -31  v       -577171641  E~ 49.2153  lognorm~ 57.8024  alpha_s -6.6055
+u     20  v        800566722  E~ 49.2315  lognorm~ 58.2389  alpha_s -6.9288
+# wrote 200 polynomials to build/ropt_timing/s0006.poly
+# batch job 6 status 0, 4.442 s wall
+# batch job 7/40 begin
+# root sieve GPU: 6 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0007.poly, search: 6.28e+09 cells, sieve 0.09 s (6.62e+10 cells/s, GPU), size model 0.11 s, refine 0.27 s
+# size model: best line minimum 56.4619; 33 lines within 3.00 (u -13..19), 94 lines scanned; line scan 0.07 s, bands 0.02 s at 1 budgets, knots 0.03 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      1  v         -1436753  t        3045352  Ea 48.3195  lognorm 57.4922  alpha -7.0560  alpha_s -6.3404
+u      1  v         -1343653  t        2954892  Ea 48.5364  lognorm 57.5032  alpha -6.8976  alpha_s -6.4582
+u      1  v          -635803  t        2280798  Ea 48.5429  lognorm 57.5905  alpha -6.9597  alpha_s -6.6354
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      1  v           460747  E~ 48.8805  lognorm~ 57.7255  alpha_s -6.8038
+u      0  v           250516  E~ 49.2653  lognorm~ 57.1168  alpha_s -6.0396
+u     -1  v         -2383425  E~ 49.3974  lognorm~ 58.2454  alpha_s -6.8061
+u     16  v       -106211588  E~ 49.4082  lognorm~ 59.3247  alpha_s -7.6281
+u     -4  v         22523952  E~ 49.4906  lognorm~ 58.8216  alpha_s -7.1777
+u      6  v        -33587318  E~ 49.5259  lognorm~ 58.6391  alpha_s -7.0101
+u      4  v        -12602360  E~ 49.5540  lognorm~ 58.3980  alpha_s -6.8031
+u      8  v        -69763260  E~ 49.6172  lognorm~ 58.8717  alpha_s -7.1189
+u      3  v         -7511935  E~ 49.7112  lognorm~ 58.2151  alpha_s -6.5415
+u     -5  v         34993535  E~ 49.7837  lognorm~ 58.9703  alpha_s -7.0666
+# wrote 200 polynomials to build/ropt_timing/s0007.poly
+# batch job 7 status 0, 0.487 s wall
+# batch job 8/40 begin
+# root sieve GPU: 150 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0008.poly, search: 1.61e+11 cells, sieve 2.42 s (6.65e+10 cells/s, GPU), size model 0.53 s, refine 0.30 s
+# size model: best line minimum 57.0101; 127 lines within 2.50 (u -53..73), 704 lines scanned; line scan 0.19 s, bands 0.22 s at 3 budgets, knots 0.12 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      4  v         21281532  t       -3379568  Ea 48.2003  lognorm 58.1794  alpha -7.6762  alpha_s -7.1407
+u      4  v          1819572  t        -477615  Ea 48.5304  lognorm 58.0595  alpha -7.3301  alpha_s -6.9132
+u      1  v          3385845  t       -3579269  Ea 48.5421  lognorm 57.2610  alpha -6.7068  alpha_s -6.3081
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      1  v         -7957305  E~ 48.8216  lognorm~ 57.5935  alpha_s -6.7476
+u     -2  v        -39567030  E~ 48.8947  lognorm~ 58.3026  alpha_s -7.2368
+u      4  v         21281532  E~ 48.9097  lognorm~ 58.1927  alpha_s -7.1407
+u    -14  v        -82680690  E~ 48.9238  lognorm~ 58.8247  alpha_s -7.6160
+u     16  v       -163621680  E~ 49.0831  lognorm~ 58.8753  alpha_s -7.5324
+u    -26  v        -50964678  E~ 49.3003  lognorm~ 59.1258  alpha_s -7.5581
+u      0  v          1235912  E~ 49.4325  lognorm~ 57.2289  alpha_s -5.9972
+u     46  v       -803423070  E~ 49.4480  lognorm~ 59.4650  alpha_s -7.7054
+u      6  v         61443560  E~ 49.5216  lognorm~ 58.5641  alpha_s -6.9558
+u     -8  v           164328  E~ 49.6318  lognorm~ 58.5179  alpha_s -6.8355
+# wrote 200 polynomials to build/ropt_timing/s0008.poly
+# batch job 8 status 0, 3.264 s wall
+# batch job 9/40 begin
+# root sieve GPU: 179 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0009.poly, search: 1.92e+11 cells, sieve 2.89 s (6.64e+10 cells/s, GPU), size model 1.14 s, refine 0.28 s
+# size model: best line minimum 57.0102; 149 lines within 2.50 (u -53..1182), 1428 lines scanned; line scan 0.69 s, bands 0.32 s at 3 budgets, knots 0.13 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -1  v         -2303264  t       -3654093  Ea 48.3945  lognorm 57.0339  alpha -6.6457  alpha_s -6.2529
+u     -1  v          6553936  t        -358376  Ea 48.5857  lognorm 57.5771  alpha -6.9164  alpha_s -6.5164
+u     -1  v         -1175324  t       -3637727  Ea 48.5883  lognorm 57.0589  alpha -6.5158  alpha_s -5.9938
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     74  v        740209411  E~ 49.1158  lognorm~ 59.4536  alpha_s -7.9521
+u     -1  v          6553936  E~ 49.1487  lognorm~ 57.6200  alpha_s -6.5164
+u     -6  v        -60403149  E~ 49.2508  lognorm~ 58.4948  alpha_s -7.1108
+u     14  v         29068831  E~ 49.3594  lognorm~ 58.7110  alpha_s -7.1935
+u      2  v        -18936485  E~ 49.4495  lognorm~ 58.0990  alpha_s -6.6535
+u    -10  v        -29716361  E~ 49.5034  lognorm~ 58.6063  alpha_s -7.0022
+u     10  v        141340995  E~ 49.5534  lognorm~ 58.6930  alpha_s -7.0305
+u    -16  v          8844241  E~ 49.5833  lognorm~ 58.8512  alpha_s -7.1292
+u     -2  v          1094415  E~ 49.6333  lognorm~ 57.6507  alpha_s -6.1673
+u    -26  v       -157504089  E~ 49.6732  lognorm~ 59.1499  alpha_s -7.2898
+# wrote 200 polynomials to build/ropt_timing/s0009.poly
+# batch job 9 status 0, 4.326 s wall
+# batch job 10/40 begin
+# root sieve GPU: 90 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0010.poly, search: 9.65e+10 cells, sieve 1.45 s (6.64e+10 cells/s, GPU), size model 1.49 s, refine 0.29 s
+# size model: best line minimum 57.2504; 73 lines within 1.50 (u -40..32), 1322 lines scanned; line scan 0.41 s, bands 1.00 s at 7 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -4  v         79766169  t      -13609696  Ea 47.5243  lognorm 57.8655  alpha -7.9548  alpha_s -7.3879
+u      3  v        -21792134  t        4859596  Ea 47.7842  lognorm 57.8062  alpha -7.7093  alpha_s -7.1784
+u     -4  v        210085449  t      -19154110  Ea 47.8796  lognorm 58.1235  alpha -7.8799  alpha_s -7.3948
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -4  v         79766169  E~ 48.2612  lognorm~ 57.8655  alpha_s -7.3879
+u      3  v        -21792134  E~ 48.4868  lognorm~ 57.8187  alpha_s -7.1784
+u    -16  v       -193126287  E~ 48.5333  lognorm~ 57.5466  alpha_s -6.9333
+u    -10  v       -198111459  E~ 48.5531  lognorm~ 58.0886  alpha_s -7.3350
+u    -25  v       -586607574  E~ 48.6859  lognorm~ 58.5101  alpha_s -7.5571
+u    -13  v       -142028490  E~ 48.7713  lognorm~ 57.6615  alpha_s -6.8386
+u      8  v        -61229919  E~ 48.8156  lognorm~ 57.7073  alpha_s -6.8398
+u    -31  v       -427077588  E~ 48.8262  lognorm~ 58.5497  alpha_s -7.4796
+u     -7  v        -30914724  E~ 48.8676  lognorm~ 57.6928  alpha_s -6.7886
+u      5  v        -52777344  E~ 48.8727  lognorm~ 57.9420  alpha_s -6.9763
+# wrote 200 polynomials to build/ropt_timing/s0010.poly
+# batch job 10 status 0, 3.252 s wall
+# batch job 11/40 begin
+# root sieve GPU: 103 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0011.poly, search: 1.1e+11 cells, sieve 1.66 s (6.62e+10 cells/s, GPU), size model 0.55 s, refine 0.27 s
+# size model: best line minimum 56.4044; 131 lines within 2.25 (u -104..26), 388 lines scanned; line scan 0.22 s, bands 0.20 s at 4 budgets, knots 0.13 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      7  v       -238400841  t        7170595  Ea 49.1932  lognorm 58.3644  alpha -7.0548  alpha_s -6.5968
+u    -49  v      -1555502641  t      -50401036  Ea 49.2499  lognorm 58.4748  alpha -7.0961  alpha_s -6.7797
+u    -49  v      -1721268241  t      -52755007  Ea 49.4150  lognorm 58.4205  alpha -6.9273  alpha_s -6.6347
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      7  v        -31394041  E~ 49.6221  lognorm~ 57.9114  alpha_s -6.3764
+u    -49  v      -1555502641  E~ 49.6612  lognorm~ 58.4748  alpha_s -6.7797
+u      0  v          9707726  E~ 49.9260  lognorm~ 56.8502  alpha_s -5.3262
+u     21  v        453903149  E~ 50.0067  lognorm~ 58.6131  alpha_s -6.6203
+u    -84  v      -4161492286  E~ 50.1073  lognorm~ 58.4755  alpha_s -6.4371
+u     -1  v         16257215  E~ 50.1377  lognorm~ 57.0209  alpha_s -5.2948
+u     -9  v       -119065561  E~ 50.2689  lognorm~ 57.8085  alpha_s -5.7997
+u     -3  v         31990469  E~ 50.2896  lognorm~ 57.2879  alpha_s -5.3833
+u     -2  v          3914338  E~ 50.4302  lognorm~ 57.0310  alpha_s -5.0776
+u     -4  v        -40161976  E~ 50.4734  lognorm~ 57.4642  alpha_s -5.3775
+# wrote 200 polynomials to build/ropt_timing/s0011.poly
+# batch job 11 status 0, 2.487 s wall
+# batch job 12/40 begin
+# root sieve GPU: 17 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0012.poly, search: 1.8e+10 cells, sieve 0.27 s (6.67e+10 cells/s, GPU), size model 0.16 s, refine 0.25 s
+# size model: best line minimum 56.6064; 57 lines within 3.00 (u -31..25), 145 lines scanned; line scan 0.06 s, bands 0.03 s at 1 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      0  v          -114338  t          15772  Ea 48.4075  lognorm 56.7749  alpha -6.4365  alpha_s -6.5261
+u      0  v            -6230  t          -3493  Ea 48.4924  lognorm 56.6070  alpha -6.2420  alpha_s -6.0504
+u      0  v           -17318  t          -8069  Ea 48.6719  lognorm 56.6109  alpha -6.1069  alpha_s -5.8051
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v          2657002  E~ 49.2126  lognorm~ 57.8464  alpha_s -6.6414
+u      2  v          1556940  E~ 49.7543  lognorm~ 58.3066  alpha_s -6.5787
+u      1  v          4846465  E~ 49.8488  lognorm~ 58.2309  alpha_s -6.4477
+u     23  v          -148239  E~ 50.0946  lognorm~ 59.5552  alpha_s -7.2774
+u     -2  v          1292416  E~ 50.1549  lognorm~ 58.2893  alpha_s -6.2572
+u     12  v        -22690550  E~ 50.1711  lognorm~ 59.2464  alpha_s -6.9810
+u     -9  v        -22125125  E~ 50.1846  lognorm~ 59.1285  alpha_s -6.8799
+u    -10  v        104476072  E~ 50.1917  lognorm~ 59.3631  alpha_s -7.0549
+u     -1  v          7945653  E~ 50.2202  lognorm~ 58.3319  alpha_s -6.2398
+u      6  v          1059760  E~ 50.2887  lognorm~ 58.8561  alpha_s -6.5903
+# wrote 200 polynomials to build/ropt_timing/s0012.poly
+# batch job 12 status 0, 0.689 s wall
+# batch job 13/40 begin
+# root sieve GPU: 96 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0013.poly, search: 1.02e+11 cells, sieve 1.54 s (6.64e+10 cells/s, GPU), size model 0.81 s, refine 0.29 s
+# size model: best line minimum 56.8102; 111 lines within 2.50 (u -73..37), 708 lines scanned; line scan 0.39 s, bands 0.31 s at 3 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -9  v       -192188256  t        3377398  Ea 47.0170  lognorm 58.9081  alpha -9.1470  alpha_s -8.5832
+u      6  v         32916294  t       -3712255  Ea 47.9906  lognorm 58.3505  alpha -7.9691  alpha_s -7.6741
+u      5  v         42185392  t       -5026893  Ea 48.0057  lognorm 58.3230  alpha -7.9364  alpha_s -7.5373
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -9  v       -192188256  E~ 47.7497  lognorm~ 58.9078  alpha_s -8.5832
+u      6  v         32916294  E~ 48.3762  lognorm~ 58.3525  alpha_s -7.6741
+u      5  v          8133712  E~ 48.4200  lognorm~ 58.2316  alpha_s -7.5474
+u     -4  v         10200004  E~ 48.6238  lognorm~ 57.9557  alpha_s -7.1784
+u      1  v          6341064  E~ 48.6577  lognorm~ 57.5451  alpha_s -6.8364
+u      0  v          6871212  E~ 48.9489  lognorm~ 57.4172  alpha_s -6.5141
+u    -46  v        173310574  E~ 49.0254  lognorm~ 59.1997  alpha_s -7.8264
+u      2  v         -5373782  E~ 49.0686  lognorm~ 57.8219  alpha_s -6.7333
+u     31  v       -254828676  E~ 49.3024  lognorm~ 59.2615  alpha_s -7.6609
+u    -64  v        757668784  E~ 49.3346  lognorm~ 59.2579  alpha_s -7.6333
+# wrote 200 polynomials to build/ropt_timing/s0013.poly
+# batch job 13 status 0, 2.643 s wall
+# batch job 14/40 begin
+# root sieve GPU: 108 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0014.poly, search: 1.16e+11 cells, sieve 1.74 s (6.65e+10 cells/s, GPU), size model 2.03 s, refine 0.20 s
+# size model: best line minimum 56.5956; 97 lines within 1.00 (u -215..3), 1000 lines scanned; line scan 0.45 s, bands 1.50 s at 9 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -55  v       1725948274  t       38593049  Ea 49.1987  lognorm 57.5868  alpha -6.4524  alpha_s -5.9558
+u    -55  v        547243474  t       31939555  Ea 49.2153  lognorm 57.5127  alpha -6.3826  alpha_s -6.0808
+u    -35  v         82044134  t       19506156  Ea 49.2548  lognorm 57.4449  alpha -6.3000  alpha_s -5.9839
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -41  v       -532001724  E~ 49.1922  lognorm~ 57.5756  alpha_s -6.4488
+u    -55  v        999462514  E~ 49.5869  lognorm~ 57.5055  alpha_s -6.0912
+u    -71  v       1209971906  E~ 49.6577  lognorm~ 57.5803  alpha_s -6.0943
+u    -35  v         82044134  E~ 49.6658  lognorm~ 57.4449  alpha_s -5.9839
+u    -31  v       -398441174  E~ 49.7299  lognorm~ 57.5247  alpha_s -5.9960
+u    -16  v         74308531  E~ 49.7751  lognorm~ 57.3232  alpha_s -5.8063
+u    -13  v        -14266664  E~ 49.8087  lognorm~ 57.3033  alpha_s -5.7650
+u    -75  v       1859311334  E~ 49.8194  lognorm~ 57.5901  alpha_s -5.9775
+u    -43  v        480787954  E~ 49.8275  lognorm~ 57.4582  alpha_s -5.8697
+u    -49  v        601188412  E~ 49.8803  lognorm~ 57.4803  alpha_s -5.8462
+# wrote 200 polynomials to build/ropt_timing/s0014.poly
+# batch job 14 status 0, 3.974 s wall
+# batch job 15/40 begin
+# root sieve GPU: 81 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0015.poly, search: 8.62e+10 cells, sieve 1.30 s (6.63e+10 cells/s, GPU), size model 0.83 s, refine 0.29 s
+# size model: best line minimum 57.2662; 86 lines within 2.00 (u -37..48), 938 lines scanned; line scan 0.24 s, bands 0.51 s at 5 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     23  v         18292350  t       -2572372  Ea 48.4510  lognorm 58.9055  alpha -8.0419  alpha_s -7.8275
+u     -1  v         27843894  t        1474104  Ea 48.5694  lognorm 57.9883  alpha -7.2452  alpha_s -6.9299
+u      2  v         -7045410  t        4082028  Ea 48.6134  lognorm 57.6929  alpha -6.9842  alpha_s -6.5873
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     23  v         18292350  E~ 48.7299  lognorm~ 58.9056  alpha_s -7.8275
+u     -1  v         10603854  E~ 48.8794  lognorm~ 57.7635  alpha_s -6.8340
+u      2  v         -7045410  E~ 49.1621  lognorm~ 57.7255  alpha_s -6.5873
+u    -31  v       -179725866  E~ 49.2581  lognorm~ 59.2134  alpha_s -7.6579
+u     11  v         14458110  E~ 49.3307  lognorm~ 58.5071  alpha_s -7.0587
+u     -7  v         -7128210  E~ 49.3856  lognorm~ 58.3736  alpha_s -6.9139
+u     29  v       -229378746  E~ 49.5005  lognorm~ 59.1401  alpha_s -7.4151
+u    -11  v        -59444026  E~ 49.5034  lognorm~ 58.6757  alpha_s -7.0556
+u      4  v         -1017721  E~ 49.5174  lognorm~ 57.9194  alpha_s -6.4631
+u      5  v        -26833290  E~ 49.5234  lognorm~ 57.9094  alpha_s -6.4508
+# wrote 200 polynomials to build/ropt_timing/s0015.poly
+# batch job 15 status 0, 2.422 s wall
+# batch job 16/40 begin
+# root sieve GPU: 60 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0016.poly, search: 6.38e+10 cells, sieve 0.96 s (6.64e+10 cells/s, GPU), size model 1.18 s, refine 0.21 s
+# size model: best line minimum 56.7079; 65 lines within 1.50 (u -9..55), 1192 lines scanned; line scan 0.24 s, bands 0.87 s at 7 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     23  v       -101684043  t        4663957  Ea 48.9374  lognorm 57.8441  alpha -6.8513  alpha_s -6.5864
+u      2  v          7178319  t        -354840  Ea 49.0190  lognorm 57.2308  alpha -6.3167  alpha_s -5.9631
+u     53  v       -431145963  t        9481285  Ea 49.1332  lognorm 58.1969  alpha -6.9721  alpha_s -6.3205
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     23  v       -101684043  E~ 49.2820  lognorm~ 57.8443  alpha_s -6.5864
+u      2  v          7178319  E~ 49.4949  lognorm~ 57.2469  alpha_s -5.9631
+u     14  v       -193343049  E~ 49.6832  lognorm~ 57.8781  alpha_s -6.3037
+u     44  v         59347863  E~ 49.8237  lognorm~ 58.1152  alpha_s -6.3781
+u     53  v       -431145963  E~ 49.9803  lognorm~ 58.1969  alpha_s -6.3205
+u     10  v         71095655  E~ 50.0741  lognorm~ 57.6827  alpha_s -5.8528
+u     11  v         53979237  E~ 50.1105  lognorm~ 57.6562  alpha_s -5.8044
+u     26  v        269351487  E~ 50.1466  lognorm~ 58.0213  alpha_s -6.0575
+u     48  v       -510733593  E~ 50.2772  lognorm~ 58.1732  alpha_s -6.0738
+u      4  v        -14524429  E~ 50.2968  lognorm~ 57.3631  alpha_s -5.4356
+# wrote 200 polynomials to build/ropt_timing/s0016.poly
+# batch job 16 status 0, 2.353 s wall
+# batch job 17/40 begin
+# root sieve GPU: 146 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0017.poly, search: 1.57e+11 cells, sieve 2.36 s (6.65e+10 cells/s, GPU), size model 1.15 s, refine 0.27 s
+# size model: best line minimum 57.5601; 129 lines within 2.00 (u -76..52), 1058 lines scanned; line scan 0.33 s, bands 0.70 s at 5 budgets, knots 0.12 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -18  v       -138193534  t       -2418263  Ea 48.8009  lognorm 59.0780  alpha -7.9054  alpha_s -7.1609
+u      0  v        -11541646  t        -174362  Ea 48.8028  lognorm 57.9900  alpha -7.0671  alpha_s -6.8835
+u    -18  v        326834666  t        8423295  Ea 48.9014  lognorm 59.1461  alpha -7.8805  alpha_s -7.6621
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v        -11541646  E~ 49.0280  lognorm~ 57.9764  alpha_s -6.8835
+u    -18  v        326834666  E~ 49.1853  lognorm~ 59.1460  alpha_s -7.6621
+u      6  v         12232562  E~ 49.5363  lognorm~ 58.3516  alpha_s -6.7810
+u     -4  v        -11940918  E~ 49.6313  lognorm~ 58.0122  alpha_s -6.4468
+u     10  v         47521674  E~ 49.7104  lognorm~ 58.6905  alpha_s -6.9077
+u     12  v        -20594554  E~ 49.8358  lognorm~ 58.7259  alpha_s -6.8386
+u     -6  v        104202506  E~ 49.9631  lognorm~ 58.6802  alpha_s -6.7054
+u     22  v        -57297294  E~ 49.9827  lognorm~ 59.0860  alpha_s -7.0025
+u    -28  v        189180666  E~ 50.0190  lognorm~ 59.0977  alpha_s -6.9836
+u      3  v          -825478  E~ 50.0531  lognorm~ 57.9818  alpha_s -6.0990
+# wrote 200 polynomials to build/ropt_timing/s0017.poly
+# batch job 17 status 0, 3.790 s wall
+# batch job 18/40 begin
+# root sieve GPU: 111 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0018.poly, search: 1.19e+11 cells, sieve 1.78 s (6.66e+10 cells/s, GPU), size model 1.27 s, refine 0.24 s
+# size model: best line minimum 56.6901; 76 lines within 1.50 (u -61..14), 1135 lines scanned; line scan 0.32 s, bands 0.88 s at 7 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -3  v        570213293  t        6818423  Ea 48.3886  lognorm 58.1443  alpha -7.5043  alpha_s -7.0144
+u     -3  v        -48463339  t        4096639  Ea 48.4973  lognorm 57.3788  alpha -6.8320  alpha_s -6.4602
+u     -3  v       -113803579  t        7451380  Ea 48.6503  lognorm 57.5935  alpha -6.8794  alpha_s -6.4113
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -3  v        -48463339  E~ 48.9758  lognorm~ 57.3741  alpha_s -6.4602
+u      3  v        307309637  E~ 49.0997  lognorm~ 58.0649  alpha_s -6.8964
+u    -21  v        -21474139  E~ 49.3467  lognorm~ 57.7640  alpha_s -6.4748
+u     -8  v         10914945  E~ 49.5281  lognorm~ 57.3592  alpha_s -6.0239
+u    -33  v        322063373  E~ 49.6139  lognorm~ 57.8926  alpha_s -6.3683
+u    -60  v       1871619509  E~ 49.6850  lognorm~ 58.1845  alpha_s -6.5380
+u    -45  v       1067391989  E~ 49.7299  lognorm~ 58.0264  alpha_s -6.3819
+u      0  v         10268999  E~ 49.7993  lognorm~ 57.1154  alpha_s -5.6278
+u    -18  v        -97391017  E~ 49.8214  lognorm~ 57.7546  alpha_s -6.1024
+u    -24  v        497729189  E~ 49.8321  lognorm~ 57.8028  alpha_s -6.1313
+# wrote 200 polynomials to build/ropt_timing/s0018.poly
+# batch job 18 status 0, 3.305 s wall
+# batch job 19/40 begin
+# root sieve GPU: 52 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0019.poly, search: 5.55e+10 cells, sieve 0.83 s (6.66e+10 cells/s, GPU), size model 1.56 s, refine 0.24 s
+# size model: best line minimum 57.4661; 90 lines within 1.25 (u -83..6), 1000 lines scanned; line scan 0.38 s, bands 1.09 s at 8 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -34  v        523604067  t       18641745  Ea 48.1676  lognorm 58.5908  alpha -8.0178  alpha_s -7.4893
+u    -34  v        162077307  t       15995204  Ea 48.2077  lognorm 58.5007  alpha -7.9177  alpha_s -7.0086
+u    -34  v        338361867  t       17840824  Ea 48.6267  lognorm 58.4402  alpha -7.5488  alpha_s -7.4389
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -34  v        338361867  E~ 48.7697  lognorm~ 58.4403  alpha_s -7.4389
+u     -6  v         24566843  E~ 49.1672  lognorm~ 58.0791  alpha_s -6.8553
+u    -10  v         17639475  E~ 49.1819  lognorm~ 58.1499  alpha_s -6.8985
+u     -8  v         43351723  E~ 49.2263  lognorm~ 58.1650  alpha_s -6.8759
+u    -14  v       -276180813  E~ 49.2893  lognorm~ 58.6792  alpha_s -7.2230
+u    -30  v        232485635  E~ 49.3615  lognorm~ 58.4073  alpha_s -6.9583
+u    -66  v        795427283  E~ 49.5572  lognorm~ 58.7053  alpha_s -7.0370
+u    -60  v        998087375  E~ 49.5926  lognorm~ 58.6035  alpha_s -6.9315
+u    -62  v        952378819  E~ 49.6013  lognorm~ 58.6147  alpha_s -6.9334
+u    -50  v        586378555  E~ 49.6133  lognorm~ 58.5554  alpha_s -6.8785
+# wrote 200 polynomials to build/ropt_timing/s0019.poly
+# batch job 19 status 0, 2.652 s wall
+# batch job 20/40 begin
+# root sieve GPU: 133 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0020.poly, search: 1.43e+11 cells, sieve 2.16 s (6.62e+10 cells/s, GPU), size model 0.76 s, refine 0.25 s
+# size model: best line minimum 56.8794; 93 lines within 2.00 (u -65..27), 831 lines scanned; line scan 0.23 s, bands 0.45 s at 5 budgets, knots 0.09 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -18  v       -264600865  t      -17050008  Ea 48.3987  lognorm 58.2066  alpha -7.5445  alpha_s -7.1291
+u    -10  v       -122825225  t      -10757712  Ea 48.6691  lognorm 57.9803  alpha -7.1624  alpha_s -6.7017
+u     14  v        685684639  t      -13154713  Ea 48.8010  lognorm 58.8229  alpha -7.7092  alpha_s -7.3125
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -18  v       -264600865  E~ 48.9398  lognorm~ 58.2077  alpha_s -7.1291
+u     -5  v       -141046304  E~ 49.2125  lognorm~ 58.1557  alpha_s -6.8794
+u    -10  v       -122825225  E~ 49.2677  lognorm~ 57.9799  alpha_s -6.7017
+u     14  v        250295839  E~ 49.3035  lognorm~ 58.6116  alpha_s -7.1601
+u      0  v         16127765  E~ 49.3423  lognorm~ 57.5464  alpha_s -6.3109
+u      2  v        -86713277  E~ 49.3851  lognorm~ 58.1818  alpha_s -6.7667
+u    -42  v       -693313513  E~ 49.4012  lognorm~ 58.6064  alpha_s -7.0809
+u    -12  v          1520897  E~ 49.4439  lognorm~ 57.9759  alpha_s -6.5631
+u    -34  v       -560606801  E~ 49.4601  lognorm~ 58.4879  alpha_s -6.9445
+u     -2  v        -23174993  E~ 49.4630  lognorm~ 57.5818  alpha_s -6.2452
+# wrote 200 polynomials to build/ropt_timing/s0020.poly
+# batch job 20 status 0, 3.176 s wall
+# batch job 21/40 begin
+# root sieve GPU: 100 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0021.poly, search: 1.07e+11 cells, sieve 1.63 s (6.59e+10 cells/s, GPU), size model 0.46 s, refine 0.34 s
+# size model: best line minimum 57.1260; 103 lines within 2.50 (u -46..56), 554 lines scanned; line scan 0.19 s, bands 0.18 s at 3 budgets, knots 0.09 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      5  v         -6339678  t        2038706  Ea 48.2917  lognorm 57.6803  alpha -7.2221  alpha_s -7.5484
+u      1  v         10284762  t        -113734  Ea 48.3259  lognorm 57.2695  alpha -6.8796  alpha_s -7.1666
+u     12  v        -61152212  t        1337283  Ea 48.3910  lognorm 58.9513  alpha -8.1233  alpha_s -7.7769
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      5  v         -6339678  E~ 48.5629  lognorm~ 58.3758  alpha_s -7.5484
+u      1  v         10284762  E~ 48.6343  lognorm~ 57.9508  alpha_s -7.1666
+u     12  v          -664512  E~ 48.8391  lognorm~ 58.8644  alpha_s -7.7118
+u     -2  v          3499494  E~ 49.0254  lognorm~ 57.9615  alpha_s -6.8739
+u      2  v         -8541732  E~ 49.0556  lognorm~ 57.9217  alpha_s -6.8201
+u    -39  v         13451962  E~ 49.0754  lognorm~ 59.5344  alpha_s -8.0454
+u     -3  v        -17156102  E~ 49.1477  lognorm~ 58.2485  alpha_s -7.0006
+u    -13  v        137643588  E~ 49.2907  lognorm~ 59.0728  alpha_s -7.5247
+u    -23  v        -37604982  E~ 49.3393  lognorm~ 59.2696  alpha_s -7.6387
+u     -9  v         33318262  E~ 49.3556  lognorm~ 58.7675  alpha_s -7.2399
+# wrote 200 polynomials to build/ropt_timing/s0021.poly
+# batch job 21 status 0, 2.447 s wall
+# batch job 22/40 begin
+# root sieve GPU: 182 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0021_d2.poly, search: 1.95e+11 cells, sieve 2.94 s (6.62e+10 cells/s, GPU), size model 0.45 s, refine 0.32 s
+# size model: best line minimum 56.6229; 124 lines within 2.75 (u -54..69), 697 lines scanned; line scan 0.19 s, bands 0.15 s at 2 budgets, knots 0.11 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      2  v         -3169839  t        2038706  Ea 48.2917  lognorm 57.6803  alpha -7.2221  alpha_s -6.8878
+u      0  v          5142381  t        -113733  Ea 48.3259  lognorm 57.2695  alpha -6.8796  alpha_s -6.4915
+u      0  v          -214047  t        2198325  Ea 48.4338  lognorm 57.0211  alpha -6.6056  alpha_s -6.0762
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v          5142381  E~ 48.8139  lognorm~ 57.2529  alpha_s -6.4915
+u      2  v         -3169839  E~ 48.8329  lognorm~ 57.7870  alpha_s -6.8878
+u    -20  v          6725981  E~ 49.2601  lognorm~ 58.8415  alpha_s -7.3703
+u     -2  v         -8578051  E~ 49.2757  lognorm~ 57.5177  alpha_s -6.3400
+u    -14  v        268106577  E~ 49.4486  lognorm~ 58.9459  alpha_s -7.3057
+u     -7  v         68821794  E~ 49.4959  lognorm~ 58.3816  alpha_s -6.8352
+u    -12  v        -18802491  E~ 49.5240  lognorm~ 58.5766  alpha_s -6.9636
+u     -5  v         16659131  E~ 49.5634  lognorm~ 58.0789  alpha_s -6.5504
+u     -1  v          3871671  E~ 49.6335  lognorm~ 57.1376  alpha_s -5.7724
+u      4  v         21948341  E~ 49.6443  lognorm~ 58.0360  alpha_s -6.4552
+# wrote 200 polynomials to build/ropt_timing/s0021_d2.poly
+# batch job 22 status 0, 3.716 s wall
+# batch job 23/40 begin
+# root sieve GPU: 154 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0022.poly, search: 1.65e+11 cells, sieve 2.49 s (6.61e+10 cells/s, GPU), size model 0.74 s, refine 0.22 s
+# size model: best line minimum 55.9850; 81 lines within 2.00 (u -13..67), 972 lines scanned; line scan 0.20 s, bands 0.46 s at 5 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     35  v       -368425888  t       10989422  Ea 48.9056  lognorm 57.6905  alpha -6.7576  alpha_s -6.4552
+u     20  v        458352212  t        1181984  Ea 48.9409  lognorm 57.7055  alpha -6.7420  alpha_s -6.3424
+u      5  v        -16669108  t        2269909  Ea 48.9520  lognorm 57.0213  alpha -6.2072  alpha_s -5.6732
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     35  v       -368425888  E~ 49.2989  lognorm~ 57.6907  alpha_s -6.4552
+u     20  v        458352212  E~ 49.4603  lognorm~ 57.7055  alpha_s -6.3424
+u     53  v        -94704820  E~ 49.4885  lognorm~ 57.8658  alpha_s -6.4441
+u      5  v        -16669108  E~ 49.6607  lognorm~ 57.0360  alpha_s -5.6732
+u     29  v         38009228  E~ 49.8126  lognorm~ 57.6027  alpha_s -5.9924
+u     21  v        254670124  E~ 49.8321  lognorm~ 57.5824  alpha_s -5.9618
+u     13  v        -56046260  E~ 49.8913  lognorm~ 57.3046  alpha_s -5.7025
+u     -7  v        464084420  E~ 50.0438  lognorm~ 57.9317  alpha_s -6.0677
+u     -1  v        -57627700  E~ 50.1507  lognorm~ 57.4647  alpha_s -5.6262
+u     59  v      -1206844912  E~ 50.1755  lognorm~ 57.9630  alpha_s -5.9903
+# wrote 200 polynomials to build/ropt_timing/s0022.poly
+# batch job 23 status 0, 3.449 s wall
+# batch job 24/40 begin
+# root sieve GPU: 50 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0023.poly, search: 5.36e+10 cells, sieve 0.81 s (6.63e+10 cells/s, GPU), size model 2.18 s, refine 0.21 s
+# size model: best line minimum 57.8248; 107 lines within 0.75 (u -247..26), 1000 lines scanned; line scan 0.40 s, bands 1.70 s at 10 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -12  v       -229222784  t        8764343  Ea 48.1647  lognorm 58.4084  alpha -7.8797  alpha_s -7.4628
+u    -12  v       -237707624  t        8838380  Ea 48.3930  lognorm 58.4149  alpha -7.7091  alpha_s -7.1147
+u    -12  v       -198155384  t        8512998  Ea 48.4405  lognorm 58.3838  alpha -7.6487  alpha_s -7.1104
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -12  v       -229222784  E~ 48.7067  lognorm~ 58.4083  alpha_s -7.4628
+u     18  v        101767960  E~ 48.7889  lognorm~ 58.4031  alpha_s -7.3956
+u      2  v         55897856  E~ 48.9547  lognorm~ 58.2924  alpha_s -7.1829
+u     16  v       -110446448  E~ 49.0346  lognorm~ 58.4766  alpha_s -7.2630
+u    -18  v        221040976  E~ 49.0367  lognorm~ 58.4258  alpha_s -7.2224
+u    -54  v        708850912  E~ 49.0509  lognorm~ 58.5554  alpha_s -7.3111
+u    -40  v        155973776  E~ 49.0896  lognorm~ 58.5363  alpha_s -7.2667
+u   -246  v      14210580568  E~ 49.1277  lognorm~ 57.8390  alpha_s -6.7009
+u    -44  v        427425232  E~ 49.1832  lognorm~ 58.5046  alpha_s -7.1703
+u    -26  v        160841128  E~ 49.2493  lognorm~ 58.3635  alpha_s -7.0109
+# wrote 200 polynomials to build/ropt_timing/s0023.poly
+# batch job 24 status 0, 3.206 s wall
+# batch job 25/40 begin
+# root sieve GPU: 187 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0024.poly, search: 2e+11 cells, sieve 3.06 s (6.54e+10 cells/s, GPU), size model 2.88 s, refine 0.22 s
+# size model: best line minimum 59.2688; 5 lines within 0.50 (u -2..2), 1000 lines scanned; -maxcells dropped 995 lines and trimmed 2; line scan 0.23 s, bands 2.65 s at 11 budgets, knots 0.01 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -1  v       2894179412  t         219946  Ea 50.7918  lognorm 59.3625  alpha -6.5929  alpha_s -6.1699
+u     -1  v      -6537079348  t        5338859  Ea 50.8543  lognorm 59.3716  alpha -6.5517  alpha_s -6.4547
+u     -1  v     -17386890838  t       17725466  Ea 50.8601  lognorm 59.5610  alpha -6.6929  alpha_s -6.3215
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -1  v      -6537079348  E~ 50.9805  lognorm~ 59.3716  alpha_s -6.4547
+u      2  v      -2493103060  E~ 51.1692  lognorm~ 59.2949  alpha_s -6.2505
+u      0  v      -2907283844  E~ 51.3679  lognorm~ 59.3018  alpha_s -6.1030
+u     -2  v       -787618292  E~ 51.5207  lognorm~ 59.2722  alpha_s -5.9628
+u      1  v      -6984352298  E~ 51.6872  lognorm~ 59.3809  alpha_s -5.9182
+# wrote 200 polynomials to build/ropt_timing/s0024.poly
+# batch job 25 status 0, 6.172 s wall
+# batch job 26/40 begin
+# root sieve GPU: 126 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0025.poly, search: 1.35e+11 cells, sieve 2.06 s (6.57e+10 cells/s, GPU), size model 0.72 s, refine 0.32 s
+# size model: best line minimum 57.3276; 112 lines within 2.25 (u -48..63), 857 lines scanned; line scan 0.27 s, bands 0.34 s at 4 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -5  v        -20200530  t       -5580170  Ea 48.1987  lognorm 58.2729  alpha -7.7493  alpha_s -7.3105
+u      5  v        -18662730  t        6299906  Ea 48.2722  lognorm 58.1703  alpha -7.6139  alpha_s -7.1034
+u     -5  v         -9899250  t       -3164565  Ea 48.3302  lognorm 58.2921  alpha -7.6630  alpha_s -7.1915
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -1  v         10350630  E~ 48.6196  lognorm~ 57.9174  alpha_s -7.1522
+u      3  v        -42908522  E~ 48.7369  lognorm~ 58.4321  alpha_s -7.4578
+u     -5  v        -20200530  E~ 48.7728  lognorm~ 58.2765  alpha_s -7.3105
+u      5  v        -18662730  E~ 48.9817  lognorm~ 58.2161  alpha_s -7.1034
+u     43  v        397134258  E~ 49.0040  lognorm~ 59.3951  alpha_s -7.9932
+u     -7  v        -50741742  E~ 49.1567  lognorm~ 58.6371  alpha_s -7.2926
+u     15  v       -130145330  E~ 49.1727  lognorm~ 59.0491  alpha_s -7.5972
+u    -33  v       -372676658  E~ 49.2678  lognorm~ 59.4852  alpha_s -7.8595
+u     11  v        227016414  E~ 49.3275  lognorm~ 59.0729  alpha_s -7.4965
+u    -29  v        -34758786  E~ 49.3326  lognorm~ 59.3104  alpha_s -7.6752
+# wrote 200 polynomials to build/ropt_timing/s0025.poly
+# batch job 26 status 0, 3.098 s wall
+# batch job 27/40 begin
+# root sieve GPU: 77 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0026.poly, search: 8.21e+10 cells, sieve 1.24 s (6.63e+10 cells/s, GPU), size model 0.61 s, refine 0.26 s
+# size model: best line minimum 56.3983; 81 lines within 2.25 (u -47..33), 795 lines scanned; line scan 0.23 s, bands 0.29 s at 4 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -4  v        -95070193  t        5221877  Ea 48.7237  lognorm 57.9700  alpha -7.1125  alpha_s -6.7079
+u     -1  v         -1014706  t        3742532  Ea 48.7861  lognorm 56.8794  alpha -6.2256  alpha_s -5.6308
+u     -4  v         42536549  t        9791007  Ea 48.8342  lognorm 57.6023  alpha -6.7447  alpha_s -6.1694
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -4  v         27432317  E~ 49.1789  lognorm~ 57.4787  alpha_s -6.3845
+u     -1  v          4649594  E~ 49.2993  lognorm~ 56.9190  alpha_s -5.8613
+u     14  v       -192245641  E~ 49.3856  lognorm~ 58.3173  alpha_s -6.8706
+u    -40  v        348692015  E~ 49.3941  lognorm~ 58.5891  alpha_s -7.0731
+u      9  v         31329704  E~ 49.5377  lognorm~ 57.9991  alpha_s -6.5087
+u      2  v         -2209081  E~ 49.5857  lognorm~ 57.3049  alpha_s -5.9379
+u     -7  v         23924264  E~ 49.6172  lognorm~ 57.7580  alpha_s -6.2622
+u      4  v        -54557601  E~ 49.8097  lognorm~ 57.7785  alpha_s -6.1298
+u    -21  v        231867874  E~ 49.8877  lognorm~ 58.2616  alpha_s -6.4414
+u     17  v       -427580056  E~ 49.9614  lognorm~ 58.5186  alpha_s -6.5825
+# wrote 200 polynomials to build/ropt_timing/s0026.poly
+# batch job 27 status 0, 2.113 s wall
+# batch job 28/40 begin
+# root sieve GPU: 105 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0027.poly, search: 1.12e+11 cells, sieve 1.73 s (6.49e+10 cells/s, GPU), size model 1.07 s, refine 0.27 s
+# size model: best line minimum 56.7816; 71 lines within 1.75 (u -39..31), 1474 lines scanned; line scan 0.36 s, bands 0.64 s at 6 budgets, knots 0.07 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -30  v       -506553708  t      -21999040  Ea 47.8369  lognorm 58.3660  alpha -8.0993  alpha_s -7.4737
+u      6  v       -113711628  t        7120710  Ea 48.3609  lognorm 57.8349  alpha -7.2878  alpha_s -6.8605
+u     12  v       -122953428  t       15853889  Ea 48.5317  lognorm 57.5358  alpha -6.9262  alpha_s -6.4877
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -30  v       -506553708  E~ 48.6502  lognorm~ 58.3660  alpha_s -7.4737
+u      6  v       -113711628  E~ 48.9157  lognorm~ 57.8343  alpha_s -6.8605
+u    -10  v        -21239948  E~ 48.9813  lognorm~ 57.7677  alpha_s -6.7588
+u     12  v       -122953428  E~ 49.0990  lognorm~ 57.5329  alpha_s -6.4877
+u      2  v         -6074708  E~ 49.1893  lognorm~ 57.6277  alpha_s -6.4910
+u      0  v       -132302268  E~ 49.2049  lognorm~ 57.8719  alpha_s -6.6669
+u      4  v         -5792256  E~ 49.2073  lognorm~ 57.6219  alpha_s -6.4727
+u    -24  v       -490908468  E~ 49.2581  lognorm~ 57.7060  alpha_s -6.4984
+u     11  v        214443382  E~ 49.3147  lognorm~ 58.1016  alpha_s -6.7592
+u     22  v        335603412  E~ 49.4002  lognorm~ 58.3817  alpha_s -6.9089
+# wrote 200 polynomials to build/ropt_timing/s0027.poly
+# batch job 28 status 0, 3.067 s wall
+# batch job 29/40 begin
+# root sieve GPU: 72 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0028.poly, search: 7.65e+10 cells, sieve 1.16 s (6.61e+10 cells/s, GPU), size model 0.38 s, refine 0.28 s
+# size model: best line minimum 56.8091; 80 lines within 2.50 (u -41..38), 420 lines scanned; line scan 0.14 s, bands 0.16 s at 3 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      4  v        -17613492  t       -1832621  Ea 48.2810  lognorm 58.3249  alpha -7.7261  alpha_s -7.2504
+u      4  v         14602224  t       -4762490  Ea 48.2961  lognorm 58.1791  alpha -7.6023  alpha_s -7.1654
+u    -17  v       -301720707  t       -2714690  Ea 48.4914  lognorm 59.1152  alpha -8.1722  alpha_s -7.7105
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      4  v         35142744  E~ 48.8647  lognorm~ 58.3176  alpha_s -7.2715
+u     -1  v        -13361371  E~ 49.0582  lognorm~ 58.1732  alpha_s -7.0115
+u    -17  v        162787293  E~ 49.0668  lognorm~ 58.7874  alpha_s -7.4773
+u     -9  v         42795493  E~ 49.1358  lognorm~ 58.1345  alpha_s -6.9221
+u     25  v         -9211413  E~ 49.1915  lognorm~ 59.1192  alpha_s -7.6367
+u     -3  v         83703655  E~ 49.2015  lognorm~ 58.5650  alpha_s -7.2027
+u     19  v        -84436911  E~ 49.2122  lognorm~ 58.9708  alpha_s -7.5066
+u     -8  v         69830055  E~ 49.4102  lognorm~ 58.3795  alpha_s -6.8994
+u    -14  v        -87606132  E~ 49.4157  lognorm~ 58.7837  alpha_s -7.2061
+u     -7  v         73812463  E~ 49.4232  lognorm~ 58.4450  alpha_s -6.9398
+# wrote 200 polynomials to build/ropt_timing/s0028.poly
+# batch job 29 status 0, 1.830 s wall
+# batch job 30/40 begin
+# root sieve GPU: 133 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0029.poly, search: 1.43e+11 cells, sieve 2.17 s (6.58e+10 cells/s, GPU), size model 0.89 s, refine 0.23 s
+# size model: best line minimum 56.7718; 81 lines within 1.75 (u -61..19), 1265 lines scanned; line scan 0.20 s, bands 0.61 s at 6 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -27  v        251867830  t        8212489  Ea 48.6935  lognorm 58.1164  alpha -7.2484  alpha_s -6.5343
+u    -27  v        604983670  t        9853720  Ea 48.7085  lognorm 58.3085  alpha -7.3846  alpha_s -6.8447
+u      1  v           476354  t        -217978  Ea 48.9031  lognorm 57.2818  alpha -6.4451  alpha_s -6.2160
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      1  v         -7425246  E~ 49.2324  lognorm~ 57.4727  alpha_s -6.3387
+u    -27  v        604983670  E~ 49.4104  lognorm~ 58.3085  alpha_s -6.8447
+u     -3  v        -27014114  E~ 49.5387  lognorm~ 57.4243  alpha_s -6.0659
+u    -11  v         60748326  E~ 49.5811  lognorm~ 57.7108  alpha_s -6.2536
+u    -34  v        171382089  E~ 49.6022  lognorm~ 58.2024  alpha_s -6.6156
+u    -39  v       -498459806  E~ 49.7456  lognorm~ 58.3364  alpha_s -6.6083
+u    -19  v       -177219346  E~ 49.8464  lognorm~ 57.9834  alpha_s -6.2592
+u      5  v        -77947498  E~ 49.8586  lognorm~ 58.0528  alpha_s -6.3032
+u     11  v        -14142556  E~ 49.8662  lognorm~ 58.2874  alpha_s -6.4778
+u      0  v          6073717  E~ 49.8777  lognorm~ 57.1400  alpha_s -5.5864
+# wrote 200 polynomials to build/ropt_timing/s0029.poly
+# batch job 30 status 0, 3.302 s wall
+# batch job 31/40 begin
+# root sieve GPU: 173 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0030.poly, search: 1.85e+11 cells, sieve 2.80 s (6.6e+10 cells/s, GPU), size model 0.50 s, refine 0.32 s
+# size model: best line minimum 56.4572; 102 lines within 2.50 (u -45..56), 831 lines scanned; line scan 0.22 s, bands 0.19 s at 3 budgets, knots 0.09 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -1  v           812689  t       -3480037  Ea 49.6490  lognorm 57.0823  alpha -5.7179  alpha_s -5.3849
+u      7  v        -28007687  t        4700624  Ea 49.7025  lognorm 57.8634  alpha -6.2776  alpha_s -5.6643
+u      3  v        -16504579  t       11209254  Ea 49.7052  lognorm 57.1503  alpha -5.7270  alpha_s -5.2213
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      3  v          5648461  E~ 50.1275  lognorm~ 57.3779  alpha_s -5.5772
+u      1  v         16231027  E~ 50.1305  lognorm~ 57.2751  alpha_s -5.4958
+u      7  v          9812953  E~ 50.1366  lognorm~ 57.8737  alpha_s -5.9516
+u     -1  v           812689  E~ 50.3352  lognorm~ 57.3356  alpha_s -5.3849
+u     15  v       -254327807  E~ 50.4027  lognorm~ 58.4780  alpha_s -6.2118
+u     -5  v        -81280763  E~ 50.4568  lognorm~ 58.0327  alpha_s -5.8276
+u      4  v        -15634238  E~ 50.5295  lognorm~ 57.4898  alpha_s -5.3541
+u      2  v         18058008  E~ 50.5912  lognorm~ 57.3864  alpha_s -5.2271
+u    -11  v         92219407  E~ 50.6349  lognorm~ 58.2260  alpha_s -5.8393
+u     10  v         -7966742  E~ 50.6378  lognorm~ 58.0706  alpha_s -5.7175
+# wrote 200 polynomials to build/ropt_timing/s0030.poly
+# batch job 31 status 0, 3.632 s wall
+# batch job 32/40 begin
+# root sieve GPU: 79 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0031.poly, search: 8.39e+10 cells, sieve 1.27 s (6.59e+10 cells/s, GPU), size model 0.56 s, refine 0.24 s
+# size model: best line minimum 56.9800; 89 lines within 2.25 (u -49..39), 814 lines scanned; line scan 0.21 s, bands 0.27 s at 4 budgets, knots 0.08 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      2  v         -9411450  t       -2056331  Ea 48.9989  lognorm 57.8601  alpha -6.8163  alpha_s -6.5233
+u    -28  v        -22669420  t        5341048  Ea 49.0416  lognorm 58.9998  alpha -7.6601  alpha_s -7.3527
+u     -3  v         70907905  t        1540741  Ea 49.1110  lognorm 58.5474  alpha -7.2588  alpha_s -6.9844
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     12  v       -111944660  E~ 49.2754  lognorm~ 58.7854  alpha_s -7.3154
+u      2  v         -9411450  E~ 49.3707  lognorm~ 57.8509  alpha_s -6.5233
+u    -28  v        -22669420  E~ 49.4412  lognorm~ 58.9998  alpha_s -7.3527
+u     -3  v         70907905  E~ 49.4652  lognorm~ 58.5449  alpha_s -6.9844
+u      1  v         16556009  E~ 49.5636  lognorm~ 57.8871  alpha_s -6.4027
+u     27  v         35838025  E~ 49.7052  lognorm~ 59.0469  alpha_s -7.1859
+u     24  v       -283268096  E~ 49.7629  lognorm~ 59.1298  alpha_s -7.2053
+u     -8  v         44980160  E~ 49.7983  lognorm~ 58.4238  alpha_s -6.6351
+u    -48  v        231472600  E~ 49.8844  lognorm~ 59.2203  alpha_s -7.1815
+u    -16  v       -190736296  E~ 49.9914  lognorm~ 58.9061  alpha_s -6.8575
+# wrote 200 polynomials to build/ropt_timing/s0031.poly
+# batch job 32 status 0, 2.083 s wall
+# batch job 33/40 begin
+# root sieve GPU: 129 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0032.poly, search: 1.38e+11 cells, sieve 2.10 s (6.6e+10 cells/s, GPU), size model 1.17 s, refine 0.24 s
+# size model: best line minimum 56.5447; 128 lines within 2.00 (u -6..121), 1257 lines scanned; line scan 0.58 s, bands 0.48 s at 5 budgets, knots 0.11 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     63  v       1200036097  t      -36773410  Ea 48.3935  lognorm 58.3270  alpha -7.6412  alpha_s -7.1272
+u     57  v        946849531  t      -32171811  Ea 48.4516  lognorm 58.2924  alpha -7.5698  alpha_s -7.3337
+u     45  v        207064783  t      -16818852  Ea 48.4695  lognorm 58.2630  alpha -7.5334  alpha_s -7.0732
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     57  v        946849531  E~ 48.7586  lognorm~ 58.2925  alpha_s -7.3337
+u     33  v       -339997853  E~ 48.9752  lognorm~ 58.3866  alpha_s -7.2396
+u     63  v       1216097857  E~ 48.9919  lognorm~ 58.3292  alpha_s -7.1825
+u     30  v         32333836  E~ 48.9921  lognorm~ 58.1438  alpha_s -7.0398
+u     45  v        207064783  E~ 49.0679  lognorm~ 58.2630  alpha_s -7.0732
+u      9  v         58418083  E~ 49.0948  lognorm~ 58.0283  alpha_s -6.8719
+u    108  v       3603870532  E~ 49.1127  lognorm~ 58.2468  alpha_s -7.0262
+u     51  v         72251461  E~ 49.1288  lognorm~ 58.3882  alpha_s -7.1226
+u     75  v       1276627801  E~ 49.1618  lognorm~ 58.4819  alpha_s -7.1694
+u      3  v        -35497103  E~ 49.2451  lognorm~ 58.0836  alpha_s -6.7988
+# wrote 200 polynomials to build/ropt_timing/s0032.poly
+# batch job 33 status 0, 3.525 s wall
+# batch job 34/40 begin
+# root sieve GPU: 123 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0033.poly, search: 1.32e+11 cells, sieve 2.01 s (6.54e+10 cells/s, GPU), size model 0.41 s, refine 0.29 s
+# size model: best line minimum 57.1799; 116 lines within 2.75 (u -68..47), 293 lines scanned; line scan 0.15 s, bands 0.13 s at 2 budgets, knots 0.13 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      0  v          3532558  t       -1348045  Ea 48.3636  lognorm 57.6998  alpha -7.1817  alpha_s -6.7245
+u      0  v           610408  t        -697103  Ea 48.7009  lognorm 57.2421  alpha -6.5702  alpha_s -6.2664
+u      0  v          -105692  t         151828  Ea 48.7387  lognorm 57.1817  alpha -6.4946  alpha_s -6.2539
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v         13161562  E~ 49.2778  lognorm~ 58.2090  alpha_s -6.8702
+u    -35  v       -586407562  E~ 49.6296  lognorm~ 58.9692  alpha_s -7.1843
+u      9  v         27711030  E~ 49.7787  lognorm~ 59.0053  alpha_s -7.0974
+u    -42  v       -821162432  E~ 50.0330  lognorm~ 58.8145  alpha_s -6.7550
+u      1  v        -10929274  E~ 50.0837  lognorm~ 58.2875  alpha_s -6.3106
+u     -7  v        -58381322  E~ 50.1138  lognorm~ 58.5375  alpha_s -6.4798
+u     -9  v        -70264394  E~ 50.1279  lognorm~ 58.5722  alpha_s -6.4956
+u     -5  v        -21843482  E~ 50.1761  lognorm~ 58.3345  alpha_s -6.2757
+u    -15  v       -152057498  E~ 50.1848  lognorm~ 58.7416  alpha_s -6.5821
+u      5  v         52313782  E~ 50.2059  lognorm~ 58.8412  alpha_s -6.6426
+# wrote 200 polynomials to build/ropt_timing/s0033.poly
+# batch job 34 status 0, 2.716 s wall
+# batch job 35/40 begin
+# root sieve GPU: 149 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0034.poly, search: 1.6e+11 cells, sieve 2.47 s (6.48e+10 cells/s, GPU), size model 1.21 s, refine 0.30 s
+# size model: best line minimum 57.5534; 108 lines within 1.75 (u -49..58), 1000 lines scanned; line scan 0.24 s, bands 0.87 s at 6 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u    -22  v        524863320  t        8632728  Ea 48.3089  lognorm 59.1217  alpha -8.3175  alpha_s -8.1069
+u     12  v       -114335252  t       14749461  Ea 48.4162  lognorm 58.1959  alpha -7.5228  alpha_s -7.1635
+u     -9  v         99433051  t        2278271  Ea 48.4852  lognorm 58.5154  alpha -7.7155  alpha_s -7.0326
+# best cell of the best 10 lines (E with interpolated lognorm):
+u    -22  v        524863320  E~ 48.5827  lognorm~ 59.1217  alpha_s -8.1069
+u     11  v        -95750949  E~ 48.7536  lognorm~ 57.9931  alpha_s -7.1073
+u      0  v         13155244  E~ 48.8189  lognorm~ 57.9523  alpha_s -7.0257
+u     -4  v        -21870804  E~ 48.9390  lognorm~ 57.9550  alpha_s -6.9354
+u     12  v       -114335252  E~ 48.9752  lognorm~ 58.2878  alpha_s -7.1635
+u      5  v         77279409  E~ 48.9796  lognorm~ 58.3206  alpha_s -7.1854
+u    -16  v        144358092  E~ 49.1050  lognorm~ 58.7529  alpha_s -7.4215
+u     -9  v        -27315389  E~ 49.1080  lognorm~ 58.2213  alpha_s -7.0102
+u     -7  v       -161899419  E~ 49.1140  lognorm~ 58.6593  alpha_s -7.3425
+u     17  v       -163578867  E~ 49.1392  lognorm~ 58.6840  alpha_s -7.3421
+# wrote 200 polynomials to build/ropt_timing/s0034.poly
+# batch job 35 status 0, 3.984 s wall
+# batch job 36/40 begin
+# root sieve GPU: 183 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0035.poly, search: 1.96e+11 cells, sieve 2.98 s (6.57e+10 cells/s, GPU), size model 0.84 s, refine 0.29 s
+# size model: best line minimum 57.0272; 112 lines within 2.25 (u -64..47), 1053 lines scanned; line scan 0.32 s, bands 0.41 s at 4 budgets, knots 0.11 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -3  v         10793863  t       -3323957  Ea 48.4938  lognorm 57.9306  alpha -7.2591  alpha_s -7.0202
+u     -3  v         13742263  t       -3062589  Ea 48.5167  lognorm 57.9408  alpha -7.2493  alpha_s -6.9031
+u     -3  v         -9383777  t       -4723576  Ea 48.5335  lognorm 57.8873  alpha -7.1952  alpha_s -6.9236
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -3  v         -8219537  E~ 48.6321  lognorm~ 57.9166  alpha_s -7.1419
+u     27  v        361706893  E~ 49.2943  lognorm~ 59.0247  alpha_s -7.4849
+u    -27  v        175253119  E~ 49.3533  lognorm~ 58.8559  alpha_s -7.3096
+u      3  v         64721749  E~ 49.3959  lognorm~ 58.1628  alpha_s -6.7438
+u      1  v        -14403621  E~ 49.4378  lognorm~ 57.8912  alpha_s -6.5026
+u    -15  v       -157015661  E~ 49.4791  lognorm~ 58.4867  alpha_s -6.9289
+u    -48  v        979341418  E~ 49.4947  lognorm~ 59.2009  alpha_s -7.4663
+u    -17  v        -43417343  E~ 49.5579  lognorm~ 58.6103  alpha_s -6.9634
+u      2  v        -34371422  E~ 49.5910  lognorm~ 58.0111  alpha_s -6.4770
+u      7  v         14626953  E~ 49.6912  lognorm~ 58.2089  alpha_s -6.5521
+# wrote 200 polynomials to build/ropt_timing/s0035.poly
+# batch job 36 status 0, 4.114 s wall
+# batch job 37/40 begin
+# root sieve GPU: 155 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0036.poly, search: 1.66e+11 cells, sieve 2.52 s (6.57e+10 cells/s, GPU), size model 2.41 s, refine 0.19 s
+# size model: best line minimum 56.7007; 126 lines within 1.00 (u -480..38), 1000 lines scanned; line scan 0.49 s, bands 1.80 s at 9 budgets, knots 0.12 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -9  v        -83781082  t       -8530955  Ea 49.2856  lognorm 57.5467  alpha -6.3547  alpha_s -6.0003
+u     -9  v       1160089182  t      -11490554  Ea 49.3091  lognorm 57.6666  alpha -6.4289  alpha_s -5.9173
+u     -9  v        365067318  t       -8481204  Ea 49.3386  lognorm 57.5667  alpha -6.3293  alpha_s -5.9646
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -9  v        -83781082  E~ 49.7464  lognorm~ 57.5468  alpha_s -6.0003
+u    -33  v        795207566  E~ 49.9515  lognorm~ 57.6856  alpha_s -5.9494
+u    -44  v       -978452223  E~ 49.9746  lognorm~ 57.6695  alpha_s -5.9191
+u      2  v        665319633  E~ 50.0350  lognorm~ 57.6041  alpha_s -5.8224
+u     -1  v        811812942  E~ 50.0438  lognorm~ 57.6211  alpha_s -5.8287
+u     11  v        101402322  E~ 50.0802  lognorm~ 57.5508  alpha_s -5.7466
+u     23  v        236892774  E~ 50.1263  lognorm~ 57.6431  alpha_s -5.7821
+u    -19  v        289615248  E~ 50.1374  lognorm~ 57.5865  alpha_s -5.7301
+u      7  v         11631126  E~ 50.1757  lognorm~ 57.5315  alpha_s -5.6583
+u    -13  v        247248066  E~ 50.2013  lognorm~ 57.5647  alpha_s -5.6641
+# wrote 200 polynomials to build/ropt_timing/s0036.poly
+# batch job 37 status 0, 5.122 s wall
+# batch job 38/40 begin
+# root sieve GPU: 105 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0037.poly, search: 1.12e+11 cells, sieve 1.70 s (6.59e+10 cells/s, GPU), size model 0.74 s, refine 0.30 s
+# size model: best line minimum 57.5768; 112 lines within 2.25 (u -60..51), 961 lines scanned; line scan 0.30 s, bands 0.34 s at 4 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     32  v        103527599  t       -3228593  Ea 48.0679  lognorm 59.5798  alpha -8.8553  alpha_s -8.4790
+u      2  v         -4737301  t        3938975  Ea 48.3967  lognorm 57.8035  alpha -7.2361  alpha_s -7.2031
+u     11  v        139729394  t       -4725099  Ea 48.4074  lognorm 59.2731  alpha -8.3582  alpha_s -7.9362
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     32  v        103527599  E~ 48.5572  lognorm~ 59.5799  alpha_s -8.4790
+u     -1  v         16219862  E~ 48.7394  lognorm~ 58.2759  alpha_s -7.3358
+u      2  v         -4737301  E~ 48.7928  lognorm~ 58.1567  alpha_s -7.2031
+u    -10  v         71381051  E~ 48.9312  lognorm~ 58.9978  alpha_s -7.7435
+u      4  v         13491723  E~ 48.9473  lognorm~ 58.5197  alpha_s -7.3634
+u     11  v        139729394  E~ 48.9559  lognorm~ 59.2730  alpha_s -7.9362
+u    -31  v        301571312  E~ 49.1911  lognorm~ 59.5518  alpha_s -7.9698
+u      0  v          7999831  E~ 49.2435  lognorm~ 58.0272  alpha_s -6.7567
+u     -2  v         23223771  E~ 49.3590  lognorm~ 58.4550  alpha_s -6.9969
+u    -40  v       -115931209  E~ 49.5468  lognorm~ 59.7039  alpha_s -7.8132
+# wrote 200 polynomials to build/ropt_timing/s0037.poly
+# batch job 38 status 0, 2.750 s wall
+# batch job 39/40 begin
+# root sieve GPU: 91 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0038.poly, search: 9.73e+10 cells, sieve 1.48 s (6.58e+10 cells/s, GPU), size model 1.52 s, refine 0.28 s
+# size model: best line minimum 57.6725; 85 lines within 1.50 (u -50..34), 1000 lines scanned; line scan 0.37 s, bands 1.06 s at 7 budgets, knots 0.09 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u      0  v         48975778  t       -2697986  Ea 47.9579  lognorm 58.4265  alpha -8.0527  alpha_s -7.6484
+u      0  v        255582178  t      -16600002  Ea 48.0070  lognorm 58.6390  alpha -8.1784  alpha_s -7.7494
+u      0  v        147474178  t      -10953249  Ea 48.0982  lognorm 58.5565  alpha -8.0448  alpha_s -7.9413
+# best cell of the best 10 lines (E with interpolated lognorm):
+u      0  v        147474178  E~ 48.2328  lognorm~ 58.5565  alpha_s -7.9413
+u     -6  v        -16926488  E~ 48.4815  lognorm~ 58.2893  alpha_s -7.5444
+u    -30  v       -296984462  E~ 48.5536  lognorm~ 58.6660  alpha_s -7.7787
+u     -5  v         -6125747  E~ 48.6050  lognorm~ 58.2991  alpha_s -7.4570
+u    -15  v       -124816517  E~ 48.6863  lognorm~ 58.2641  alpha_s -7.3675
+u     15  v        319237753  E~ 48.7017  lognorm~ 58.9213  alpha_s -7.8612
+u      5  v        204833743  E~ 48.8368  lognorm~ 58.6956  alpha_s -7.5837
+u    -25  v       -274138247  E~ 48.8444  lognorm~ 58.1464  alpha_s -7.1554
+u    -11  v        -50665313  E~ 48.9025  lognorm~ 58.2155  alpha_s -7.1638
+u    -12  v        -32970398  E~ 48.9275  lognorm~ 58.1813  alpha_s -7.1183
+# wrote 200 polynomials to build/ropt_timing/s0038.poly
+# batch job 39 status 0, 3.290 s wall
+# batch job 40/40 begin
+# root sieve GPU: 118 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c188/seeds/s0039.poly, search: 1.26e+11 cells, sieve 1.91 s (6.59e+10 cells/s, GPU), size model 0.33 s, refine 0.30 s
+# size model: best line minimum 56.9302; 112 lines within 2.75 (u -61..50), 379 lines scanned; line scan 0.13 s, bands 0.10 s at 2 budgets, knots 0.10 s
+# best 3 by Ea = lognorm + 1.30 alpha (p <= 2000; content divided out), of the best 4096 by the proxy E = lognorm + 1.30 alpha_s (affine roots p^e <= 200, projective p^(e+3); exact translation):
+u     -2  v          2794834  t        3775344  Ea 49.0805  lognorm 57.8666  alpha -6.7586  alpha_s -6.5818
+u     -2  v          4841802  t        4148623  Ea 49.2916  lognorm 57.8237  alpha -6.5631  alpha_s -5.6628
+u      6  v        -46142782  t        2642516  Ea 49.3697  lognorm 58.6642  alpha -7.1496  alpha_s -6.9735
+# best cell of the best 10 lines (E with interpolated lognorm):
+u     -2  v          2794834  E~ 49.3537  lognorm~ 57.9101  alpha_s -6.5818
+u      6  v        -46142782  E~ 49.6002  lognorm~ 58.6658  alpha_s -6.9735
+u     10  v        -41726930  E~ 49.6618  lognorm~ 58.8345  alpha_s -7.0559
+u     12  v          3090920  E~ 49.8099  lognorm~ 58.9036  alpha_s -6.9952
+u      0  v         -3334180  E~ 49.8124  lognorm~ 57.9650  alpha_s -6.2712
+u    -30  v       -172541530  E~ 49.9622  lognorm~ 59.3289  alpha_s -7.2051
+u     -1  v          2006445  E~ 50.0479  lognorm~ 58.0320  alpha_s -6.1417
+u    -32  v       -371466606  E~ 50.0658  lognorm~ 59.4149  alpha_s -7.1917
+u      3  v         20634299  E~ 50.0761  lognorm~ 58.2690  alpha_s -6.3022
+u    -16  v        115844400  E~ 50.1362  lognorm~ 59.1851  alpha_s -6.9607
+# wrote 200 polynomials to build/ropt_timing/s0039.poly
+# batch job 40 status 0, 2.549 s wall
+# batch: 40 jobs, 121.927 s wall

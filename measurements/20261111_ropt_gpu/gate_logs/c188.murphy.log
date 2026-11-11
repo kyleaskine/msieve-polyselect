@@ -1,0 +1,26 @@
+# polyselect ropt-search: NVIDIA GeForce RTX 5070, device log verified
+# batch job 1/4 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# MurphyE GPU: 4096 cells, 0 host fallbacks (unchecked); max integral relative error 0; max alpha error 0
+# MurphyE GPU work: 90008 calls, 1427807 integrals, 4 angle uploads
+# polyselect ropt: fixtures/large/c188/seeds/s0006.poly, saved-pool replay, size model 0.00 s, refine 34.33 s
+# batch job 1 status 0, 34.366 s wall
+# batch job 2/4 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# MurphyE GPU: 4096 cells, 0 host fallbacks (unchecked); max integral relative error 0; max alpha error 0
+# MurphyE GPU work: 91026 calls, 1430585 integrals, 0 angle uploads
+# polyselect ropt: fixtures/large/c188/seeds/s0013.poly, saved-pool replay, size model 0.00 s, refine 39.57 s
+# batch job 2 status 0, 39.589 s wall
+# batch job 3/4 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# MurphyE GPU: 4096 cells, 0 host fallbacks (unchecked); max integral relative error 0; max alpha error 0
+# MurphyE GPU work: 90874 calls, 1430418 integrals, 0 angle uploads
+# polyselect ropt: fixtures/large/c188/seeds/s0046.poly, saved-pool replay, size model 0.00 s, refine 36.22 s
+# batch job 3 status 0, 36.245 s wall
+# batch job 4/4 begin
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# MurphyE GPU: 4096 cells, 0 host fallbacks (unchecked); max integral relative error 0; max alpha error 0
+# MurphyE GPU work: 93385 calls, 1434241 integrals, 0 angle uploads
+# polyselect ropt: fixtures/large/c188/seeds/s0078.poly, saved-pool replay, size model 0.00 s, refine 37.92 s
+# batch job 4 status 0, 37.938 s wall
+# batch: 4 jobs, 148.137 s wall

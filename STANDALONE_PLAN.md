@@ -328,9 +328,51 @@ Gate:
 - **Partial MurphyE.** When some MurphyE cells fail, s23_ropt exports the rest and exits 3
   (`s23_ropt.cu:1680`). The reference murphy phase accepts that (`gpu_pipeline.py:584`
   batched, `:694` unbatched), keeps the valid cells and lists the failure in
-  `summary.json` under `partial_murphy_searches`. That is a logged drop. The port evaluates the failed
-  cells on the exact host path instead. Neither C188 nor C194 had one, so parity is
-  unaffected, but the path needs a forced-failure test.
+  `summary.json` under `partial_murphy_searches`. That is a logged drop. Reading the
+  reference (2026-11-11): a cell whose GPU evaluation fails is already redone on the host
+  there. So its "failed" cells are cells with no MurphyE value on the host either (f
+  not square-free, a zero or nonfinite integral), plus one bookkeeping case (t plus the
+  MurphyE translation overflowing a long). The port (done):
+  - has no exit 3: such cells are left out and counted in the log;
+  - prints the total translation exactly;
+  - writes every cell with GMP, so the fixed-width `rs_written_poly` overflow skip is gone;
+  - redoes the whole stage on the host after a device failure, so which cells ran where
+    can't depend on the thread schedule;
+  - covers this with a forced-failure test: a fake device fails part-way and the output
+    equals the host job's (`test_ropt`).
+  Neither C188 nor C194 had a failed cell, so parity is unaffected.
+
+Work plan (2026-11-10, from reading `s23_ropt.cu` and its headers). The production path
+is search mode with `-budget 3 -maxcells 2e11|6e12 -aw 1.3 -rerank 4096 -top 3 -refine
+200 -maxlines 1000 -umax 20000 -launch 30 -refine-gpu`, `-pool-out` for breadth and
+depth, and `-pool-in -murphy ... -murphy-gpu` for the murphy step; the pipeline runs
+jobs through `-batch` manifests. Everything else in `s23_ropt.cu` stays in msieve-s
+(window, `-cell`, `-plan`, `-band`, `-u-scan`, `-residue`, `-classes`, `-alpha-screen*`,
+`-trace-cell`, `-exactskew`, `-oldsearch`, `-noproj`, `-check`, the strided sieve).
+1. **Host core** in `src/ropt`: the sieve tables and their brute-force check
+   (`rsieve.h`), blocks and their exact top-K (`rblock.h`, `rsegment.h`), the size model
+   (`rsize.h`, on M2's `Int<16>`), written polynomials and exact cells (`rhost.h`, M1's
+   alpha), pools (`rpool.h`, the same `S23_ROPT_POOL 1` format, so the fixture's depth
+   pools replay), the refinement arithmetic (`rscreen.h`: Hanrot valuations from M2's
+   `alpha_proj.h`), and `polyselect ropt` with a CPU sieve. Tests from msieve-s:
+   `test_rsieve`, `test_rselect`, `test_rscreen`.
+2. **GPU sieve and refinement** (scalar and four-cell kernels, `rs_screen_*`). Check:
+   every C188 breadth search's pool, then its output, identical. The pool is the
+   checkpoint between the sieve and the refinement.
+   - The production refinement keeps the device's alpha (Hanrot's recursion, summed in
+     prime order; not bitwise CADO's) and recomputes size on the host. The port runs that
+     same arithmetic on the host for `-cpu`, so CPU and GPU outputs are identical; the
+     reference's CPU path used CADO's alpha instead and differed in the last bits.
+   - Device norms now take the verified log (M2), not CUDA's; the device size is
+     replaced by the host's anyway, so outputs can't change through it.
+3. **MurphyE refinement** (`-murphy`, host and GPU evaluator, M1's integral and
+   `murphy_search.h`'s pattern search), replaying the fixture's depth pools. The GPU
+   integral keeps CUDA's log and its reduction order, so it matches the reference GPU
+   path, not the host one.
+4. **Depth, C194, batch and gate:** depth is the same search at 6e12 cells; `-batch`
+   runs jobs in one process with one CUDA session; `tests/gate_ropt.sh` compares
+   breadth, depth and murphy outputs and pools for C188 and C194; a forced-failure test
+   for MurphyE cells.
 
 **M4: driver; first usable release.**
 - Reimplement the production sequence in C++ (the steps in `SOURCE_MAP.md`), using the
@@ -477,3 +519,6 @@ Gate:
 | 2026-11-10 | M2 (host) | **Full sopt gate passed with the project's own LLL** (`make gate-sopt`, nice 19, 4 threads, 7.4 h wall with ECM sharing the CPU). The c146 set: 13,000 at effort 0 and 3,000 at effort 50 identical to CADO on both the exact path and the CPU port (31 min). C188 and C194 resopt: 1,000 each at effort 50 identical (52 min). **C188 effort 0 over the full input: all 1,563,110 polys identical** to the run's `cado_sopt_unsorted.txt` (6.1 h). The port flagged the same 3 polys s23_sopt sent to CADO (423956, 816790, 829261), and the candidate counts equal s23_sopt's log (15,250,859; 15,243,531 kept after dedupe). For scale, the GPU s23_sopt took 1698 s for that step. Left in M2: the GPU runs (`polyselect sopt -gpu`; the c146, resopt and e0 gates again on the GPU, and its speed against s23_sopt's) |
 | 2026-11-10 | M2 | **GPU gates passed; M2 done.** `polyselect sopt` on the GPU, byte for byte: the c146 set (13,000 at effort 0, 3,000 at effort 50), C188 and C194 resopt (1,000 each at effort 50), and all 1,563,110 C188 effort-0 polys, with the same 3 polys flagged and redone on the exact path and the same candidate counts as s23_sopt. The first GPU run showed the project's LLL 2.1x slower than s23_sopt's (C188 e0 LLL phase 1597 s against 759 s): every `Int<128>` operation walked all 128 limbs in local memory. The device LLL now runs on `src/sopt/szint.h` (sign and size, only the limbs in use; tested against GMP in `tests/test_szint.cpp`), and the generic LLL copies values only through `set`/`exchange`. LLL phase: C188 resopt 94.9 s to 8.7 s (s23_sopt 33.6 s), C188 e0 1597 s to 138 s (s23_sopt 759 s); descent is unchanged and now the largest phase (907 s at e0). All gates rerun with it: identical. GPU phases total 1076 s for C188 e0 against s23_sopt's 1698 s (`measurements/20261110_sopt_gpu/`). The GPU is now the default (`-cpu`, `-exact` otherwise); `make gate-sopt SOPT_PATH=gpu` runs the gates there, and `make test-gpu` includes `test_sopt_gpu`. Open question 1 answered: the four known fallbacks are the port's recursion caps (`special_val0` depth 12, `best_norm2` 128) |
 | 2026-11-10 | M2 | A code review found 14 issues; all addressed. **GPU setup** no longer exits when a CUDA call fails: `SoptGpu::open` reports the GPU unavailable (no device, too little VRAM; the run uses the CPU port) or broken (the device log differs from the host's: exit 2, since that needs fixing, and `-cpu` still works), and a CUDA failure during a batch throws, so the batches already done are printed before the run stops with exit 2. `run()` splits any number of polys into device batches and skips empty ones. **Device log:** `device_mode` is per .cu file (no `-rdc`), so `check_device` is now static per file, and a kernel that takes a log in an unchecked file traps instead of returning NaN. **Skew floor:** where CADO's integer LLL skew truncates to 0 (\|g0\| < \|f_d\|), CADO's sopt aborts and ours stopped the run; the skew is now at least 1 on both paths (`sopt/sopt_skew.h`, shared by the exact path), and such pairs are optimized. No input CADO can optimize changes. Shared host helpers for the CPU and GPU drivers (`sopt/sopt_port_host.h`); fallback reasons are an enum. The gate's e0 step fails on an empty or short input. **Host work overlaps the GPU:** stats and printing run on a printer thread one batch behind the GPU; five interleaved wall-clock pairs on 50,000 C188 polys: 68.2 s to 45.5 s mean, faster in every pair (`measurements/20261110_sopt_gpu/`, which now also states the limits of the single-run LLL timings). Gates rerun: `make test`, `make test-gpu` (with chunked and empty GPU runs and the skew floor on every path), c146 and resopt on the GPU, the first 2,000 e0 polys on the CPU port and 300 on the exact path, and all 1,563,110 C188 e0 polys on the GPU: identical, the same 3 fallbacks, GPU phases 1076 s, 1804 s wall (2486 s before; load 5 to 18). The VRAM-shortage fallback couldn't be forced here (WSL2 pages VRAM out rather than fail an allocation); the no-device fallback and the trap were tested |
+| 2026-11-10 | M3 (started) | **Root optimization ported** to `src/ropt/` (work plan in M3 above) with `polyselect ropt-search` (s23_ropt's search mode, single or `-batch`), `tests/test_ropt.cpp` (tables against brute force, block top-k against an exhaustive sort, refinement alpha within 2e-15 of CADO's, exact cells, pools, MurphyE fallbacks and audits; passes) and `make gate-ropt`. Checked so far: all 658 C188 and C194 breadth and depth pools replayed on the CPU give the reference outputs byte for byte (2 cells through the CADO-alpha fallback); C188 breadth s0001 searched in full on the GPU gives the reference pool and output byte for byte (one run; its speed is measured with the gate, in `measurements/`). `test_ropt_gpu` (in `make test-gpu`): GPU and CPU pools and outputs identical on three seeds, one a content seed, and MurphyE on the GPU passes its audit; it also forces the scalar sieve kernel (4096-cell blocks, k = 16), which the reference used for 1 launch in about 240,000. `make test`: 9 programs pass. Next: the full gate (breadth, depth, murphy for C188 and C194), waiting for the user's stage 1 run to free the GPU |
+| 2026-11-11 | M3 | A code review found 15 issues; all addressed. **No partial MurphyE**: the reference already redid GPU-failed cells on the host, so exit 3 meant cells with no value; the port leaves those out, counts them in the log and exits 0, and redoes a whole MurphyE stage on the host after a device failure (so which cells ran where can't depend on the thread schedule; forced-failure test with a fake device in `test_ropt`). **Exact writing**: `rs_written_poly` and `rs_exact_cell` are GMP (`rs_rotated`), so no cell is skipped for overflow, and the total translation prints exactly. `rs_exact_cell` catches only the non-square-free case; other exceptions and those inside OpenMP loops reach the job (exit 2). The evaluators detach from each job's flags; `host_refine` gives every cell CADO's values for a bound it can't do; `-murphy-check` without a GPU is refused; batch jobs need `-out` and reject NUL bytes; `line_best` uses the total order; test files go next to the test binary; the MurphyE kernel's CUDA `log` is documented as the one exception (CLAUDE.md). `gate-ropt` now fails unless every job's sieve, refinement and MurphyE ran on the GPU |
+| 2026-11-11 | M3 | **Gate passed; M3 done.** `make gate-ropt` on the GPU, byte for byte against the reference run directories: C188 333 replays, 317 breadth searches (pools and outputs, 34 content-derived seeds), 16 depth searches, 4 murphy jobs; C194 325, 309 (18 content-derived), 16, 4; every job on the GPU. All 658 pools also replay identically on the CPU (`ROPT_PATH=cpu`). `make test` (9 programs), `make test-gpu` (3, with the scalar-kernel case) and `check-standalone` pass. Speed (`measurements/20261111_ropt_gpu/`): one worker sieves at 5.9–6.6e10 cells/s, the device rate the reference's two concurrent workers shared; depth step wall 944 and 946 s against 902 and 1002 s; on a quiet CPU the host phases beat the reference's (size model 37 s against 53 s on 40 breadth seeds). Breadth is 40% host work, so one process takes about 960 s for C188 against the reference's 668 s with two; whether to run two workers or overlap host and GPU phases is for M4 |

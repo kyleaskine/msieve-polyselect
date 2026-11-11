@@ -1,0 +1,98 @@
+# polyselect ropt-search: NVIDIA GeForce RTX 5070, device log verified
+# batch job 1/16 begin
+# root sieve GPU: 3379 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0003.poly, search: 3.63e+12 cells, sieve 56.63 s (6.41e+10 cells/s, GPU), size model 3.54 s, refine 0.35 s
+# size model: best line minimum 58.5914; 273 lines within 1.50 (u -451..32), 1000 lines scanned; line scan 0.71 s, bands 2.38 s at 7 budgets, knots 0.45 s
+# batch job 1 status 0, 60.528 s wall
+# batch job 2/16 begin
+# root sieve GPU: 5415 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0004.poly, search: 5.82e+12 cells, sieve 90.96 s (6.4e+10 cells/s, GPU), size model 1.34 s, refine 0.43 s
+# size model: best line minimum 57.9640; 320 lines within 3.00 (u -166..153), 631 lines scanned; line scan 0.48 s, bands 0.32 s at 1 budgets, knots 0.54 s
+# batch job 2 status 0, 92.742 s wall
+# batch job 3/16 begin
+# root sieve GPU: 1653 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0006.poly, search: 1.78e+12 cells, sieve 27.67 s (6.41e+10 cells/s, GPU), size model 3.72 s, refine 0.29 s
+# size model: best line minimum 59.5926; 245 lines within 1.25 (u -170..74), 1000 lines scanned; line scan 0.57 s, bands 2.78 s at 8 budgets, knots 0.38 s
+# batch job 3 status 0, 31.700 s wall
+# batch job 4/16 begin
+# root sieve GPU: 4117 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0007.poly, search: 4.42e+12 cells, sieve 69.16 s (6.39e+10 cells/s, GPU), size model 1.57 s, refine 0.34 s
+# size model: best line minimum 58.7596; 348 lines within 2.75 (u -88..259), 900 lines scanned; line scan 0.43 s, bands 0.58 s at 2 budgets, knots 0.56 s
+# batch job 4 status 0, 71.088 s wall
+# batch job 5/16 begin
+# root sieve GPU: 3342 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0008.poly, search: 3.59e+12 cells, sieve 56.03 s (6.41e+10 cells/s, GPU), size model 2.04 s, refine 0.35 s
+# size model: best line minimum 58.2221; 256 lines within 2.25 (u -198..70), 1066 lines scanned; line scan 0.58 s, bands 1.00 s at 4 budgets, knots 0.46 s
+# batch job 5 status 0, 58.424 s wall
+# batch job 6/16 begin
+# root sieve GPU: 171 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0009.poly, search: 1.83e+11 cells, sieve 2.85 s (6.43e+10 cells/s, GPU), size model 0.59 s, refine 0.36 s
+# size model: best line minimum 58.0394; 147 lines within 3.00 (u -116..30), 214 lines scanned; line scan 0.26 s, bands 0.12 s at 1 budgets, knots 0.20 s
+# batch job 6 status 0, 3.814 s wall
+# batch job 7/16 begin
+# root sieve GPU: 3787 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0010.poly, search: 4.07e+12 cells, sieve 63.66 s (6.39e+10 cells/s, GPU), size model 1.40 s, refine 0.40 s
+# size model: best line minimum 58.4669; 290 lines within 2.75 (u -146..143), 840 lines scanned; line scan 0.39 s, bands 0.50 s at 2 budgets, knots 0.51 s
+# batch job 7 status 0, 65.471 s wall
+# batch job 8/16 begin
+# root sieve GPU: 4526 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0013.poly, search: 4.86e+12 cells, sieve 76.55 s (6.35e+10 cells/s, GPU), size model 3.14 s, refine 0.32 s
+# size model: best line minimum 59.0445; 340 lines within 1.75 (u -22..317), 1000 lines scanned; line scan 0.40 s, bands 2.23 s at 6 budgets, knots 0.50 s
+# batch job 8 status 0, 80.021 s wall
+# batch job 9/16 begin
+# root sieve GPU: 3143 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0014.poly, search: 3.38e+12 cells, sieve 53.73 s (6.28e+10 cells/s, GPU), size model 2.46 s, refine 0.35 s
+# size model: best line minimum 58.5125; 261 lines within 2.25 (u -31..229), 1065 lines scanned; line scan 0.46 s, bands 1.46 s at 4 budgets, knots 0.54 s
+# batch job 9 status 0, 56.561 s wall
+# batch job 10/16 begin
+# root sieve GPU: 4066 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0018.poly, search: 4.37e+12 cells, sieve 70.72 s (6.18e+10 cells/s, GPU), size model 3.65 s, refine 0.37 s
+# size model: best line minimum 59.4009; 270 lines within 1.75 (u -174..95), 1000 lines scanned; line scan 0.69 s, bands 2.43 s at 6 budgets, knots 0.53 s
+# batch job 10 status 0, 74.741 s wall
+# batch job 11/16 begin
+# root sieve GPU: 4527 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0019.poly, search: 4.86e+12 cells, sieve 77.31 s (6.29e+10 cells/s, GPU), size model 3.26 s, refine 0.31 s
+# size model: best line minimum 59.1539; 314 lines within 1.75 (u -44..269), 1000 lines scanned; line scan 0.42 s, bands 2.34 s at 6 budgets, knots 0.50 s
+# batch job 11 status 0, 80.889 s wall
+# batch job 12/16 begin
+# root sieve GPU: 3121 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0034.poly, search: 3.35e+12 cells, sieve 52.94 s (6.33e+10 cells/s, GPU), size model 2.81 s, refine 0.34 s
+# size model: best line minimum 59.7133; 335 lines within 2.00 (u -239..95), 1000 lines scanned; line scan 0.57 s, bands 1.74 s at 5 budgets, knots 0.51 s
+# batch job 12 status 0, 56.112 s wall
+# batch job 13/16 begin
+# root sieve GPU: 2629 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0048.poly, search: 2.82e+12 cells, sieve 44.30 s (6.38e+10 cells/s, GPU), size model 2.68 s, refine 0.36 s
+# size model: best line minimum 59.6980; 354 lines within 2.25 (u -211..142), 1255 lines scanned; line scan 0.74 s, bands 1.42 s at 4 budgets, knots 0.52 s
+# batch job 13 status 0, 47.356 s wall
+# batch job 14/16 begin
+# root sieve GPU: 5053 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0062.poly, search: 5.43e+12 cells, sieve 84.83 s (6.4e+10 cells/s, GPU), size model 1.66 s, refine 0.33 s
+# size model: best line minimum 58.8645; 393 lines within 3.00 (u -203..189), 1027 lines scanned; line scan 0.67 s, bands 0.39 s at 1 budgets, knots 0.60 s
+# batch job 14 status 0, 86.829 s wall
+# batch job 15/16 begin
+# root sieve GPU: 730 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0107.poly, search: 7.83e+11 cells, sieve 12.16 s (6.44e+10 cells/s, GPU), size model 2.51 s, refine 0.22 s
+# size model: best line minimum 59.8942; 239 lines within 1.50 (u -231..7), 1000 lines scanned; line scan 0.37 s, bands 1.88 s at 7 budgets, knots 0.26 s
+# batch job 15 status 0, 14.896 s wall
+# batch job 16/16 begin
+# root sieve GPU: 3700 vector launches, 0 scalar launches
+# refinement GPU: 4096 cells, alpha bound 2000, 0 host fallbacks
+# polyselect ropt: fixtures/large/c194/seeds/s0246.poly, search: 3.97e+12 cells, sieve 62.25 s (6.38e+10 cells/s, GPU), size model 2.57 s, refine 0.28 s
+# size model: best line minimum 60.0499; 377 lines within 2.00 (u -57..319), 1000 lines scanned; line scan 0.51 s, bands 1.52 s at 5 budgets, knots 0.54 s
+# batch job 16 status 0, 65.127 s wall
+# batch: 16 jobs, 946.298 s wall
