@@ -31,6 +31,8 @@ struct SoptGpuOpen {
      * true: the device's log differs from the host's, which means a toolkit or driver
      * problem to fix, not something to work around silently. */
     bool broken = false;
+    /* the host and device log checks, one line each, for the caller's log */
+    std::string report;
 };
 
 class SoptGpu {

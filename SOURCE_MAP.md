@@ -71,6 +71,16 @@ exactly. Neither `%.17g` nor bare `std::to_chars` does.
   key-value format as CADO raw polynomials, and one parser reads both. The step 1 dedupe
   key orders the fields as n, Y0, Y1, c0…c5.
 
+Ported in M4 (2026-11-12) to `src/driver/`:
+- Steps 1–3 are `polyselect import`. It keeps the e0 ranking as a list, with no sqlite
+  index and no sorted copies.
+- Steps 4–12 are `polyselect ropt`.
+- `gpu_pipeline.py`'s readers and row rules, and `polyfmt.py`, `final_scoring.py`'s
+  `normalize_row` and `score_polys.py`'s `score_bounds`/`scored_skew`, are
+  `pyformats.h`. `content_seeds.py` is `content_seeds.h`.
+- Every compared output keeps the reference's file name in the run directory. See the
+  plan's M4 work plan.
+
 ## 2. CADO calls on the production path (all must go)
 
 | where | call | role | replacement |

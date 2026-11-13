@@ -1,0 +1,200 @@
+clean-env: home directory and python3 hidden; building in /mnt/work
+mkdir -p build
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/core/mpz.cpp -o build/src/core/mpz.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/core/poly.cpp -o build/src/core/poly.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/core/sha256.cpp -o build/src/core/sha256.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/content_seeds.cpp -o build/src/driver/content_seeds.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/import_cmd.cpp -o build/src/driver/import_cmd.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/json.cpp -o build/src/driver/json.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/main.cpp -o build/src/driver/main.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/pipeline_cmd.cpp -o build/src/driver/pipeline_cmd.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/pyformats.cpp -o build/src/driver/pyformats.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/ropt_cmd.cpp -o build/src/driver/ropt_cmd.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/rundir.cpp -o build/src/driver/rundir.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/score_cmd.cpp -o build/src/driver/score_cmd.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/sopt_cmd.cpp -o build/src/driver/sopt_cmd.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/sopt_run.cpp -o build/src/driver/sopt_run.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/steps.cpp -o build/src/driver/steps.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/policy/legacy_v1.cpp -o build/src/policy/legacy_v1.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/ropt/murphy_refine.cpp -o build/src/ropt/murphy_refine.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/ropt/rhost.cpp -o build/src/ropt/rhost.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/ropt/ropt.cpp -o build/src/ropt/ropt.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/score/alpha.cpp -o build/src/score/alpha.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/score/murphy.cpp -o build/src/score/murphy.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/score/realroots.cpp -o build/src/score/realroots.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/score/scorer.cpp -o build/src/score/scorer.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/score/stats.cpp -o build/src/score/stats.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/sopt/sopt_batch.cpp -o build/src/sopt/sopt_batch.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/sopt/sopt_exact.cpp -o build/src/sopt/sopt_exact.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/sopt/sopt_output.cpp -o build/src/sopt/sopt_output.o
+/usr/local/cuda/bin/nvcc -O2 -std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall -c src/driver/device_info.cu -o build/src/driver/device_info.cu.o
+/usr/local/cuda/bin/nvcc -O2 -std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall -c src/ropt/ropt_gpu.cu -o build/src/ropt/ropt_gpu.cu.o
+/usr/local/cuda/bin/nvcc -O2 -std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall -c src/sopt/sopt_gpu.cu -o build/src/sopt/sopt_gpu.cu.o
+ptxas warning : Stack size for entry function '_ZN2ps4ropt44_GLOBAL__N__28fad9b9_11_ropt_gpu_cu_354cae1a19screen_alpha_kernelEPNS1_10ScreenCellEPKjPKdi' cannot be statically determined
+ptxas warning : Stack size for entry function '_ZN2ps44_GLOBAL__N__471c97e8_11_sopt_gpu_cu_354cae1a12phase_kernelILi3EEEvNS0_3CtxEjPjjPNS_3dev11SoptScratchILi16ELi128ELi5EEEm' cannot be statically determined
+ptxas warning : Stack size for entry function '_ZN2ps44_GLOBAL__N__471c97e8_11_sopt_gpu_cu_354cae1a12phase_kernelILi0EEEvNS0_3CtxEjPjjPNS_3dev11SoptScratchILi16ELi128ELi5EEEm' cannot be statically determined
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/src/core/mpz.o build/src/core/poly.o build/src/core/sha256.o build/src/driver/content_seeds.o build/src/driver/import_cmd.o build/src/driver/json.o build/src/driver/main.o build/src/driver/pipeline_cmd.o build/src/driver/pyformats.o build/src/driver/ropt_cmd.o build/src/driver/rundir.o build/src/driver/score_cmd.o build/src/driver/sopt_cmd.o build/src/driver/sopt_run.o build/src/driver/steps.o build/src/policy/legacy_v1.o build/src/ropt/murphy_refine.o build/src/ropt/rhost.o build/src/ropt/ropt.o build/src/score/alpha.o build/src/score/murphy.o build/src/score/realroots.o build/src/score/scorer.o build/src/score/stats.o build/src/sopt/sopt_batch.o build/src/sopt/sopt_exact.o build/src/sopt/sopt_output.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o -o build/polyselect -lgmp -lm
+rm -f build/libps_host.a
+ar rcs build/libps_host.a build/src/core/mpz.o build/src/core/poly.o build/src/core/sha256.o build/src/driver/content_seeds.o build/src/driver/import_cmd.o build/src/driver/json.o build/src/driver/pipeline_cmd.o build/src/driver/pyformats.o build/src/driver/ropt_cmd.o build/src/driver/rundir.o build/src/driver/score_cmd.o build/src/driver/sopt_cmd.o build/src/driver/sopt_run.o build/src/driver/steps.o build/src/policy/legacy_v1.o build/src/ropt/murphy_refine.o build/src/ropt/rhost.o build/src/ropt/ropt.o build/src/score/alpha.o build/src/score/murphy.o build/src/score/realroots.o build/src/score/scorer.o build/src/score/stats.o build/src/sopt/sopt_batch.o build/src/sopt/sopt_exact.o build/src/sopt/sopt_output.o
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_core.cpp -o build/tests/test_core build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_driver.cpp -o build/tests/test_driver build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_fp_host.cpp -o build/tests/test_fp_host build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_numeric.cpp -o build/tests/test_numeric build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_policy.cpp -o build/tests/test_policy build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_ropt.cpp -o build/tests/test_ropt build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_sopt.cpp -o build/tests/test_sopt build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_SOPT_MAX_RECURSION=2 -DPS_VAL0_MAX_DEPTH=2 -DPS_SOPT_LP=16 -DPS_SOPT_LL=72 -Itests tests/test_sopt_caps.cpp -o build/tests/test_sopt_caps build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_SOPT_LP=3 -Itests tests/test_sopt_narrow.cpp -o build/tests/test_sopt_narrow build/libps_host.a -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP  -Itests tests/test_szint.cpp -o build/tests/test_szint build/libps_host.a -lgmp -lm
+# Warning: the polynomial on side 1 has non-trivial content (gcd of coeffs = 6).
+# Dividing it out, as CADO's cado_poly_set_plist does.
+core: 1692 polynomials: resultant check, translation and round trip ok
+core: reader modes, non-square-free alpha, prime bound and scorer errors ok
+test_core: ok
+sha256: FIPS 180-4 vectors
+json: Python's json.dumps bytes, parse round trip, dict order
+readers: raw rules, iter_sopt on 1,001 C188 pairs, read_cado_blocks
+rows: normalize_row, unique_rows, stable score order, score bounds
+content seeds: the C188 run's s0021_d2 and s0045_d3
+run directory: lock, commit, done, config
+test_driver: ok
+test_fp_host: ok
+dickman_rho: 6721 points, all bit-identical
+expected_alpha: 6017 points, all bit-identical
+dp_mul: 2002 products, all bit-identical
+c188_e0_sample: 1001 polynomials x 19 columns, all bit-identical
+sopt_fallback: 4 polynomials x 19 columns, all bit-identical
+c188_final: 348 polynomials x 23 columns, all bit-identical
+c194_final: 343 polynomials x 23 columns, all bit-identical
+c188 e0 output blocks (print_cado_poly): 1001, all identical
+c188 e0 stats text: 1001 lines, all identical
+test_numeric: ok
+py_float_repr: 22387 values, all identical to Python
+cado_poly_text: fixtures/numeric/c188_final.poly, 348 polynomials, byte-identical
+cado_poly_text: fixtures/numeric/c194_final.poly, 343 polynomials, byte-identical
+msieve_ms_line: C188 example identical
+normalize_content, declared degree: ok
+test_policy: ok
+fixtures/rsieve/c146/winners/sopt.poly: tables, 13500 cells against brute force (worst 3.6e-06); projective part against CADO within 0.0030 (differences 0.0000)
+fixtures/rsieve/c146/winners/sopt.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c146/winners/sopt.poly: refinement alpha against CADO's, 100 checks, worst 1.6e-15; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c146/winners/msieve_best.poly: tables, 13500 cells against brute force (worst 4.9e-06); projective part against CADO within 0.0030 (differences 0.0000)
+fixtures/rsieve/c146/winners/msieve_best.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c146/winners/msieve_best.poly: refinement alpha against CADO's, 100 checks, worst 6.7e-16; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c161/winners/sopt.poly: tables, 13500 cells against brute force (worst 2.9e-06); projective part against CADO within 0.0002 (differences 0.0000)
+fixtures/rsieve/c161/winners/sopt.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c161/winners/sopt.poly: refinement alpha against CADO's, 100 checks, worst 8.9e-16; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c161/winners/cado_orig_best.poly: tables, 13500 cells against brute force (worst 2.9e-06); projective part against CADO within 0.0002 (differences 0.0000)
+fixtures/rsieve/c161/winners/cado_orig_best.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c161/winners/cado_orig_best.poly: refinement alpha against CADO's, 100 checks, worst 8.9e-16; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c168/winners/cado_best.poly: tables, 13500 cells against brute force (worst 3.0e-06); projective part against CADO within 0.0032 (differences 0.0018)
+fixtures/rsieve/c168/winners/cado_best.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c168/winners/cado_best.poly: refinement alpha against CADO's, 100 checks, worst 8.9e-16; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c168/content/s0051.poly: tables, 13500 cells against brute force (worst 3.9e-06); projective part against CADO within 0.0018 (differences 0.0018)
+fixtures/rsieve/c168/content/s0051.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c168/content/s0051.poly: refinement alpha against CADO's, 100 checks, worst 8.9e-16; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 7.1e-15; warm skewness worst 0.0e+00
+fixtures/rsieve/c168/content/s0068.poly: tables, 13500 cells against brute force (worst 4.8e-06); projective part against CADO within 0.0017 (differences 0.0017)
+fixtures/rsieve/c168/content/s0068.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c168/content/s0068.poly: refinement alpha against CADO's, 100 checks, worst 1.8e-15; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 7.1e-15; warm skewness worst 0.0e+00
+fixtures/rsieve/c204/A_msieve.poly: tables, 13500 cells against brute force (worst 4.3e-06); projective part against CADO within 0.0050 (differences 0.0000)
+fixtures/rsieve/c204/A_msieve.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c204/A_msieve.poly: refinement alpha against CADO's, 100 checks, worst 1.8e-15; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+fixtures/rsieve/c204/B_cado_orig.poly: tables, 13500 cells against brute force (worst 3.9e-06); projective part against CADO within 0.0050 (differences 0.0000)
+fixtures/rsieve/c204/B_cado_orig.poly: 24 blocks against the exhaustive top k, 0 differ
+fixtures/rsieve/c204/B_cado_orig.poly: refinement alpha against CADO's, 100 checks, worst 1.3e-15; exact cells against the written polynomials, worst alpha 0.0e+00, lognorm 0.0e+00; warm skewness worst 0.0e+00
+all seeds: 33 blocks with a tie at the k-th place, 16 content cells checked
+refinement guards: ok
+pool: round trip of 40 cells byte for byte; other seed, weight, duplicates and truncation refused
+MurphyE: invalid cells skipped, host retries identical, audits fatal; written beyond Int<16>
+MurphyE job: a device failing part-way gives the host job's output byte for byte, said on the job's stream; -murphy-check without a GPU refused; cancelled jobs stop
+test_ropt: ok
+sopt_fallback (exact): 4 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c188_e0_sample (exact): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (exact): 200 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (exact): 20 polynomials at effort 50, all identical to CADO; 0 exact fallbacks
+skew_floor (exact): |g0| < |f5| optimized at effort 0 and 50, as on the exact path
+sopt_fallback (port): 4 polynomials at effort 0, all identical to CADO; 4 exact fallbacks
+c188_e0_sample (port): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (port): 200 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (port): 20 polynomials at effort 50, all identical to CADO; 0 exact fallbacks
+skew_floor (port): |g0| < |f5| optimized at effort 0 and 50, as on the exact path
+test_sopt: ok
+sopt caps (recursion 2, val0 depth 2, 512/2304-bit integers): 1001 polys, 699 flagged by the port, 0 not taken, all identical to CADO through the exact fallback
+test_sopt_caps: ok
+sopt caps (recursion 128, val0 depth 12, 96/4096-bit integers): 1001 polys, 0 flagged by the port, 1001 not taken, all identical to CADO through the exact fallback
+test_sopt_caps: ok
+szint L=1: 20000 random cases, 0 failures
+szint L=2: 20000 random cases, 0 failures
+szint L=5: 20000 random cases, 0 failures
+szint L=16: 5000 random cases, 0 failures
+szint L=128: 1000 random cases, 0 failures
+test_szint: ok
+10 test program(s), 0 failed
+check-standalone: clean
+/usr/local/cuda/bin/nvcc -O2 -std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall -Itests tests/test_fp_gpu.cu -o build/tests/test_fp_gpu -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_TEST_GPU -Itests -c tests/test_sopt.cpp -o build/tests/test_sopt_gpu.o
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/tests/test_sopt_gpu.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o build/libps_host.a -o build/tests/test_sopt_gpu -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_TEST_GPU -Itests -c tests/test_ropt.cpp -o build/tests/test_ropt_gpu.o
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/tests/test_ropt_gpu.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o build/libps_host.a -o build/tests/test_ropt_gpu -lgmp -lm
+gpu: 1% utilization, 2723 MiB used
+test_fp_gpu: ok
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.01 GB for 19500 candidate slots
+sopt_fallback (gpu): 4 polynomials at effort 0, all identical to CADO; 4 exact fallbacks
+c188_e0_sample (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 200 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 20 polynomials at effort 50, all identical to CADO; 0 exact fallbacks
+skew_floor (gpu): |g0| < |f5| optimized at effort 0 and 50, as on the exact path
+c188_e0_sample, chunks of 300 (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+test_sopt: ok
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+fixtures/rsieve/c146/winners/sopt.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c168/content/s0051.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c204/B_cado_orig.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c161/winners/cado_orig_best.poly: scalar kernel (4096-cell blocks, k = 16): GPU and CPU pools and outputs identical
+test_ropt_gpu: ok
+3 test program(s), 0 failed
+polyselect source abcf906ec11be5e6a73ba46c526dbc04da371851228c10a1f3d793c71fe87aa9
+build CUDA=120 NVCC=/usr/local/cuda/bin/nvcc CXX=g++ CXXFLAGS=-O2 -g NVCCFLAGS=-O2 REQ_CXXFLAGS=-std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP REQ_NVCCFLAGS=-std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall LDLIBS=-lgmp -lm TOOLCHAIN=g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 / Build cuda_13.5.r13.5/compiler.39125733_0
+host compiler gcc 13.3.0
+gmp 6.3.0
+cuda runtime 13.5, driver supports 13.5
+device 0: NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+crash_driver: uninterrupted run in 4 s, 18 steps
+crash_driver: 67 commit-point crashes, 0 failed
+crash_driver: 6 of 7 timed kills hit a running polyselect
+crash_driver: 74 trials, 0 failed (253 s)
+gpu: 0% utilization, 2401 MiB used
+gate_driver: c188: import 1082 s, ropt 1581 s wall (resumed steps count as 0)
+gate_driver: c188: seeds: 317 files
+gate_driver: c188: breadth: 634 files
+gate_driver: c188: depth: 32 files
+gate_driver: c188: murphy: 4 files
+gate_driver: c188: identical to the reference, every step on the GPU
+gpu: 0% utilization, 2431 MiB used
+gate_driver: c194: import 1176 s, ropt 1697 s wall (resumed steps count as 0)
+gate_driver: c194: seeds: 309 files
+gate_driver: c194: breadth: 618 files
+gate_driver: c194: depth: 32 files
+gate_driver: c194: murphy: 4 files
+gate_driver: c194: identical to the reference, every step on the GPU
+gate_driver: 0 failure(s)
+clean-env: ok

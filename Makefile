@@ -13,8 +13,13 @@
 #   make gate-ropt           M3 gate: root optimization against the reference (needs fixtures/large;
 #                            STEPS="replay breadth depth murphy", RUNS="c188 c194", SEEDS=N per step;
 #                            on the GPU, refusing while it is busy; ROPT_PATH=cpu for the CPU)
+#   make test-crash          M4 crash tests: a small import and ropt run on the CPU, killed at every
+#                            step's commit points and at fixed times, resumed, compared (a few minutes)
+#   make gate-driver         M4 gate: import and ropt of the C188 and C194 inputs on the GPU, results and
+#                            every step's outputs against the reference (needs fixtures/large; RUNS="c188")
 #   make check-clean-env     build and test a copy with the home directory hidden (msieve-s, CADO and
-#                            every other tree there) and Python masked (GPU=1 adds the GPU tests)
+#                            every other tree there) and Python masked (GPU=1 adds the GPU tests;
+#                            GATE=driver also runs gate-driver there, with fixtures/large read-only)
 #
 # Floating point: host code builds with -ffp-contract=off -fno-fast-math and device code
 # with --fmad=false and IEEE division and square root, so nothing is fused unless the
@@ -56,7 +61,7 @@ TEST_CU_BIN   := $(TEST_CU:tests/%.cu=$(BUILD)/tests/%)
 # test_sopt and test_ropt again, with the GPU paths (built with -DPS_TEST_GPU)
 TEST_GPU_BIN  := $(TEST_CU_BIN) $(BUILD)/tests/test_sopt_gpu $(BUILD)/tests/test_ropt_gpu
 
-.PHONY: all test test-gpu gate-scores gate-sopt gate-ropt check-standalone check-fixtures check-clean-env clean FORCE
+.PHONY: all test test-gpu test-crash gate-scores gate-sopt gate-ropt gate-driver check-standalone check-fixtures check-clean-env clean FORCE
 all: $(BUILD)/polyselect
 
 # ---- build identity --------------------------------------------------------------------
@@ -150,11 +155,17 @@ gate-sopt: $(BUILD)/polyselect $(BUILD)/tests/test_sopt $(if $(filter gpu,$(SOPT
 gate-ropt: $(BUILD)/polyselect
 	@BIN=$(BUILD)/polyselect RUNS="$(RUNS)" SEEDS=$(SEEDS) ROPT_PATH=$(ROPT_PATH) sh tests/gate_ropt.sh $(STEPS)
 
+test-crash: $(BUILD)/polyselect
+	@BIN=$(BUILD)/polyselect sh tests/crash_driver.sh
+
+gate-driver: $(BUILD)/polyselect
+	@BIN=$(BUILD)/polyselect sh tests/gate_driver.sh $(RUNS)
+
 check-fixtures:
 	@cd fixtures/large && sha256sum --quiet -c MANIFEST && echo "fixtures/large: all files match MANIFEST"
 
 check-clean-env:
-	@GPU=$(GPU) sh tests/clean_env.sh
+	@GPU=$(GPU) GATE=$(GATE) RUNS="$(RUNS)" sh tests/clean_env.sh
 
 clean:
 	rm -rf $(BUILD)

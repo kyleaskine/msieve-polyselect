@@ -478,12 +478,16 @@ void check_murphy(const PolyPair &p)
     printf("MurphyE: invalid cells skipped, host retries identical, audits fatal; written beyond Int<16>\n");
 }
 
-/* a device that fails after `budget` MurphyE evaluations: no sieve, no refinement */
+/* a device that fails after `budget` MurphyE evaluations (and sets *cancel after
+   cancel_after of them, if given): no sieve, no refinement */
 struct FakeGpu final : RoptGpu {
     struct Evaluator final : MurphyGpuEvaluator {
-        std::atomic<long> *budget = nullptr;
+        std::atomic<long> *budget = nullptr, *cancel_after = nullptr;
+        std::atomic<bool> *cancel = nullptr;
         bool evaluate(const MurphyIntegralInput *input, size_t n, double *output) override
         {
+            if (cancel && cancel_after->fetch_sub(1) <= 0)
+                cancel->store(true);
             if (cancelled())
                 return false;
             if (budget->fetch_sub(1) <= 0) {
@@ -497,7 +501,8 @@ struct FakeGpu final : RoptGpu {
             return true;
         }
     };
-    std::atomic<long> budget{0};
+    std::atomic<long> budget{0}, cancel_after{0};
+    std::atomic<bool> *cancel = nullptr;
     std::vector<std::unique_ptr<Evaluator>> evaluators;
     std::string name() const override { return "fake"; }
     size_t sieve(const RsSeed &, const std::vector<float> &, const std::vector<Seg> &, int, int, float, int,
@@ -505,13 +510,15 @@ struct FakeGpu final : RoptGpu {
     {
         throw std::runtime_error("FakeGpu has no sieve");
     }
-    bool refine(const RsizePoly<RS_LP> &, std::vector<RsRefineCell> &, int) override { return false; }
+    bool refine(const RsizePoly<RS_LP> &, std::vector<RsRefineCell> &, int, FILE *) override { return false; }
     std::vector<MurphyGpuEvaluator *> murphy_evaluators(size_t workers, bool) override
     {
         std::vector<MurphyGpuEvaluator *> out;
         while (evaluators.size() < workers) {
             evaluators.push_back(std::make_unique<Evaluator>());
             evaluators.back()->budget = &budget;
+            evaluators.back()->cancel_after = &cancel_after;
+            evaluators.back()->cancel = cancel;
         }
         for (auto &e : evaluators)
             out.push_back(e.get());
@@ -521,8 +528,10 @@ struct FakeGpu final : RoptGpu {
 
 /* MurphyE jobs from a pool of nine cells around (0, 0): on the host; on a device that
    works; on one that fails part-way through, where every cell is redone on the host, so
-   the output is the host job's byte for byte whichever cells had finished on the device.
-   Then -murphy-check without a GPU, refused. */
+   the output is the host job's byte for byte whichever cells had finished on the device
+   (and the job's diagnostics say so, on the stream it was given). Then -murphy-check
+   without a GPU, refused, and jobs cancelled part-way through MurphyE and before they
+   start. */
 void check_device_failure(const char *seed)
 {
     const PolyPair P = read_seed(seed);
@@ -556,23 +565,51 @@ void check_device_failure(const char *seed)
         fake.budget = run == 1 ? 1000000 : 7; /* run 0 is the host's */
         m.out = OUT + "/test_ropt_fail." + std::to_string(run) + ".poly";
         const std::string log_path = OUT + "/test_ropt_fail.log";
-        FILE *log = fopen(log_path.c_str(), "w");
-        CHECK(log != nullptr);
-        if (!log)
+        const std::string diag_path = OUT + "/test_ropt_fail.diag";
+        FILE *log = fopen(log_path.c_str(), "w"), *diag = fopen(diag_path.c_str(), "w");
+        CHECK(log != nullptr && diag != nullptr);
+        if (!log || !diag)
             return;
-        CHECK(ropt_job(m, run ? &fake : nullptr, log) == 0);
+        CHECK(ropt_job(m, run ? &fake : nullptr, log, diag) == 0);
         fclose(log);
+        fclose(diag);
         out[run] = slurp(m.out);
         const bool redone = slurp(log_path).find("all 9 cells redone on the host") != std::string::npos;
         CHECK(redone == (run == 2));
+        const std::string said = slurp(diag_path);
+        CHECK((said.find("redoing all 9 cells on the CPU") != std::string::npos) == (run == 2));
+        CHECK(said.find("MurphyE 9/9 cells") != std::string::npos);
         for (auto &e : fake.evaluators)
             CHECK(!e->cancelled()); /* detached from the finished job's flags */
     }
     CHECK(!out[0].empty() && out[2] == out[0] && !out[1].empty());
+    FILE *quiet = fopen("/dev/null", "w");
+    CHECK(quiet != nullptr);
+    if (!quiet)
+        return;
+    std::atomic<bool> stop{false};
+    for (int when = 0; when < 2; when++) {
+        FakeGpu fake;
+        fake.budget = 1000000;
+        fake.cancel_after = 3; /* during the MurphyE stage */
+        fake.cancel = &stop;
+        stop = when == 1;      /* before the job */
+        m.out = OUT + "/test_ropt_fail.cancel.poly";
+        bool threw = false;
+        try {
+            ropt_job(m, &fake, quiet, quiet, &stop);
+        } catch (const RoptCancelled &) {
+            threw = true;
+        }
+        CHECK(threw && stop.load());
+        for (auto &e : fake.evaluators)
+            CHECK(!e->cancelled());
+    }
     m.murphy_check = true;
-    CHECK(ropt_job(m, nullptr, stderr) == 2);
-    printf("MurphyE job: a device failing part-way gives the host job's output byte for byte; "
-           "-murphy-check without a GPU refused\n");
+    CHECK(ropt_job(m, nullptr, quiet, quiet) == 2);
+    fclose(quiet);
+    printf("MurphyE job: a device failing part-way gives the host job's output byte for byte, said on the job's "
+           "stream; -murphy-check without a GPU refused; cancelled jobs stop\n");
 }
 
 #ifdef PS_TEST_GPU

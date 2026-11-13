@@ -124,9 +124,15 @@ class Gpu final : public SoptGpu {
             return false;
         };
         maxk_ = dev::sopt_max_cand((int)effort_);
-        /* 64 KB of stack per thread, as s23_sopt */
+        /* 64 KB of stack per thread, as s23_sopt. The limit is the context's, and the
+         * driver reserves it for every resident thread, so the destructor puts the old
+         * one back: a later user of the context in this process (the pipeline's root
+         * optimization asks for 32 KB) mustn't inherit 64 KB. */
         if (!ok(cudaSetDevice(opt_.dev), "cudaSetDevice") ||
-            !ok(cudaDeviceSetLimit(cudaLimitStackSize, 64 * 1024), "setting a 64 KB stack"))
+            !ok(cudaDeviceGetLimit(&old_stack_, cudaLimitStackSize), "cudaDeviceGetLimit"))
+            return false;
+        restore_stack_ = true;
+        if (!ok(cudaDeviceSetLimit(cudaLimitStackSize, 64 * 1024), "setting a 64 KB stack"))
             return false;
         /* candidate slots: at most 1.5 GB and 40% of the VRAM free after the stack */
         size_t free_b = 0, total_b = 0;
@@ -168,11 +174,14 @@ class Gpu final : public SoptGpu {
     }
     ~Gpu() override
     {
+        cudaSetDevice(opt_.dev);
         cudaFree(polys_);
         cudaFree(cands_);
         cudaFree(items_);
         cudaFree(next_);
         cudaFree(scr_);
+        if (restore_stack_ && cudaDeviceSetLimit(cudaLimitStackSize, old_stack_) != cudaSuccess)
+            cudaGetLastError();
     }
     size_t batch() const override { return batch_; }
     std::string describe() const override
@@ -302,6 +311,8 @@ class Gpu final : public SoptGpu {
     int maxk_ = 0, workers_ = 0, launches_ = 0;
     size_t batch_ = 0;
     double slots_gb_ = 0, phase_secs_[PH_COUNT] = {};
+    size_t old_stack_ = 0;
+    bool restore_stack_ = false;
     std::string name_;
     Poly *polys_ = nullptr;
     Cand *cands_ = nullptr;
@@ -333,9 +344,10 @@ SoptGpuOpen SoptGpu::open(unsigned effort, size_t batch, const SoptGpuOptions &o
      * results) would differ from the CPU's and CADO's */
     const auto inputs = matched_log::probe_inputs();
     const auto check = matched_log::identify_host(inputs);
-    fprintf(stderr, "# polyselect sopt: host log %s; %zu samples, mismatches FMA=%zu scalar=%zu\n",
-            matched_log::name(check.mode), check.samples, check.fused_mismatches,
-            check.unfused_mismatches);
+    char line[256];
+    snprintf(line, sizeof line, "# polyselect sopt: host log %s; %zu samples, mismatches FMA=%zu scalar=%zu\n",
+             matched_log::name(check.mode), check.samples, check.fused_mismatches, check.unfused_mismatches);
+    r.report += line;
     if (check.mode == matched_log::unsupported) {
         r.why = "unsupported host log or rounding environment";
         return r;
@@ -351,7 +363,9 @@ SoptGpuOpen SoptGpu::open(unsigned effort, size_t batch, const SoptGpuOptions &o
         r.why = "device log check: " + r.why;
         return r;
     }
-    fprintf(stderr, "# polyselect sopt: device log verified against host (%zu values)\n", check.samples);
+    snprintf(line, sizeof line, "# polyselect sopt: device log verified against host (%zu values)\n",
+             check.samples);
+    r.report += line;
     std::unique_ptr<Gpu> g(new Gpu(effort, o));
     if (!g->init(batch, r.why))
         return r;

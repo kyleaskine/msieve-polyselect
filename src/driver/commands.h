@@ -8,5 +8,9 @@ int cmd_score(int argc, char **argv);
 int cmd_sopt(int argc, char **argv);
 /* polyselect ropt-search (src/driver/ropt_cmd.cpp) */
 int cmd_ropt_search(int argc, char **argv);
+/* polyselect import (src/driver/import_cmd.cpp) */
+int cmd_import(int argc, char **argv);
+/* polyselect ropt (src/driver/pipeline_cmd.cpp) */
+int cmd_ropt(int argc, char **argv);
 
 } // namespace ps

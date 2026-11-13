@@ -28,8 +28,10 @@
  * relative, so murphy outputs depend on where it ran. */
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 
 #include "ropt/murphy_refine.h"
@@ -54,14 +56,23 @@ struct RoptOptions {
  * set on a bad option or combination. */
 bool parse_ropt_args(int argc, char **argv, RoptOptions &o, bool &cpu, int &dev, std::string &err);
 
+/* thrown by ropt_job when its cancel flag is set */
+struct RoptCancelled : std::runtime_error {
+    RoptCancelled() : std::runtime_error("root optimization cancelled") {}
+};
+
 /* Run one job, with the GPU if gpu is non-null and on the CPU otherwise; the report
- * goes to log. Returns 0 done, 1 failed (no finite line minimum, or no valid MurphyE
- * cell), 2 bad input, I/O error, -murphy-check without a GPU, or a failed GPU MurphyE
- * audit. s23_ropt's 3 (written, some MurphyE cells failed) is gone: a device failure
- * redoes the job's MurphyE on the host, and a cell without a value (f not square-free,
- * a size beyond Int<16>, a zero MurphyE integral) is counted in the log and left out,
- * not a failure. Throws what the host arithmetic throws (bad_alloc) and RoptGpu's
- * runtime_error. */
-int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log);
+ * goes to log, diagnostics (why it failed, fallbacks, progress, cells left out) to diag,
+ * the GPU's included. Returns 0 done, 1 failed (no finite line minimum, or no valid
+ * MurphyE cell), 2 bad input, I/O error, -murphy-check without a GPU, or a failed GPU
+ * MurphyE audit. s23_ropt's 3 (written, some MurphyE cells failed) is gone: a device
+ * failure redoes the job's MurphyE on the host, and a cell without a value (f not
+ * square-free, a size beyond Int<16>, a zero MurphyE integral) is counted in the log
+ * and left out, not a failure. If cancel is given and becomes true, the job stops at
+ * its next check (between stages, after each sieve launch, between MurphyE cells) and
+ * throws RoptCancelled, leaving its outputs incomplete. Throws what the host arithmetic
+ * throws (bad_alloc) and RoptGpu's runtime_error. */
+int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log, FILE *diag = stderr,
+             const std::atomic<bool> *cancel = nullptr);
 
 } } // namespace ps::ropt

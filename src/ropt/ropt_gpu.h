@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <string>
@@ -37,16 +38,22 @@ struct MurphyGpuEvaluator : MurphyEvaluator {
     size_t calls = 0, integrals = 0, uploads = 0;
     double max_relative_error = 0, max_alpha_error = 0;
     bool audit_failed = false;
-    /* before each job's MurphyE stage: clears the counts and attaches the job's flags;
-       end_job detaches them (the flags live on the job's stack) */
-    virtual void begin_job(MurphyJobFlags &flags)
+    /* before each job's MurphyE stage: clears the counts and attaches the job's flags
+       and its diagnostics stream; end_job detaches them (the flags live on the job's
+       stack) */
+    virtual void begin_job(MurphyJobFlags &flags, FILE *diag)
     {
         calls = integrals = uploads = 0;
         max_relative_error = max_alpha_error = 0;
         audit_failed = false;
         job_ = &flags;
+        diag_ = diag ? diag : stderr;
     }
-    void end_job() { job_ = nullptr; }
+    void end_job()
+    {
+        job_ = nullptr;
+        diag_ = stderr;
+    }
     bool cancelled() const override
     {
         return audit_failed || (job_ && (job_->audit_failed.load(std::memory_order_relaxed) ||
@@ -54,6 +61,7 @@ struct MurphyGpuEvaluator : MurphyEvaluator {
     }
 
   protected:
+    FILE *diag_ = stderr; /* the job's diagnostics */
     void fail_audit()
     {
         audit_failed = true;
@@ -91,8 +99,8 @@ class RoptGpu {
                          int k, float aw, int launch_log2, const std::function<void(const Hit *, size_t)> &keep,
                          std::string &report) = 0;
     /* rscreen.h's arithmetic for every cell, alpha to `bound`; false if the device
-       couldn't (the cells are then untouched and the host does it) */
-    virtual bool refine(const RsizePoly<RS_LP> &r, std::vector<RsRefineCell> &cells, int bound) = 0;
+       couldn't (the cells are then untouched and the host does it), with why on diag */
+    virtual bool refine(const RsizePoly<RS_LP> &r, std::vector<RsRefineCell> &cells, int bound, FILE *diag) = 0;
     /* evaluators for `workers` threads (made once, kept across jobs) */
     virtual std::vector<MurphyGpuEvaluator *> murphy_evaluators(size_t workers, bool check) = 0;
 };

@@ -389,6 +389,78 @@ Gate:
   rerun the Python pipeline on a quiet machine.
 - From here the program replaces CADO and the driver, fed by stock msieve stage 1.
 
+Work plan (2026-11-12, from reading `gpu_pipeline.py`, `polyfmt.py`, `content_seeds.py`,
+`score_polys.py` and `final_scoring.py` at the hashes the C188 run recorded):
+- **Two commands, the reference's two halves.** `polyselect import` is its `preprocess`:
+  read the raw file, dedupe, sopt e0, rank (`src/driver/import_cmd.cpp`). `polyselect
+  ropt` is its `pipeline`: top 1000, resopt, seeds, breadth, depth, murphy, final
+  validation, export (`src/driver/pipeline_cmd.cpp`). What passes between them is the
+  ranked e0 results, which is also what M6's streaming will produce. Import writes no
+  `hits.log`: legacy-v1 needs the input order, and an imported file has no a_d units.
+  The framed log arrives with stage 1 (M5), which has units.
+- **Run directory and step checkpoints** (`src/driver/rundir.h`), the reference's
+  `prepare_step`/`record_step`:
+  - The commit protocol: outputs are written to `.partial` names and synced, then
+    renamed in order; then `checkpoints/<step>.json` records the step's signature (its
+    parameters and input digests) and each output's sha256.
+  - A step whose record, signature and digests all hold is reused; otherwise it reruns.
+  - An flock on `.lock` admits one process at a time.
+  - `config.json` names the policy and the build. Resuming with another build needs
+    `--allow-other-build`, since one binary replaces the reference's frozen executables;
+    each such build is added to `config.json`'s `continued_by` list, and `summary.json`'s
+    settings carry that record.
+  - A murphy search's signature says where its MurphyE ran (GPU and host agree only to
+    about 1e-15), so resuming with `--cpu` reruns those searches rather than mixing the
+    two. Breadth and depth are bit-identical on either, so theirs don't.
+  - `polyselect ropt` takes the import only if its records chain: sopt_e0 made from
+    raw's output, index_e0 from sopt_e0's.
+  - Crash points: `POLYSELECT_CRASH_AT=<step>:<point>`, with point one of
+    before-rename, mid-rename, before-checkpoint or after-checkpoint.
+- **Everything in process.**
+  - sopt goes through M2's batch loop, now `src/driver/sopt_run.h`, shared with
+    `polyselect sopt`.
+  - Root optimization calls M3's `ropt_job` with the reference's argument lists, in
+    `--workers` threads (default and maximum 2, as its two processes), each with its own
+    GPU session. Each job's report and diagnostics go to its own log, as the
+    reference's stderr did. When one job fails the other is cancelled at its next
+    check, as the reference's SIGTERM did. The sessions close after each search phase,
+    and the last one to close puts the context's stack limit back (sopt's too), so the
+    CPU-only steps hold no device memory.
+  - Scoring uses M1's scorer with the reference's argument lists, parsed by `polyselect
+    score`'s own parser, and parses its table back as the reference did.
+  - Without `--cpu`, an unusable GPU stops the run rather than falling back hours slower.
+- **legacy-v1 rows are Python dicts.** The key order reaches `summary.json`, and it
+  differs by a row's history (a murphy row gets `configuration` before `score`). So rows
+  are ordered JSON objects with Python's dict semantics (`src/driver/json.h`, with
+  `json.dumps(indent=2)` byte for byte), and the reference's readers and row rules are
+  in `src/driver/pyformats.h`.
+- **Where it differs from the reference**, none of it in a compared output:
+  - No copy of the input: its path, size and sha256 are recorded, and a resume rereads
+    that many bytes. Dedupe keys are the texts' SHA-256, not the texts in sqlite: about
+    100 MB per million unique polynomials.
+  - The sopt steps' outputs hold the pairs alone. The line naming the program, the path
+    and the batch size (which free VRAM limits) goes to the step's log, so the output
+    depends on the input only.
+  - No sqlite index or sorted copies of the e0 and resopt outputs (1.3 GB on C188),
+    only the ranking.
+  - `summary.json` adds `"policy"`, and its `partial_murphy_searches` is always empty
+    (M3: the port has no partial status).
+  - `report.txt` names the policy.
+  - Signatures name files relative to the run directory.
+- **Tests and gate.**
+  - `tests/test_driver.cpp` covers SHA-256, JSON against Python's bytes, the readers,
+    row rules, content seeds against the C188 run's, and checkpoints.
+  - `make test-crash` (`tests/crash_driver.sh`) runs a small C188-sample run on the CPU,
+    killed at every commit point of every step and at seven fixed times. Each resumed
+    run must leave the same files.
+  - `make gate-driver` (`tests/gate_driver.sh`) runs import and ropt on the C188 and
+    C194 inputs on the GPU, then compares the results, the canonical `summary.json`
+    keys and every step's outputs with the reference.
+  - `make check-clean-env GATE=driver` runs both in the clean environment, with
+    `fixtures/large` mounted read-only.
+
+Passed 2026-11-12 in the clean environment (status log); M4 done.
+
 **M5: stage 1.**
 - Port the GPU stage 1 and the Gerbicz engine to runtime-API kernels in the same binary.
 - Replace `msieve_obj`, logging, savefile and threading with our own small equivalents.
@@ -437,6 +509,11 @@ Gate:
 - Stage 1 Option B: drop `gpu_root_array` and keep values in `bucket_storage`.
 - Sharing the GPU across stages.
 - ropt breadth and depth (1585 s, now the largest stage 2/3 cost).
+- The driver's host work on a shared machine (`measurements/20261112_driver/`): at nice 19
+  against the user's nice-0 jobs, score_breadth took 2.6× the reference's time, breadth
+  about 20% longer, and murphy 21–33% longer. On a quiet CPU all three matched or beat
+  the reference, so the work is a priority or thread count for the host-heavy steps,
+  not a slow algorithm.
 - The sopt LLL and descent phases (1667 s on C188). A cheaper e0 screen could choose the
   top 1000 out of 1.56M, but it changes selection, so it needs a new policy version and
   test sieve evidence.
@@ -522,3 +599,5 @@ Gate:
 | 2026-11-10 | M3 (started) | **Root optimization ported** to `src/ropt/` (work plan in M3 above) with `polyselect ropt-search` (s23_ropt's search mode, single or `-batch`), `tests/test_ropt.cpp` (tables against brute force, block top-k against an exhaustive sort, refinement alpha within 2e-15 of CADO's, exact cells, pools, MurphyE fallbacks and audits; passes) and `make gate-ropt`. Checked so far: all 658 C188 and C194 breadth and depth pools replayed on the CPU give the reference outputs byte for byte (2 cells through the CADO-alpha fallback); C188 breadth s0001 searched in full on the GPU gives the reference pool and output byte for byte (one run; its speed is measured with the gate, in `measurements/`). `test_ropt_gpu` (in `make test-gpu`): GPU and CPU pools and outputs identical on three seeds, one a content seed, and MurphyE on the GPU passes its audit; it also forces the scalar sieve kernel (4096-cell blocks, k = 16), which the reference used for 1 launch in about 240,000. `make test`: 9 programs pass. Next: the full gate (breadth, depth, murphy for C188 and C194), waiting for the user's stage 1 run to free the GPU |
 | 2026-11-11 | M3 | A code review found 15 issues; all addressed. **No partial MurphyE**: the reference already redid GPU-failed cells on the host, so exit 3 meant cells with no value; the port leaves those out, counts them in the log and exits 0, and redoes a whole MurphyE stage on the host after a device failure (so which cells ran where can't depend on the thread schedule; forced-failure test with a fake device in `test_ropt`). **Exact writing**: `rs_written_poly` and `rs_exact_cell` are GMP (`rs_rotated`), so no cell is skipped for overflow, and the total translation prints exactly. `rs_exact_cell` catches only the non-square-free case; other exceptions and those inside OpenMP loops reach the job (exit 2). The evaluators detach from each job's flags; `host_refine` gives every cell CADO's values for a bound it can't do; `-murphy-check` without a GPU is refused; batch jobs need `-out` and reject NUL bytes; `line_best` uses the total order; test files go next to the test binary; the MurphyE kernel's CUDA `log` is documented as the one exception (CLAUDE.md). `gate-ropt` now fails unless every job's sieve, refinement and MurphyE ran on the GPU |
 | 2026-11-11 | M3 | **Gate passed; M3 done.** `make gate-ropt` on the GPU, byte for byte against the reference run directories: C188 333 replays, 317 breadth searches (pools and outputs, 34 content-derived seeds), 16 depth searches, 4 murphy jobs; C194 325, 309 (18 content-derived), 16, 4; every job on the GPU. All 658 pools also replay identically on the CPU (`ROPT_PATH=cpu`). `make test` (9 programs), `make test-gpu` (3, with the scalar-kernel case) and `check-standalone` pass. Speed (`measurements/20261111_ropt_gpu/`): one worker sieves at 5.9–6.6e10 cells/s, the device rate the reference's two concurrent workers shared; depth step wall 944 and 946 s against 902 and 1002 s; on a quiet CPU the host phases beat the reference's (size model 37 s against 53 s on 40 breadth seeds). Breadth is 40% host work, so one process takes about 960 s for C188 against the reference's 668 s with two; whether to run two workers or overlap host and GPU phases is for M4 |
+| 2026-11-12 | M4 | **Gate passed; M4 done.** The driver is `polyselect import` (the reference's `preprocess`: read, dedupe, sopt e0, rank) and `polyselect ropt` (its `pipeline`: top 1000, resopt, seeds, breadth, depth, murphy, final validation, export), with step checkpoints in the run directory and legacy-v1 rows as Python dicts (work plan in M4 above). `make check-clean-env GPU=1 GATE=driver`, with home hidden, Python masked and `fixtures/large` read-only: `make test` (10 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (74 trials: a kill at each of the 67 commit points of 18 steps and 7 at fixed times, every resumed run leaving the same files), and `make gate-driver`. C188 and C194, each from its `inputs/source.raw`, came out byte for byte the reference's at every step: the deduplicated input, the e0 and resopt pairs, the top 1000, 317 and 309 seeds and `seeds.json`, every breadth, depth and murphy output and pool, every score step's pool, table and ranked rows, `best.poly`, `finalists.poly` and `summary.json`'s canonical keys. Every sopt step and search ran on the GPU. Wall time (`measurements/20261112_driver/`): C188 3418 s against 4036 s, C194 3594 s against 4234 s, under a load like the reference's (the user's 12-thread yafu at nice 0, against this program at nice 19); 2863 s for a less loaded C188 run. Most of the gain is in the import: sopt e0 is 41–46% faster, and reading, dedupe and ranking take 76 s instead of 309. Under that contention breadth was 19–21% slower and score_breadth 2.6× slower, though both were faster on the quieter run; murphy was 21–33% slower in every run (an M7 item) |
+| 2026-11-12 | M4 | A code review found 15 issues; all fixed, then the gate rerun. **Diagnostics and failure**: `ropt_job` and the GPU refinement and MurphyE evaluators write to a stream the caller gives, so each search's fallbacks and failure reasons land in its own log; a failed search cancels its sibling (checks between stages, after sieve launches, between MurphyE cells; `RoptCancelled`, tested in `test_ropt`); a search's status 2 and sopt write errors exit 2. **GPU state**: sopt's 64 KB stack limit is restored when its session closes (root optimization in the same process inherited about 2 GB of extra reservation), ropt restores its own after the last session, and the pipeline closes its sessions after each phase; sopt's device-log check goes to the step log. **Resume**: `polyselect ropt` checks that the import's checkpoints chain (raw → sopt_e0 → index_e0, and the unique count); a murphy search's signature records MurphyE on the GPU or CPU; `config.json` records every build that continued the run, and `summary.json` carries it; `e0.txt` and `resopt_output.txt` no longer start with the batch-size line, which depended on free VRAM. **Cost**: the dedupe keys on each text's SHA-256 (about 100 MB on C188, not 0.8 GB); `select_inputs` parses only the pairs it keeps; the sopt step, its output check and the dict text rules are each in one place. **Gate rerun passed** in the clean environment (source `abcf906e`): `make test` (10), `check-standalone`, `make test-gpu` (3), `make test-crash` (74 trials, 0 failed; 6 of the 7 timed kills hit a running polyselect), and C188 and C194 identical to the reference at every step, every step on the GPU. On a quiet CPU the runs took 2663 s (C188, against 4036) and 2873 s (C194, against 4234), and murphy was level with the reference's (103 and 105 s against 104 and 99), so its gap in the loaded runs follows CPU load (`measurements/20261112_driver/`) |

@@ -280,10 +280,14 @@ bool parse_ropt_args(int argc, char **argv, RoptOptions &o, bool &cpu, int &dev,
     return true;
 }
 
-int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
+int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log, FILE *diag, const std::atomic<bool> *cancel)
 {
+    auto check_cancel = [cancel] {
+        if (cancel && cancel->load(std::memory_order_relaxed))
+            throw RoptCancelled();
+    };
     if (o.murphy_check && !gpu) { /* the caller asked for an audit: never skip it quietly */
-        fprintf(stderr, "polyselect ropt: -murphy-check audits the GPU's MurphyE, and the GPU is unavailable\n");
+        fprintf(diag, "polyselect ropt: -murphy-check audits the GPU's MurphyE, and the GPU is unavailable\n");
         return 2;
     }
     omp_set_num_threads(o.threads);
@@ -292,12 +296,12 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     {
         std::ifstream in(o.poly);
         if (!in) {
-            fprintf(stderr, "polyselect ropt: %s: %s\n", o.poly.c_str(), strerror(errno));
+            fprintf(diag, "polyselect ropt: %s: %s\n", o.poly.c_str(), strerror(errno));
             return 2;
         }
         std::string err;
         if (read_poly_block(in, P, err, ReadMode::Cado) != 1) {
-            fprintf(stderr, "polyselect ropt: %s: no polynomial%s%s\n", o.poly.c_str(), err.empty() ? "" : ": ",
+            fprintf(diag, "polyselect ropt: %s: no polynomial%s%s\n", o.poly.c_str(), err.empty() ? "" : ": ",
                     err.c_str());
             return 2;
         }
@@ -305,7 +309,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     RsSeed S{};
     RsizePoly<RS_LP> R{};
     if (!rs_seed_from_poly(S, P) || !rs_size_poly(R, P)) {
-        fprintf(stderr, "polyselect ropt: only degree 5 (and coefficients up to 512 bits)\n");
+        fprintf(diag, "polyselect ropt: only degree 5 (and coefficients up to 512 bits)\n");
         return 2;
     }
     std::vector<float> PT;
@@ -358,7 +362,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
             }
         }
         if (!std::isfinite(L_best)) {
-            fprintf(stderr, "polyselect ropt: no finite line minimum found\n");
+            fprintf(diag, "polyselect ropt: no finite line minimum found\n");
             return 1;
         }
         /* the band edges at the budget; with maxcells, the budget is lowered in steps of
@@ -431,6 +435,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     };
     const size_t cap = (size_t)std::max<int64_t>({4 * (int64_t)std::max(o.top, o.refine), o.rerank, 4096});
     auto keep = [&](const Hit *h, size_t n) {
+        check_cancel(); /* after each launch, outside any parallel region */
         for (size_t i = 0; i < n; i++) {
             if (!(h[i].score > -INFINITY))
                 continue;
@@ -449,12 +454,13 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
             best.resize(cap);
         }
     };
+    check_cancel();
     const auto t1 = std::chrono::steady_clock::now();
     size_t made = 0;
     std::string sieve_report;
     if (!o.pool_in.empty()) {
         if (!rs_pool_read(o.pool_in, P, aw, best)) {
-            fprintf(stderr, "polyselect ropt: invalid, truncated or incompatible candidate pool %s\n",
+            fprintf(diag, "polyselect ropt: invalid, truncated or incompatible candidate pool %s\n",
                     o.pool_in.c_str());
             return 2;
         }
@@ -466,7 +472,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
         made = cpu_sieve(S, PT, segs, o.seg_log, o.k, (float)aw, keep);
     const double t_sieve = secs_since(t1);
     if (made != nblk) { /* seg_blocks and the generator split pieces the same way */
-        fprintf(stderr, "polyselect ropt: internal error: sieved %zu blocks, counted %zu\n", made, nblk);
+        fprintf(diag, "polyselect ropt: internal error: sieved %zu blocks, counted %zu\n", made, nblk);
         return 2;
     }
     std::sort(best.begin(), best.end(), order);
@@ -478,14 +484,15 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     const size_t nout = (size_t)std::max(o.refine, o.top);
     const size_t nref = std::min(best.size(), std::max(nout, (size_t)o.rerank));
     if (!o.pool_out.empty() && !rs_pool_write(o.pool_out, P, aw, best, nref)) {
-        fprintf(stderr, "polyselect ropt: cannot write candidate pool %s\n", o.pool_out.c_str());
+        fprintf(diag, "polyselect ropt: cannot write candidate pool %s\n", o.pool_out.c_str());
         return 2;
     }
     best.resize(nref);
     std::vector<RsRefineCell> cells(nref);
     for (size_t i = 0; i < nref; i++)
         cells[i] = {best[i].h.u, best[i].h.v, best[i].t, 0, 0, false};
-    const bool on_gpu = gpu && gpu->refine(R, cells, (int)ALPHA_BOUND);
+    check_cancel();
+    const bool on_gpu = gpu && gpu->refine(R, cells, (int)ALPHA_BOUND, diag);
     if (!on_gpu)
         host_refine(R, cells, (int)ALPHA_BOUND);
     size_t fallbacks = 0;
@@ -535,7 +542,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     size_t murphy_skipped = 0, murphy_failed = 0, murphy_accepted = 0, murphy_limited = 0, murphy_count = 0;
     if (o.murphy) {
         const size_t nm = best.size();
-        fprintf(stderr, "polyselect ropt: MurphyE refining %zu cells before the %zu-output cut "
+        fprintf(diag, "polyselect ropt: MurphyE refining %zu cells before the %zu-output cut "
                         "(K=%d, Keval=%d, maxeval=%d)\n",
                 nm, nout, o.mc.K, o.mc.Keval, o.mc.maxeval);
         murphy_cells.resize(nm);
@@ -552,7 +559,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
             }
         } detach{workers};
         for (auto *w : workers)
-            w->begin_job(flags);
+            w->begin_job(flags, diag);
         /* every cell on the device (a cancelled stage stops at the next cell) or every
            cell on the host */
         auto refine_all = [&](bool device) {
@@ -560,8 +567,9 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
             std::exception_ptr error;
 #pragma omp parallel for schedule(dynamic, 1)
             for (size_t i = 0; i < nm; i++) {
-                if (device && (flags.audit_failed.load(std::memory_order_relaxed) ||
-                               flags.device_failed.load(std::memory_order_relaxed)))
+                if ((device && (flags.audit_failed.load(std::memory_order_relaxed) ||
+                                flags.device_failed.load(std::memory_order_relaxed))) ||
+                    (cancel && cancel->load(std::memory_order_relaxed)))
                     continue;
                 try {
                     RsCandidate &c = best[i];
@@ -577,23 +585,25 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
                 {
                     completed++;
                     if (completed % 64 == 0 || completed == nm)
-                        fprintf(stderr, "polyselect ropt: MurphyE %zu/%zu cells\n", completed, nm);
+                        fprintf(diag, "polyselect ropt: MurphyE %zu/%zu cells\n", completed, nm);
                 }
             }
             if (error)
                 std::rethrow_exception(error);
         };
         refine_all(gpu != nullptr);
+        check_cancel(); /* before anything reads the cells a cancel skipped */
         if (flags.audit_failed.load()) {
-            fprintf(stderr, "polyselect ropt: GPU MurphyE audit failed; nothing written\n");
+            fprintf(diag, "polyselect ropt: GPU MurphyE audit failed; nothing written\n");
             return 2;
         }
         if (flags.device_failed.load()) {
             /* which cells had finished on the device depends on the thread schedule, so
                none of them is kept */
-            fprintf(stderr, "polyselect ropt: GPU MurphyE failed; redoing all %zu cells on the CPU\n", nm);
+            fprintf(diag, "polyselect ropt: GPU MurphyE failed; redoing all %zu cells on the CPU\n", nm);
             fprintf(log, "# MurphyE GPU: the device failed during the job; all %zu cells redone on the host\n", nm);
             refine_all(false);
+            check_cancel();
         } else if (gpu) {
             size_t gpu_cells = 0, gpu_fallbacks = 0, calls = 0, integrals = 0, uploads = 0;
             double error = 0, alpha_error = 0;
@@ -625,7 +635,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
             murphy_accepted += m.result.valid && m.result.accepted;
             murphy_limited += m.result.limited;
             if (m.failed())
-                fprintf(stderr, "polyselect ropt: no MurphyE value for u %lld v %lld (left out)\n",
+                fprintf(diag, "polyselect ropt: no MurphyE value for u %lld v %lld (left out)\n",
                         (long long)best[i].h.u, (long long)best[i].h.v);
             if (m.result.valid)
                 ranked.push_back(i);
@@ -712,7 +722,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
     if (!o.out.empty()) {
         FILE *f = fopen(o.out.c_str(), "w");
         if (!f) {
-            fprintf(stderr, "polyselect ropt: %s: %s\n", o.out.c_str(), strerror(errno));
+            fprintf(diag, "polyselect ropt: %s: %s\n", o.out.c_str(), strerror(errno));
             return 2;
         }
         size_t nwritten = 0;
@@ -742,7 +752,7 @@ int ropt_job(const RoptOptions &o, RoptGpu *gpu, FILE *log)
         }
         const bool bad = ferror(f) != 0;
         if (fclose(f) != 0 || bad) {
-            fprintf(stderr, "polyselect ropt: %s: write failed\n", o.out.c_str());
+            fprintf(diag, "polyselect ropt: %s: write failed\n", o.out.c_str());
             return 2;
         }
         fprintf(log, "# wrote %zu polynomials to %s\n", nwritten, o.out.c_str());

@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <mutex>
 #include <stdexcept>
 
 #include "core/host_log_check.h"
@@ -403,12 +404,12 @@ struct MurphyCuda final : MurphyGpuEvaluator {
     }
     ~MurphyCuda() override { clear_buffers(); }
 
-    void begin_job(MurphyJobFlags &flags) override
+    void begin_job(MurphyJobFlags &flags, FILE *diag) override
     {
         if (unavailable)
             clear_buffers(); /* retry a failed device next job */
         unavailable = false;
-        MurphyGpuEvaluator::begin_job(flags);
+        MurphyGpuEvaluator::begin_job(flags, diag);
     }
     bool check_alpha(double supplied, double reference) override
     {
@@ -418,7 +419,7 @@ struct MurphyCuda final : MurphyGpuEvaluator {
         max_alpha_error = std::max(max_alpha_error, std::isfinite(error) ? error : INFINITY);
         if (!std::isfinite(supplied) || !std::isfinite(reference) || error > 1e-10) {
             fail_audit();
-            fprintf(stderr, "polyselect ropt: GPU MurphyE alpha audit failed: CADO %.17g supplied %.17g\n", reference,
+            fprintf(diag_, "polyselect ropt: GPU MurphyE alpha audit failed: CADO %.17g supplied %.17g\n", reference,
                     supplied);
             return false;
         }
@@ -434,7 +435,7 @@ struct MurphyCuda final : MurphyGpuEvaluator {
         max_relative_error = std::max(max_relative_error, std::isfinite(relative) ? relative : INFINITY);
         if (!valid || !std::isfinite(reference) || !std::isfinite(relative) || relative > 2e-10) {
             fail_audit();
-            fprintf(stderr, "polyselect ropt: GPU MurphyE audit failed: CPU %.17g GPU %.17g K %d\n", reference, value,
+            fprintf(diag_, "polyselect ropt: GPU MurphyE audit failed: CPU %.17g GPU %.17g K %d\n", reference, value,
                     in.K);
             return false;
         }
@@ -445,7 +446,7 @@ struct MurphyCuda final : MurphyGpuEvaluator {
         if (error == cudaSuccess)
             return true;
         if (!unavailable)
-            fprintf(stderr, "polyselect ropt: GPU MurphyE failed (%s); the job's MurphyE goes to the CPU\n",
+            fprintf(diag_, "polyselect ropt: GPU MurphyE failed (%s); the job's MurphyE goes to the CPU\n",
                     cudaGetErrorString(error));
         unavailable = true;
         fail_device();
@@ -521,12 +522,24 @@ struct MurphyCuda final : MurphyGpuEvaluator {
 
 /* ---- the device ---- */
 
+/* The sessions' stack limit: the first to open raises the context's to 32 KB if it is
+ * lower, the last to close puts it back (the driver reserves it for every resident
+ * thread, and the pipeline's CPU-only steps run between search phases). */
+std::mutex stack_mutex;
+int stack_users = 0;
+size_t stack_saved = 0;
+
 class Gpu final : public RoptGpu {
   public:
     explicit Gpu(int dev) : dev_(dev) {}
     ~Gpu() override
     {
         cudaSetDevice(dev_);
+        if (stack_counted_) {
+            std::lock_guard<std::mutex> lock(stack_mutex);
+            if (--stack_users == 0 && cudaDeviceSetLimit(cudaLimitStackSize, stack_saved) != cudaSuccess)
+                cudaGetLastError();
+        }
         cudaFree(Sg_);
         cudaFree(PTg_);
         cudaFree(bg_);
@@ -550,10 +563,19 @@ class Gpu final : public RoptGpu {
             return false;
         };
         cudaDeviceProp prop;
-        size_t stack = 0;
+        {
+            std::lock_guard<std::mutex> lock(stack_mutex);
+            size_t stack = 0;
+            if (!ok(cudaDeviceGetLimit(&stack, cudaLimitStackSize), "cudaDeviceGetLimit"))
+                return false;
+            if (stack_users == 0)
+                stack_saved = stack;
+            if (stack < 32 * 1024 && !ok(cudaDeviceSetLimit(cudaLimitStackSize, 32 * 1024), "setting a 32 KB stack"))
+                return false;
+            stack_users++;
+            stack_counted_ = true;
+        }
         if (!ok(cudaGetDeviceProperties(&prop, dev_), "cudaGetDeviceProperties") ||
-            !ok(cudaDeviceGetLimit(&stack, cudaLimitStackSize), "cudaDeviceGetLimit") ||
-            (stack < 32 * 1024 && !ok(cudaDeviceSetLimit(cudaLimitStackSize, 32 * 1024), "setting a 32 KB stack")) ||
             !ok(cudaDeviceGetAttribute(&shared_limit_, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev_), "attributes"))
             return false;
         name_ = prop.name;
@@ -678,12 +700,12 @@ class Gpu final : public RoptGpu {
         return gen.made;
     }
 
-    bool refine(const RsizePoly<RS_LP> &r, std::vector<RsRefineCell> &cells, int bound) override
+    bool refine(const RsizePoly<RS_LP> &r, std::vector<RsRefineCell> &cells, int bound, FILE *diag) override
     {
-        auto good = [](cudaError_t e) {
+        auto good = [diag](cudaError_t e) {
             if (e == cudaSuccess)
                 return true;
-            fprintf(stderr, "polyselect ropt: GPU refinement unavailable (%s); refining on the CPU\n",
+            fprintf(diag ? diag : stderr, "polyselect ropt: GPU refinement unavailable (%s); refining on the CPU\n",
                     cudaGetErrorString(e));
             cudaGetLastError();
             return false;
@@ -757,6 +779,7 @@ class Gpu final : public RoptGpu {
 
   private:
     int dev_, sms_ = 1, max_threads_ = 0, shared_limit_ = 0, bound_ = 0;
+    bool stack_counted_ = false;
     std::string name_;
     RsSeed *Sg_ = nullptr;
     float *PTg_ = nullptr;

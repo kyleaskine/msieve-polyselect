@@ -5,9 +5,15 @@
 #include <cstring>
 #include <gmp.h>
 
+#include "driver/build_info.h"
 #include "driver/commands.h"
 #include "driver/device_info.h"
 #include "source_hash.h"
+
+const char *ps::source_hash()
+{
+    return POLYSELECT_SOURCE_SHA256;
+}
 
 namespace {
 
@@ -30,8 +36,8 @@ struct Command {
 const Command commands[] = {
     {"run", "everything: stage 1 through best.poly", nullptr},
     {"stage1", "stage 1 alone (optionally streaming sopt effort 0)", nullptr},
-    {"import", "take an existing .ms or CADO raw file into a run directory", nullptr},
-    {"ropt", "seeds through to best.poly", nullptr},
+    {"import", "take an existing .ms or CADO raw file into a run directory and rank it", ps::cmd_import},
+    {"ropt", "an imported run through to best.poly", ps::cmd_ropt},
     {"ropt-search", "root optimization of one seed or a batch (s23_ropt's search mode)", ps::cmd_ropt_search},
     {"sopt", "CADO-compatible size optimization of a polynomial file", ps::cmd_sopt},
     {"score", "MurphyE or lattice band score of a polynomial file (cado_murphy's modes)", ps::cmd_score},

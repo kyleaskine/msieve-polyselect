@@ -15,14 +15,15 @@
 #include <string>
 
 #include "driver/commands.h"
+#include "driver/score_args.h"
 #include "score/scorer.h"
 
 namespace ps {
 
-int cmd_score(int argc, char **argv)
+bool parse_score_args(int argc, char **argv, ScoreOptions &o, const char *&path, std::string &err)
 {
-    ScoreOptions o;
-    const char *path = nullptr;
+    o = ScoreOptions();
+    path = nullptr;
     for (int i = 1; i < argc; i++) {
         const bool has = i + 1 < argc;
         if (!strcmp(argv[i], "-Bf") && has)
@@ -64,22 +65,16 @@ int cmd_score(int argc, char **argv)
         else if (argv[i][0] != '-' && !path)
             path = argv[i];
         else {
-            fprintf(stderr,
-                    "polyselect score: bad argument '%s'\n"
-                    "usage: polyselect score [-Bf X] [-Bg Y] [-area Z] [-K N] [-Keval N] [-t THREADS]"
-                    " [-useskew]\n"
-                    "       [-lattice LOGI,J (-qband QMIN,QMAX,NQ | -qpoints Q1,Q2,...) [-nlat M]"
-                    " [-npts P] [-sqside 1|0] [-latseed S]] [FILE]\n",
-                    argv[i]);
-            return 2;
+            err = std::string("bad argument '") + argv[i] + "'";
+            return false;
         }
     }
     if (o.Keval == -1)
         o.Keval = o.C.K;
     if (!std::isfinite(o.C.Bf) || !std::isfinite(o.C.Bg) || !std::isfinite(o.C.area) ||
         o.C.Bf <= 1 || o.C.Bg <= 1 || o.C.area <= 0 || o.threads < 1 || o.C.K < 1 || o.Keval < 1) {
-        fprintf(stderr, "polyselect score: need Bf, Bg > 1, area > 0, threads >= 1, K and Keval >= 1\n");
-        return 2;
+        err = "need Bf, Bg > 1, area > 0, threads >= 1, K and Keval >= 1";
+        return false;
     }
     if (o.L.logI != 0) {
         bool ok = o.L.logI >= 2 && o.L.logI <= 30 && o.L.J >= 1 && !o.L.q.empty() &&
@@ -87,13 +82,30 @@ int cmd_score(int argc, char **argv)
         for (size_t k = 0; k < o.L.q.size(); k++)
             ok = ok && o.L.q[k] >= 3 && o.L.q[k] <= 0x1p52 && (k == 0 || o.L.q[k] > o.L.q[k - 1]);
         if (!ok) {
-            fprintf(stderr, "polyselect score: -lattice needs LOGI in [2, 30], J >= 1, increasing q points"
-                            " in [3, 2^52] (-qband QMIN,QMAX,NQ with NQ >= 2, or -qpoints), -nlat/-npts"
-                            " >= 1 and -sqside 0 or 1\n");
-            return 2;
+            err = "-lattice needs LOGI in [2, 30], J >= 1, increasing q points in [3, 2^52] (-qband "
+                  "QMIN,QMAX,NQ with NQ >= 2, or -qpoints), -nlat/-npts >= 1 and -sqside 0 or 1";
+            return false;
         }
     } else if (!o.L.q.empty()) {
-        fprintf(stderr, "polyselect score: -qband and -qpoints need -lattice\n");
+        err = "-qband and -qpoints need -lattice";
+        return false;
+    }
+    return true;
+}
+
+int cmd_score(int argc, char **argv)
+{
+    ScoreOptions o;
+    const char *path = nullptr;
+    std::string err;
+    if (!parse_score_args(argc, argv, o, path, err)) {
+        fprintf(stderr,
+                "polyselect score: %s\n"
+                "usage: polyselect score [-Bf X] [-Bg Y] [-area Z] [-K N] [-Keval N] [-t THREADS]"
+                " [-useskew]\n"
+                "       [-lattice LOGI,J (-qband QMIN,QMAX,NQ | -qpoints Q1,Q2,...) [-nlat M]"
+                " [-npts P] [-sqside 1|0] [-latseed S]] [FILE]\n",
+                err.c_str());
         return 2;
     }
 
@@ -108,7 +120,6 @@ int cmd_score(int argc, char **argv)
     std::istream &in = path ? static_cast<std::istream &>(file) : std::cin;
     std::vector<PolyPair> polys;
     PolyPair p;
-    std::string err;
     int r;
     /* cado_murphy reads with CADO's cado_poly_set_plist */
     while ((r = read_poly_block(in, p, err, ReadMode::Cado)) > 0)

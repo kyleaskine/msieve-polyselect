@@ -75,6 +75,7 @@ std::vector<PolyPair> optimize(const std::vector<PolyPair> &raws, unsigned effor
         if (!device || device_effort != effort || device_batch != gpu_batch) {
             device.reset();
             SoptGpuOpen opened = SoptGpu::open(effort, gpu_batch, SoptGpuOptions());
+            fputs(opened.report.c_str(), stderr);
             if (!opened.gpu) {
                 fprintf(stderr, "test_sopt: GPU unusable: %s\n", opened.why.c_str());
                 exit(1);
