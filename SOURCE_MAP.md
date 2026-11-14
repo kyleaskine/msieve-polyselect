@@ -81,6 +81,12 @@ Ported in M4 (2026-11-12) to `src/driver/`:
 - Every compared output keeps the reference's file name in the run directory. See the
   plan's M4 work plan.
 
+Joined in M6 (2026-11-14): `polyselect run` (`src/driver/run_cmd.cpp`) runs msieve's
+stage 1 (M5), then steps 1–3 unit by unit (`stream_e0.h`: the import's parsing, dedupe
+and sopt e0; after stage 1 by default, or with `--stream` beside it), and steps 4–12
+unchanged, under `canonical-v1`. That is the reference's whole sequence without its
+hand-off through `msieve.dat.ms`.
+
 ## 2. CADO calls on the production path (all must go)
 
 | where | call | role | replacement |

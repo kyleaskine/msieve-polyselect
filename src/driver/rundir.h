@@ -20,6 +20,7 @@
  *   mid-rename         the first of several outputs renamed (steps with two or more)
  *   before-checkpoint  every output renamed, the record not written
  *   after-checkpoint   the record written
+ * POLYSELECT_INTERRUPT_AT=<step>:<point> raises SIGINT there instead, as one Ctrl-C.
  * Host only. */
 #pragma once
 
@@ -81,14 +82,23 @@ class RunDir {
     std::mutex status_mutex_;
 };
 
-/* the run's config.json: the ordering policy and the build that made the run. Written
- * on first use; a later command with another policy is refused, and one with another
- * build too unless allow_other_build. Then that build is added to config.json's
+/* the ordering policies (STANDALONE_PLAN.md, "Ordering policies"): legacy-v1 reproduces
+ * the reference; canonical-v1 breaks the e0 ranking's ties by the raw polynomial's text
+ * instead of input order, so its results depend only on the set of polynomials */
+extern const char *const kLegacyV1;
+extern const char *const kCanonicalV1;
+
+/* the run's config.json: the ordering policy and the build that made the run, written
+ * by its first command; returns the policy every command of the run uses. `requested`
+ * is the policy asked for: "" takes the run's own, or legacy-v1 for a new run. An
+ * unknown policy, or one other than the run's, is refused (RunError), and so is another
+ * build unless allow_other_build. Then that build is added to config.json's
  * "continued_by" list (once) and the mix is said on stderr, so the run directory keeps
  * the record. */
-void check_run_config(RunDir &run, const std::string &policy, const std::string &build, bool allow_other_build);
+std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
+                             bool allow_other_build);
 
-/* POLYSELECT_CRASH_AT's test hook (see above) */
+/* POLYSELECT_CRASH_AT's and POLYSELECT_INTERRUPT_AT's test hook (see above) */
 void crash_point(const std::string &step, const char *point);
 
 /* seconds on the wall clock since `start` (std::chrono::steady_clock runs fast under

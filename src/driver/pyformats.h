@@ -92,6 +92,25 @@ std::vector<Json> unique_rows(const std::vector<Json> &rows);
 /* rows sorted by -score, Python's stable sort (equal scores keep their order) */
 std::vector<Json> sorted_by_score(std::vector<Json> rows);
 
+/* an e0 result's place in the ranking (index_e0, and the e0 stream's pool): exp_E as
+ * printed, then under canonical-v1 the raw polynomial's CADO text (cado_poly_text of
+ * the pair's raw, bytewise), then the input number from 1. Under legacy-v1 text is
+ * empty, which leaves sqlite's ORDER BY expe, id. */
+struct E0Key {
+    double exp_E = 0;
+    std::string text;
+    long long id = 0;
+    bool operator<(const E0Key &o) const
+    {
+        if (exp_E != o.exp_E)
+            return exp_E < o.exp_E;
+        if (text != o.text)
+            return text < o.text;
+        return id < o.id;
+    }
+};
+E0Key e0_key(const SoptPair &pair, long long id, bool canonical);
+
 /* score_polys.score_bounds("job:lpbr,lpba,I,qmin"): Bf = 2^lpba, Bg = 2^lpbr,
  * area = 2^(2I-1) qmin (rescore.derived); false if `params` is "default"; throws
  * RunError if it isn't valid */

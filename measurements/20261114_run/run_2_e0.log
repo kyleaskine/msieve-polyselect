@@ -1,0 +1,8 @@
+e0 stream: 0 units committed, 0 unique polynomials
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+e0 stream: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+unit 0 a_d 420: 12739 records, 11805 new; 11805 unique in all
+unit 1 a_d 480: 29955 records, 27519 new; 39324 unique in all
+unit 2 a_d 540: 23012 records, 21060 new; 60384 unique in all
+e0 stream: 3 units, 60384 polynomials in 37.7 s (sopt 35.7 s); 0 redone on the exact path

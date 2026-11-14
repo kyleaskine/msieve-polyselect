@@ -1,6 +1,7 @@
 /* polyselect ropt: from an imported run's ranked e0 results to best.poly, the reference
  * driver's `pipeline` (msieve-s scripts/gpu_pipeline.py, at the hash in
- * fixtures/large/c188/checkpoints) under the legacy-v1 ordering policy:
+ * fixtures/large/c188/checkpoints), under the run's ordering policy (legacy-v1 unless
+ * the import was canonical-v1); polyselect run uses the same pipeline (pipeline.h):
  *
  *   polyselect ropt --run-dir DIR --params job:LPBR,LPBA,I,QMIN
  *                   [--lattice LOGI,J --qband QMIN,QMAX,NQ] [search settings]
@@ -17,6 +18,7 @@
  *
  * Steps, each checkpointed (src/driver/rundir.h), with the reference's files:
  *   select_inputs  the best --extract polynomials by e0 exp_E: pipeline/top_input.ms
+ *                  (polyselect run: its rank step, src/driver/stream_e0.h)
  *   resopt         size optimization at --resopt-effort: pipeline/resopt_output.txt
  *   seeds          the best --seeds by (exp_E, msieve line), each with its content-
  *                  derived seeds _dN: seeds/<s>.poly, seeds.json
@@ -59,6 +61,7 @@
 #include "driver/build_info.h"
 #include "driver/commands.h"
 #include "driver/content_seeds.h"
+#include "driver/pipeline.h"
 #include "driver/pyformats.h"
 #include "driver/rundir.h"
 #include "driver/score_args.h"
@@ -72,23 +75,10 @@ namespace ps {
 
 namespace {
 
-const char *const POLICY = "legacy-v1";
-
 /* ---- settings ---- */
 
-struct Settings {
-    std::string params, lattice, qband;
-    long long extract = 1000, resopt_effort = 50, seeds = 300, depth_seeds = 16, murphy_seeds = 4, rerank = 4096,
-              keep = 200, score_top = 32, finalists = 32, maxlines = 1000, umax = 20000;
-    double budget = 3, maxcells = 2e11, depth_maxcells = 6e12;
-};
-
-struct Exec {
-    std::string run_dir;
-    int workers = 2, ropt_threads = 2, sopt_threads = 8, score_threads = 8, dev = 0, launch = 30;
-    double slice = 10;
-    bool cpu = false, murphy_check = false, allow_other_build = false;
-};
+using Settings = PipelineSettings;
+using Exec = PipelineExec;
 
 /* the search settings, by name: their option, their JSON key, how to read them */
 struct SettingField {
@@ -120,10 +110,10 @@ std::vector<SettingField> setting_fields(Settings &s)
     };
 }
 
-Json settings_json(Settings s)
+Json settings_json(Settings s, const std::string &policy)
 {
     Json j = Json::object();
-    j.set("policy", Json::string(POLICY));
+    j.set("policy", Json::string(policy));
     for (const SettingField &f : setting_fields(s)) {
         if (f.kind == SettingField::Str)
             j.set(f.name, Json::string(*static_cast<std::string *>(f.ptr)));
@@ -135,8 +125,10 @@ Json settings_json(Settings s)
     return j;
 }
 
+} // namespace
+
 /* the gpu_pipeline.py parser's checks */
-std::string check_settings(const Settings &s, const Exec &x)
+std::string check_pipeline_settings(const Settings &s, const Exec &x)
 {
     for (long long v : {s.extract, s.seeds, s.rerank, s.keep, s.score_top, s.finalists, s.maxlines, s.umax})
         if (v < 1)
@@ -184,6 +176,8 @@ std::string check_settings(const Settings &s, const Exec &x)
     return "";
 }
 
+namespace {
+
 /* ---- small helpers ---- */
 
 std::string str(long long v)
@@ -214,7 +208,10 @@ struct StopScan {};
 
 class Pipeline {
   public:
-    Pipeline(RunDir &run, const Settings &s, const Exec &x) : run_(run), S(s), X(x) {}
+    Pipeline(RunDir &run, const Settings &s, const Exec &x, const std::string &policy, PipelineInput input)
+        : run_(run), S(s), X(x), policy_(policy), input_(input)
+    {
+    }
     void run();
 
   private:
@@ -228,7 +225,7 @@ class Pipeline {
     };
 
     void load_import();
-    void settings_step();
+    void load_stream();
     void select_inputs();
     void resopt();
     std::vector<Seed> make_seeds();
@@ -247,6 +244,8 @@ class Pipeline {
     RunDir &run_;
     const Settings &S;
     const Exec &X;
+    const std::string policy_;
+    const PipelineInput input_;
     Mpz n_;
     long long count_ = 0; /* polynomials ranked by the import */
     std::mutex print_;
@@ -295,21 +294,21 @@ void Pipeline::load_import()
     count_ = info.at("count").as_int();
 }
 
-void Pipeline::settings_step()
+/* polyselect run's input: its rank step's record, whose outputs must be the files it
+   recorded */
+void Pipeline::load_stream()
 {
-    const Json sig = settings_json(S);
-    const std::string marker = run_.path("checkpoints/pipeline_settings.json");
+    const std::string marker = run_.path("checkpoints/rank.json");
     struct stat st;
-    if (!stat(marker.c_str(), &st)) {
-        const Json rec = Json::parse(read_file(marker));
-        if (rec.at("signature") != sig)
-            throw RunError("search or scoring settings changed; use a new run directory (saved in " +
-                           run_.path("settings.json") + ")");
-    }
-    if (run_.done("pipeline_settings", sig, {"settings.json"}))
-        return;
-    run_.write_partial("settings.json", sig.dump() + "\n");
-    run_.commit("pipeline_settings", sig, {"settings.json"}, 0);
+    if (stat(marker.c_str(), &st))
+        throw RunError("the run's e0 stream hasn't been ranked");
+    const Json rec = Json::parse(read_file(marker));
+    for (const auto &o : rec.at("outputs").members())
+        if (stat(run_.path(o.first).c_str(), &st) || sha256_file(run_.path(o.first)) != o.second.as_string())
+            throw RunError("the rank step's " + o.first + " is missing or changed; rerun polyselect run");
+    const Json info = Json::parse(read_file(run_.path("stream/e0.json")));
+    n_ = info.at("n").as_mpz();
+    count_ = info.at("count").as_int();
 }
 
 void Pipeline::select_inputs()
@@ -925,7 +924,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
         summary.set("input_polynomials", Json::integer(count_));
         summary.set("searches", Json::integer((long long)search_count));
         summary.set("objective", Json::string(objective));
-        summary.set("policy", Json::string(POLICY));
+        summary.set("policy", Json::string(policy_));
         summary.set("settings", settings);
         summary.set("winner", winner);
         Json finalists = Json::array();
@@ -946,7 +945,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
         const std::string report =
             "GPU polynomial optimization complete\nRun: " + run_.dir() + "\nInputs: " + str(count_) +
             "; breadth searches: " + std::to_string(search_count) + "\nRanking: " + objective + "; " + S.params +
-            "\nPolicy: " + POLICY + "\nWinner: " + winner.at("phase").as_string() + " " +
+            "\nPolicy: " + policy_ + "\nWinner: " + winner.at("phase").as_string() + " " +
             winner.at("search").as_string() + " (" + configuration(winner) + ")\nScore: " +
             fmt_g("%.9g", winner.at("score").as_double()) + "; MurphyE: " +
             fmt_g("%.9g", winner.at("murphy").as_double()) + "\nPolynomial: " + run_.path(outputs[0]) +
@@ -964,9 +963,13 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
 
 void Pipeline::run()
 {
-    load_import();
-    settings_step();
-    select_inputs();
+    if (input_ == PipelineInput::Import) {
+        load_import();
+        pipeline_settings_step(run_, S, policy_);
+        select_inputs();
+    } else {
+        load_stream(); /* polyselect run fixed the settings before stage 1 */
+    }
     resopt();
     const std::vector<Seed> seeds = make_seeds();
     std::vector<Json> rows = search(seeds, "breadth", S.maxcells, false, true, "");
@@ -1000,88 +1003,139 @@ void Pipeline::run()
 
 void usage(FILE *f)
 {
-    fprintf(f, "usage: polyselect ropt --run-dir DIR --params job:LPBR,LPBA,I,QMIN [--lattice LOGI,J --qband "
-               "QMIN,QMAX,NQ]\n"
-               "           [--extract N] [--resopt-effort E] [--seeds N] [--budget B] [--maxcells C]\n"
-               "           [--depth-maxcells C] [--depth-seeds N] [--murphy-seeds N] [--rerank N] [--keep N]\n"
-               "           [--score-top N] [--finalists N] [--maxlines N] [--umax U]\n"
-               "           [--workers 1|2] [--ropt-threads N] [--sopt-threads N] [--score-threads N] [--dev N]\n"
-               "           [--launch L] [--slice S] [--cpu] [--murphy-check] [--allow-other-build]\n");
+    fprintf(f, "usage: polyselect ropt --run-dir DIR --params job:LPBR,LPBA,I,QMIN [options]\n%s", kPipelineUsage);
 }
 
 } // namespace
+
+const char *const kPipelineUsage =
+    "  [--lattice LOGI,J --qband QMIN,QMAX,NQ] [--extract N] [--resopt-effort E] [--seeds N] [--budget B]\n"
+    "  [--maxcells C] [--depth-maxcells C] [--depth-seeds N] [--murphy-seeds N] [--rerank N] [--keep N]\n"
+    "  [--score-top N] [--finalists N] [--maxlines N] [--umax U]\n"
+    "  [--workers 1|2] [--ropt-threads N] [--sopt-threads N] [--score-threads N] [--dev N] [--launch L]\n"
+    "  [--slice S] [--cpu] [--murphy-check] [--allow-other-build]\n";
+
+int parse_pipeline_arg(int argc, char **argv, int &i, Settings &s, Exec &x, std::set<std::string> &given,
+                       const char *cmd)
+{
+    const std::string a = argv[i];
+    const bool has = i + 1 < argc;
+    if (a.compare(0, 2, "--") == 0 && has) {
+        std::string key = a.substr(2);
+        std::replace(key.begin(), key.end(), '-', '_');
+        for (const SettingField &f : setting_fields(s)) {
+            if (key != f.name)
+                continue;
+            const char *v = argv[i + 1];
+            char *end;
+            if (f.kind == SettingField::Str)
+                *static_cast<std::string *>(f.ptr) = v;
+            else if (f.kind == SettingField::Int) {
+                errno = 0;
+                const long long n = strtoll(v, &end, 10);
+                if (end == v || *end || errno) {
+                    fprintf(stderr, "%s: %s needs an integer\n", cmd, a.c_str());
+                    return -1;
+                }
+                *static_cast<long long *>(f.ptr) = n;
+            } else {
+                const double d = strtod(v, &end);
+                if (end == v || *end) {
+                    fprintf(stderr, "%s: %s needs a number\n", cmd, a.c_str());
+                    return -1;
+                }
+                *static_cast<double *>(f.ptr) = d;
+            }
+            given.insert(f.name);
+            i++;
+            return 1;
+        }
+    }
+    if (a == "--workers" && has)
+        x.workers = atoi(argv[++i]);
+    else if (a == "--ropt-threads" && has)
+        x.ropt_threads = atoi(argv[++i]);
+    else if (a == "--sopt-threads" && has)
+        x.sopt_threads = atoi(argv[++i]);
+    else if (a == "--score-threads" && has)
+        x.score_threads = atoi(argv[++i]);
+    else if (a == "--dev" && has)
+        x.dev = atoi(argv[++i]);
+    else if (a == "--launch" && has)
+        x.launch = atoi(argv[++i]);
+    else if (a == "--slice" && has)
+        x.slice = atof(argv[++i]);
+    else if (a == "--cpu")
+        x.cpu = true;
+    else if (a == "--murphy-check")
+        x.murphy_check = true;
+    else if (a == "--allow-other-build")
+        x.allow_other_build = true;
+    else
+        return 0;
+    return 1;
+}
+
+void inherit_pipeline_settings(RunDir &run, Settings &s, const std::set<std::string> &given)
+{
+    struct stat st;
+    if (stat(run.path("settings.json").c_str(), &st))
+        return;
+    const Json saved = Json::parse(read_file(run.path("settings.json")));
+    for (const SettingField &f : setting_fields(s)) {
+        if (given.count(f.name))
+            continue;
+        const Json &v = saved.at(f.name);
+        if (f.kind == SettingField::Str)
+            *static_cast<std::string *>(f.ptr) = v.as_string();
+        else if (f.kind == SettingField::Int)
+            *static_cast<long long *>(f.ptr) = v.as_int();
+        else
+            *static_cast<double *>(f.ptr) = v.as_double();
+    }
+}
+
+void pipeline_settings_step(RunDir &run, const Settings &s, const std::string &policy)
+{
+    const Json sig = settings_json(s, policy);
+    const std::string marker = run.path("checkpoints/pipeline_settings.json");
+    struct stat st;
+    if (!stat(marker.c_str(), &st)) {
+        const Json rec = Json::parse(read_file(marker));
+        if (rec.at("signature") != sig)
+            throw RunError("search or scoring settings changed; use a new run directory (saved in " +
+                           run.path("settings.json") + ")");
+    }
+    if (run.done("pipeline_settings", sig, {"settings.json"}))
+        return;
+    run.write_partial("settings.json", sig.dump() + "\n");
+    run.commit("pipeline_settings", sig, {"settings.json"}, 0);
+}
+
+void run_pipeline(RunDir &run, const Settings &s, const Exec &x, const std::string &policy, PipelineInput input)
+{
+    Pipeline(run, s, x, policy, input).run();
+}
 
 int cmd_ropt(int argc, char **argv)
 {
     Settings s;
     Exec x;
     std::set<std::string> given;
-    std::vector<SettingField> fields = setting_fields(s);
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
-        const bool has = i + 1 < argc;
         if (a == "-h" || a == "--help") {
             usage(stdout);
             return 0;
         }
-        bool matched = false;
-        if (a.compare(0, 2, "--") == 0 && has) {
-            std::string key = a.substr(2);
-            std::replace(key.begin(), key.end(), '-', '_');
-            for (const SettingField &f : fields) {
-                if (key != f.name)
-                    continue;
-                const char *v = argv[i + 1];
-                char *end;
-                if (f.kind == SettingField::Str)
-                    *static_cast<std::string *>(f.ptr) = v;
-                else if (f.kind == SettingField::Int) {
-                    errno = 0;
-                    const long long n = strtoll(v, &end, 10);
-                    if (end == v || *end || errno) {
-                        fprintf(stderr, "polyselect ropt: %s needs an integer\n", a.c_str());
-                        return 2;
-                    }
-                    *static_cast<long long *>(f.ptr) = n;
-                } else {
-                    const double d = strtod(v, &end);
-                    if (end == v || *end) {
-                        fprintf(stderr, "polyselect ropt: %s needs a number\n", a.c_str());
-                        return 2;
-                    }
-                    *static_cast<double *>(f.ptr) = d;
-                }
-                given.insert(f.name);
-                matched = true;
-                i++;
-                break;
-            }
-        }
-        if (matched)
-            continue;
-        if (a == "--run-dir" && has)
+        if (a == "--run-dir" && i + 1 < argc) {
             x.run_dir = argv[++i];
-        else if (a == "--workers" && has)
-            x.workers = atoi(argv[++i]);
-        else if (a == "--ropt-threads" && has)
-            x.ropt_threads = atoi(argv[++i]);
-        else if (a == "--sopt-threads" && has)
-            x.sopt_threads = atoi(argv[++i]);
-        else if (a == "--score-threads" && has)
-            x.score_threads = atoi(argv[++i]);
-        else if (a == "--dev" && has)
-            x.dev = atoi(argv[++i]);
-        else if (a == "--launch" && has)
-            x.launch = atoi(argv[++i]);
-        else if (a == "--slice" && has)
-            x.slice = atof(argv[++i]);
-        else if (a == "--cpu")
-            x.cpu = true;
-        else if (a == "--murphy-check")
-            x.murphy_check = true;
-        else if (a == "--allow-other-build")
-            x.allow_other_build = true;
-        else {
+            continue;
+        }
+        const int r = parse_pipeline_arg(argc, argv, i, s, x, given, "polyselect ropt");
+        if (r < 0)
+            return 2;
+        if (r == 0) {
             fprintf(stderr, "polyselect ropt: bad argument '%s'\n", argv[i]);
             usage(stderr);
             return 2;
@@ -1095,29 +1149,16 @@ int cmd_ropt(int argc, char **argv)
     try {
         RunDir run(x.run_dir);
         try {
-            check_run_config(run, POLICY, source_hash(), x.allow_other_build);
+            /* the import's policy */
+            const std::string policy = check_run_config(run, "", source_hash(), x.allow_other_build);
             /* a continuation inherits the run's settings; explicit ones must agree */
-            struct stat st;
-            if (!stat(run.path("settings.json").c_str(), &st)) {
-                const Json saved = Json::parse(read_file(run.path("settings.json")));
-                for (const SettingField &f : fields) {
-                    if (given.count(f.name))
-                        continue;
-                    const Json &v = saved.at(f.name);
-                    if (f.kind == SettingField::Str)
-                        *static_cast<std::string *>(f.ptr) = v.as_string();
-                    else if (f.kind == SettingField::Int)
-                        *static_cast<long long *>(f.ptr) = v.as_int();
-                    else
-                        *static_cast<double *>(f.ptr) = v.as_double();
-                }
-            }
-            const std::string bad = check_settings(s, x);
+            inherit_pipeline_settings(run, s, given);
+            const std::string bad = check_pipeline_settings(s, x);
             if (!bad.empty()) {
                 fprintf(stderr, "polyselect ropt: %s\n", bad.c_str());
                 return 2;
             }
-            Pipeline(run, s, x).run();
+            run_pipeline(run, s, x, policy, PipelineInput::Import);
             return 0;
         } catch (const std::exception &e) {
             Json extra = Json::object();

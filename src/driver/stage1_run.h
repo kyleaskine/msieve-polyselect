@@ -1,0 +1,102 @@
+/* polyselect stage1's work (src/driver/stage1_cmd.cpp) as a library, for the command and
+ * for polyselect run: the settings, the units, the hit log, and the export. Host code;
+ * the GPU is reached through stage1/stage1_gpu.h. */
+#pragma once
+
+#include <signal.h>
+
+#include <atomic>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/mpz.h"
+#include "driver/rundir.h"
+#include "stage1/hitlog.h"
+#include "stage1/search.h"
+
+namespace ps {
+
+struct Stage1Args {
+    std::string n, min_coeff, max_coeff, coeff_list, stage1_norm;
+    long long num_polys = -1;
+    long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
+    int dev = 0;
+    bool cpu = false, test_caps = false;
+    int test_reverse = 0;
+};
+
+/* One stage 1 option at argv[i] (not --run-dir, --policy or --allow-other-build): 1 if it
+ * was one (i then at its value), 0 if not, -1 if its value is bad (said on stderr as
+ * `cmd`). cpu_flag is the option that selects the exact host reference. */
+int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *cmd, const char *cpu_flag);
+/* the usage lines for those options (without the CPU flag) */
+extern const char *const kStage1Usage;
+
+/* Ctrl-C, while a Stage1Interrupts is in scope: the first finishes the coefficient in
+ * progress, the second stops at the next batch. polyselect run's e0 stream reads them
+ * too, and sets the hard stop itself when it fails, so stage 1 doesn't carry on. */
+extern std::atomic<int> g_stage1_interrupts;
+extern std::atomic<bool> g_stage1_hard_stop;
+
+/* For its scope, SIGINT counts in g_stage1_interrupts; the second also sets
+ * g_stage1_hard_stop, and a later one ends the process as usual. The handler before is
+ * put back at the end. Stage1Job::run holds one; polyselect run holds one over stage 1,
+ * the e0 and the rank step. */
+class Stage1Interrupts {
+  public:
+    Stage1Interrupts();
+    ~Stage1Interrupts();
+    Stage1Interrupts(const Stage1Interrupts &) = delete;
+    Stage1Interrupts &operator=(const Stage1Interrupts &) = delete;
+
+  private:
+    struct sigaction old_;
+};
+
+class Stage1Job {
+  public:
+    /* Stage 1's settings: stage1/settings.json's, checked against the arguments given,
+     * or for a new run made from them (refusing an empty a_d sequence). Nothing is
+     * written until open(). RunError for bad settings. */
+    Stage1Job(RunDir &run, Stage1Args a);
+    Stage1Job(const Stage1Job &) = delete;
+    Stage1Job &operator=(const Stage1Job &) = delete;
+
+    /* A new run's stage1/settings.json written; logs/stage1.log and stage1/hits.log
+     * opened (a torn tail dropped, the units checked against the sequence). RunError for
+     * a log from another sequence. hits(), run() and export_results() need it. */
+    void open();
+
+    const Mpz &n() const { return n_; }
+    const std::vector<std::string> &ads() const { return ads_; }
+    const s1::HitLog &hits() const { return *hits_; }
+
+    /* Runs the units still to do, in sequence order (one GPU worker; the GPU is opened
+     * only if a unit is left, and released before this returns). After each unit commits
+     * and the target count's stop is decided, on_publish (if given) runs on this thread.
+     * 0 when the sequence is done or stopped; 3 if Ctrl-C interrupted it, or if
+     * g_stage1_hard_stop was set without one (a caller stopping it, which says why).
+     * Throws RunError for a problem with the run, std::runtime_error for the GPU or I/O. */
+    int run(const std::function<void(const s1::HitLog &)> &on_publish = nullptr);
+
+    /* stage1/hits.ms (every published hit, msieve's .ms format) and summary.json, kept
+     * if an earlier export has the same published units; returns the polynomials */
+    uint64_t export_results();
+
+  private:
+    RunDir &run_;
+    Stage1Args a_;
+    Mpz n_;
+    double norm_ = 0;
+    std::vector<std::string> ads_;
+    std::string new_settings_; /* a new run's settings.json, written by open() */
+    uint64_t target_ = 0;
+    s1::SearchOptions so_;
+    std::unique_ptr<FILE, int (*)(FILE *)> log_{nullptr, fclose};
+    std::unique_ptr<s1::HitLog> hits_;
+};
+
+} // namespace ps

@@ -207,6 +207,9 @@ class Gpu final : public SoptGpu {
     void run(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
              std::vector<std::string> &errors, int threads, SoptBatchStats &stats) override
     {
+        /* the calling thread's device (polyselect run's e0 stream opens on one thread and
+           runs on another) */
+        CUDA_CHECK(cudaSetDevice(opt_.dev));
         opts = raws;
         errors.assign(raws.size(), std::string());
         for (size_t at = 0; at < raws.size(); at += batch_)

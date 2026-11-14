@@ -1,7 +1,7 @@
 /* polyselect stage1: msieve's GPU stage 1 (-np1 with the Gerbicz engine, as the user
  * runs it with -nps) into a run directory.
  *
- *   polyselect stage1 --run-dir DIR [--n N] [--min-coeff A] [--max-coeff B]
+ *   polyselect stage1 --run-dir DIR [--policy P] [--n N] [--min-coeff A] [--max-coeff B]
  *                     [--coeff-mult M | --coeff-list FILE] [--num-polys K]
  *                     [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N]
  *                     [--cpu-reference] [--allow-other-build]
@@ -22,7 +22,9 @@
  * order of their text, and stage1/summary.json the counts; polyselect import takes
  * hits.ms. --qmin/--qmax/--aprog are msieve-s's stage1_qmin/qmax/aprog audit controls,
  * which bound the work for tests and parity slices. --cpu-reference runs the exact host
- * reference instead of the GPU (for tests; slow).
+ * reference instead of the GPU (for tests; slow). --policy names the ordering policy of
+ * a run directory this starts (stage 1 itself doesn't depend on it; polyselect import
+ * then ranks by it).
  *
  * Ctrl-C once: finish the coefficient in progress, then stop; twice: stop at the next
  * batch (that coefficient is redone on the rerun). Exit status 0 when the sequence is
@@ -49,6 +51,7 @@
 #include "driver/commands.h"
 #include "driver/json.h"
 #include "driver/rundir.h"
+#include "driver/stage1_run.h"
 #include "stage1/coeff.h"
 #include "stage1/hitlog.h"
 #include "stage1/search.h"
@@ -56,33 +59,27 @@
 
 namespace ps {
 
-namespace {
+std::atomic<int> g_stage1_interrupts{0};
+std::atomic<bool> g_stage1_hard_stop{false};
 
-struct Stage1Args {
-    std::string run_dir, n, min_coeff, max_coeff, coeff_list, stage1_norm;
-    long long num_polys = -1;
-    long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
-    int dev = 0;
-    bool cpu = false, allow_other_build = false, test_caps = false;
-    int test_reverse = 0;
-};
+const char *const kStage1Usage =
+    "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
+    "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N]\n";
+
+namespace {
 
 void usage(FILE *f)
 {
-    fprintf(f, "usage: polyselect stage1 --run-dir DIR [--n N] [--min-coeff A] [--max-coeff B]\n"
-               "                         [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
-               "                         [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N]\n"
-               "                         [--cpu-reference] [--allow-other-build]\n");
+    fprintf(f, "usage: polyselect stage1 --run-dir DIR [--policy legacy-v1|canonical-v1]\n%s"
+               "  [--cpu-reference] [--allow-other-build]\n",
+            kStage1Usage);
 }
-
-std::atomic<int> g_interrupts{0};
-std::atomic<bool> g_hard_stop{false};
 
 extern "C" void on_sigint(int)
 {
-    const int n = ++g_interrupts;
+    const int n = ++g_stage1_interrupts;
     if (n >= 2)
-        g_hard_stop = true;
+        g_stage1_hard_stop = true;
     if (n >= 3)
         signal(SIGINT, SIG_DFL);
 }
@@ -213,302 +210,375 @@ std::vector<std::string> unit_sequence(const Json &s, const Mpz &n)
     return ads;
 }
 
+bool any_given(const Stage1Args &a)
+{
+    return !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() || !a.coeff_list.empty() ||
+           !a.stage1_norm.empty() || a.num_polys >= 0 || a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 ||
+           a.aprog >= 0;
+}
+
 } // namespace
+
+int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *cmd, const char *cpu_flag)
+{
+    const bool has = i + 1 < argc;
+    const std::string s = argv[i];
+    auto num = [&](long long &v) {
+        char *end = nullptr;
+        v = strtoll(argv[++i], &end, 10);
+        return *end == 0 && v >= 0;
+    };
+    bool ok = true;
+    if (s == "--n" && has)
+        a.n = argv[++i];
+    else if (s == "--min-coeff" && has)
+        a.min_coeff = argv[++i];
+    else if (s == "--max-coeff" && has)
+        a.max_coeff = argv[++i];
+    else if (s == "--coeff-list" && has)
+        a.coeff_list = argv[++i];
+    else if (s == "--stage1-norm" && has)
+        a.stage1_norm = argv[++i];
+    else if (s == "--coeff-mult" && has)
+        ok = num(a.coeff_mult);
+    else if (s == "--num-polys" && has)
+        ok = num(a.num_polys);
+    else if (s == "--qmin" && has)
+        ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= 0xffffffffLL;
+    else if (s == "--qmax" && has)
+        ok = num(a.qmax) && a.qmax >= 1 && a.qmax <= 0xffffffffLL;
+    else if (s == "--aprog" && has)
+        ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
+    else if (s == "--dev" && has)
+        a.dev = atoi(argv[++i]);
+    else if (cpu_flag && s == cpu_flag)
+        a.cpu = true;
+    else if (s == "--test-caps")
+        a.test_caps = true; /* tiny engine capacities: every replay path runs */
+    else if (s == "--test-reverse" && has)
+        a.test_reverse = atoi(argv[++i]); /* the next K units, last first */
+    else
+        return 0;
+    if (!ok) {
+        fprintf(stderr, "%s: bad argument '%s'\n", cmd, argv[i]);
+        return -1;
+    }
+    return 1;
+}
+
+Stage1Interrupts::Stage1Interrupts()
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_sigint;
+    sigaction(SIGINT, &sa, &old_);
+}
+
+Stage1Interrupts::~Stage1Interrupts()
+{
+    sigaction(SIGINT, &old_, nullptr);
+}
+
+Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
+{
+    /* settings: fixed by the first run */
+    const std::string settings_rel = "stage1/settings.json";
+    struct stat st;
+    Json settings;
+    const bool have = !stat(run_.path(settings_rel).c_str(), &st);
+    if (have) {
+        settings = Json::parse(read_file(run_.path(settings_rel)));
+        n_ = settings.at("n").as_mpz();
+        norm_ = settings.at("stage1_norm").as_double();
+        if (any_given(a_)) {
+            Stage1Args b = a_;
+            if (b.n.empty())
+                b.n = n_.str();
+            Mpz n2;
+            double norm2;
+            if (make_settings(b, n2, norm2) != settings)
+                throw RunError("this run's stage 1 settings (" + run_.path(settings_rel) +
+                               ") differ from the arguments; rerun without them to resume, or use a new "
+                               "run directory");
+        }
+        ads_ = unit_sequence(settings, n_);
+    } else {
+        if (a_.n.empty())
+            throw RunError("--n N is needed to start stage 1");
+        settings = make_settings(a_, n_, norm_);
+        ads_ = unit_sequence(settings, n_); /* refuses an empty sequence before it is fixed */
+        new_settings_ = settings.dump() + "\n";
+    }
+    target_ = (uint64_t)settings.at("num_polys").as_int();
+    so_.stage1_norm = norm_;
+    so_.qmin = (uint32_t)settings.at("audit").at("qmin").as_int();
+    so_.qmax = (uint32_t)settings.at("audit").at("qmax").as_int();
+    so_.aprog = (uint32_t)settings.at("audit").at("aprog").as_int();
+    so_.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
+    so_.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
+}
+
+void Stage1Job::open()
+{
+    run_.make_dirs("stage1");
+    run_.make_dirs("logs");
+    if (!new_settings_.empty()) {
+        run_.write_atomic("stage1/settings.json", new_settings_);
+        new_settings_.clear();
+    }
+    log_.reset(fopen(run_.path("logs/stage1.log").c_str(), "a"));
+    if (!log_)
+        throw std::runtime_error(run_.path("logs/stage1.log") + ": " + strerror(errno));
+    fprintf(log_.get(), "[%s] polyselect stage1 (build %s): %zu units, stage 1 norm %.2e\n", time_stamp().c_str(),
+            source_hash(), ads_.size(), norm_);
+
+    hits_ = std::make_unique<s1::HitLog>(run_.path("stage1/hits.log"));
+    if (hits_->truncated()) {
+        fprintf(log_.get(), "hits.log: dropped a torn tail of %llu bytes\n", (unsigned long long)hits_->truncated());
+        printf("hits.log: dropped a torn tail of %llu bytes (that unit is redone)\n",
+               (unsigned long long)hits_->truncated());
+    }
+    for (const auto &u : hits_->units())
+        if (u.first >= ads_.size() || u.second.ad != ads_[u.first])
+            throw RunError("stage1/hits.log has unit " + std::to_string(u.first) + " (a_d " + u.second.ad +
+                           "), which isn't in this run's sequence");
+    if (hits_->stopped() && (hits_->stop_idx() >= ads_.size() || hits_->stop_ad() != ads_[hits_->stop_idx()]))
+        throw RunError("stage1/hits.log stops at unit " + std::to_string(hits_->stop_idx()) + " (a_d " +
+                       hits_->stop_ad() + "), which isn't in this run's sequence");
+}
+
+int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
+{
+    s1::HitLog &hits = *hits_;
+    /* the target count's stop, decided as the published frontier advances */
+    auto decide_stop = [&] {
+        uint64_t s_idx;
+        if (!hits.stopped() && hits.first_reaching(target_, s_idx)) {
+            hits.write_stop(s_idx, ads_[s_idx]);
+            printf("reached %llu polynomials at a_d %s; stopping\n", (unsigned long long)target_, ads_[s_idx].c_str());
+        }
+    };
+    decide_stop();
+    if (on_publish)
+        on_publish(hits);
+
+    /* the units still to do, in sequence order (the reverse test mode takes the next K
+       last first) */
+    std::vector<uint64_t> todo;
+    for (uint64_t i = 0; i < ads_.size(); i++)
+        if (!hits.units().count(i) && (!hits.stopped() || i <= hits.stop_idx()))
+            todo.push_back(i);
+    if (a_.test_reverse > 1)
+        std::reverse(todo.begin(), todo.begin() + std::min<size_t>(todo.size(), (size_t)a_.test_reverse));
+
+    std::unique_ptr<s1::CollisionBackend> backend;
+    if (!todo.empty()) {
+        if (a_.cpu) {
+            backend = s1::make_host_backend();
+            printf("stage 1 on the CPU (the exact host reference)\n");
+        } else {
+            s1::Stage1GpuOptions go;
+            go.dev = a_.dev;
+            go.max_entries32 = so_.max_entries32;
+            go.max_entries64 = so_.max_entries64;
+            if (a_.test_caps) {
+                go.caps.found = 4;
+                go.caps.candidates = 64;
+                go.caps.values = 64;
+                go.caps.arena_width = 2;
+                go.caps.bucket_start = 8;
+                go.caps.hash_words_max = 64;
+            }
+            s1::Stage1GpuOpen opened = s1::open_stage1_gpu(go);
+            if (!opened.backend)
+                throw std::runtime_error("stage 1 needs the GPU: " + opened.why);
+            backend = std::move(opened.backend);
+            printf("stage 1 on %s\n", opened.device.c_str());
+            fprintf(log_.get(), "GPU: %s%s\n", opened.device.c_str(), a_.test_caps ? " (test capacities)" : "");
+        }
+        fflush(stdout);
+    }
+
+    Stage1Interrupts interrupts;
+    bool interrupted = false;
+    for (uint64_t idx : todo) {
+        if (hits.stopped() && idx > hits.stop_idx())
+            continue;
+        if (g_stage1_interrupts.load() || g_stage1_hard_stop.load()) {
+            interrupted = true;
+            break;
+        }
+        run_.status("stage1", [&] {
+            Json e = Json::object();
+            e.set("a_d", Json::string(ads_[idx]));
+            e.set("unit", Json::integer((long long)idx));
+            e.set("units", Json::integer((long long)ads_.size()));
+            return e;
+        }());
+        s1::Coeff c;
+        if (!c.high_coeff.set_str(ads_[idx]) || mpz_sgn(c.high_coeff.get()) <= 0)
+            throw RunError("a_d " + ads_[idx] + " isn't a positive integer");
+        s1::coeff_bounds(c, n_, norm_);
+        s1::CoeffResult res;
+        fprintf(log_.get(), "[%s] ", time_stamp().c_str());
+        if (!s1::search_coefficient(n_, c, *backend, so_, res, log_.get(), &g_stage1_hard_stop)) {
+            fprintf(log_.get(), "coeff %s: stopped; it is redone on the rerun\n", ads_[idx].c_str());
+            interrupted = true;
+            break;
+        }
+        hits.commit_unit(idx, ads_[idx], res.records);
+        printf("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
+               ads_[idx].c_str(), res.records.size(), (unsigned long long)res.valid,
+               (unsigned long long)hits.published_polys());
+        fflush(stdout);
+        fprintf(log_.get(),
+                "coeff %s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
+                "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
+                "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s, "
+                "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
+                "candidate, %u value, %u found; hash caps %u, arena fallbacks %u\n",
+                ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
+                (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
+                (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
+                (unsigned long long)res.valid, (unsigned long long)res.not_coprime, (unsigned long long)res.crap,
+                (unsigned long long)res.filtered, (unsigned long long)res.expand_failed, res.engine.engine_ms / 1000.0,
+                (unsigned long long)res.engine.candidates, (unsigned long long)res.engine.dedup,
+                (unsigned long long)res.engine.matched, res.engine.bucket_max, res.engine.bucket_grows,
+                res.engine.candidate_grows, res.engine.value_grows, res.engine.found_grows, res.engine.hash_caps,
+                res.engine.arena_fallbacks);
+        fflush(log_.get());
+        decide_stop();
+        if (on_publish)
+            on_publish(hits);
+    }
+    backend.reset(); /* the GPU's buffers go before whatever runs next */
+    if (interrupted && !g_stage1_interrupts.load())
+        return 3; /* stopped by its caller, which says why */
+    if (interrupted) {
+        Json e = Json::object();
+        e.set("units_done", Json::integer((long long)hits.units().size()));
+        run_.status("stage1 interrupted", e);
+        printf("stage 1 interrupted; rerun the same command to continue\n");
+        return 3;
+    }
+    return 0;
+}
+
+uint64_t Stage1Job::export_results()
+{
+    /* the published hits, a unit at a time (a large run's file is several hundred MB), to
+       a temporary name, synced, then renamed */
+    const s1::HitLog &hits = *hits_;
+    const uint64_t published = hits.published();
+    uint64_t polys = 0;
+    const std::string n_line = "n: " + n_.str() + "\n";
+    const std::string ms_path = run_.path("stage1/hits.ms"), tmp_path = ms_path + ".tmp";
+    const Json stopped_at = hits.stopped() ? Json::string(ads_[hits.stop_idx()]) : Json();
+
+    /* kept if an earlier export has the same units and its hits.ms is intact: a resume
+       after stage 1 doesn't rewrite a file of several hundred MB */
+    struct stat st;
+    if (!stat(run_.path("stage1/summary.json").c_str(), &st) && !stat(ms_path.c_str(), &st)) {
+        Json old;
+        bool same = false;
+        try {
+            old = Json::parse(read_file(run_.path("stage1/summary.json")));
+            same = old.at("n") == Json::integer(n_) && old.at("units").as_int() == (long long)ads_.size() &&
+                   old.at("units_published").as_int() == (long long)published && old.at("stopped_at") == stopped_at &&
+                   sha256_file(ms_path) == old.at("hits_sha256").as_string();
+        } catch (const std::exception &) {
+            same = false; /* exported again */
+        }
+        if (same) {
+            run_.status("stage1 complete", old);
+            printf("stage 1 complete: %s polynomials from %llu units in %s\n", old.at("polynomials").number_text().c_str(),
+                   (unsigned long long)published, ms_path.c_str());
+            return (uint64_t)old.at("polynomials").as_int();
+        }
+    }
+
+    Sha256 ms_sha;
+    {
+        FILE *out = fopen(tmp_path.c_str(), "wb");
+        if (!out)
+            throw std::runtime_error(tmp_path + ": " + strerror(errno));
+        bool ok = true;
+        for (uint64_t i = 0; i < published && ok; i++) {
+            std::string block;
+            for (const std::string &r : hits.read_unit(hits.units().at(i))) {
+                block += n_line + r + "\n";
+                polys++;
+            }
+            ms_sha.update(block);
+            ok = fwrite(block.data(), 1, block.size(), out) == block.size();
+        }
+        if (fclose(out) || !ok)
+            throw std::runtime_error(tmp_path + ": write error");
+    }
+    sync_path(tmp_path, false);
+    if (rename(tmp_path.c_str(), ms_path.c_str()))
+        throw std::runtime_error(ms_path + ": " + strerror(errno));
+    sync_path(run_.path("stage1"), true);
+    Json sum = Json::object();
+    sum.set("n", Json::integer(n_));
+    sum.set("units", Json::integer((long long)ads_.size()));
+    sum.set("units_published", Json::integer((long long)published));
+    sum.set("polynomials", Json::integer((long long)polys));
+    sum.set("stopped_at", stopped_at);
+    sum.set("hits_sha256", Json::string(ms_sha.hex()));
+    run_.write_atomic("stage1/summary.json", sum.dump() + "\n");
+    run_.status("stage1 complete", sum);
+    printf("stage 1 complete: %llu polynomials from %llu units in %s\n", (unsigned long long)polys,
+           (unsigned long long)published, run_.path("stage1/hits.ms").c_str());
+    return polys;
+}
 
 int cmd_stage1(int argc, char **argv)
 {
     Stage1Args a;
+    std::string run_dir, policy;
+    bool allow_other_build = false;
     for (int i = 1; i < argc; i++) {
-        const bool has = i + 1 < argc;
         const std::string s = argv[i];
-        auto num = [&](long long &v) {
-            char *end = nullptr;
-            v = strtoll(argv[++i], &end, 10);
-            return *end == 0 && v >= 0;
-        };
-        bool ok = true;
-        if (s == "--run-dir" && has)
-            a.run_dir = argv[++i];
-        else if (s == "--n" && has)
-            a.n = argv[++i];
-        else if (s == "--min-coeff" && has)
-            a.min_coeff = argv[++i];
-        else if (s == "--max-coeff" && has)
-            a.max_coeff = argv[++i];
-        else if (s == "--coeff-list" && has)
-            a.coeff_list = argv[++i];
-        else if (s == "--stage1-norm" && has)
-            a.stage1_norm = argv[++i];
-        else if (s == "--coeff-mult" && has)
-            ok = num(a.coeff_mult);
-        else if (s == "--num-polys" && has)
-            ok = num(a.num_polys);
-        else if (s == "--qmin" && has)
-            ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= 0xffffffffLL;
-        else if (s == "--qmax" && has)
-            ok = num(a.qmax) && a.qmax >= 1 && a.qmax <= 0xffffffffLL;
-        else if (s == "--aprog" && has)
-            ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
-        else if (s == "--dev" && has)
-            a.dev = atoi(argv[++i]);
-        else if (s == "--cpu-reference")
-            a.cpu = true;
-        else if (s == "--allow-other-build")
-            a.allow_other_build = true;
-        else if (s == "--test-caps")
-            a.test_caps = true; /* tiny engine capacities: every replay path runs */
-        else if (s == "--test-reverse" && has)
-            a.test_reverse = atoi(argv[++i]); /* the next K units, last first */
-        else if (s == "-h" || s == "--help") {
+        const bool has = i + 1 < argc;
+        if (s == "--run-dir" && has) {
+            run_dir = argv[++i];
+            continue;
+        }
+        if (s == "--policy" && has) {
+            policy = argv[++i];
+            continue;
+        }
+        if (s == "--allow-other-build") {
+            allow_other_build = true;
+            continue;
+        }
+        if (s == "-h" || s == "--help") {
             usage(stdout);
             return 0;
-        } else
-            ok = false;
-        if (!ok) {
-            fprintf(stderr, "polyselect stage1: bad argument '%s'\n", argv[i]);
-            usage(stderr);
-            return 2;
         }
+        const int r = parse_stage1_arg(argc, argv, i, a, "polyselect stage1", "--cpu-reference");
+        if (r == 1)
+            continue;
+        if (r == 0)
+            fprintf(stderr, "polyselect stage1: bad argument '%s'\n", argv[i]);
+        usage(stderr);
+        return 2;
     }
-    if (a.run_dir.empty()) {
+    if (run_dir.empty()) {
         usage(stderr);
         return 2;
     }
 
     try {
-        RunDir run(a.run_dir);
+        RunDir run(run_dir);
         try {
-            check_run_config(run, "legacy-v1", source_hash(), a.allow_other_build);
-            run.make_dirs("stage1");
-            run.make_dirs("logs");
-
-            /* settings: fixed by the first run */
-            const std::string settings_rel = "stage1/settings.json";
-            struct stat st;
-            Json settings;
-            Mpz n;
-            double norm = 0;
-            const bool have = !stat(run.path(settings_rel).c_str(), &st);
-            const bool given = !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() ||
-                               !a.coeff_list.empty() || !a.stage1_norm.empty() || a.num_polys >= 0 ||
-                               a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 || a.aprog >= 0;
-            if (have) {
-                settings = Json::parse(read_file(run.path(settings_rel)));
-                n = settings.at("n").as_mpz();
-                norm = settings.at("stage1_norm").as_double();
-                if (given) {
-                    if (a.n.empty())
-                        a.n = n.str();
-                    Mpz n2;
-                    double norm2;
-                    const Json want = make_settings(a, n2, norm2);
-                    if (want != settings)
-                        throw RunError("this run's stage 1 settings (" + run.path(settings_rel) +
-                                       ") differ from the arguments; rerun without them to resume, or use a new "
-                                       "run directory");
-                }
-            }
-            std::vector<std::string> ads;
-            if (have) {
-                ads = unit_sequence(settings, n);
-            } else {
-                if (a.n.empty())
-                    throw RunError("--n N is needed to start stage 1");
-                settings = make_settings(a, n, norm);
-                ads = unit_sequence(settings, n); /* refuses an empty sequence before it is fixed */
-                run.write_atomic(settings_rel, settings.dump() + "\n");
-            }
-            const uint64_t target = (uint64_t)settings.at("num_polys").as_int();
-            s1::SearchOptions so;
-            so.stage1_norm = norm;
-            so.qmin = (uint32_t)settings.at("audit").at("qmin").as_int();
-            so.qmax = (uint32_t)settings.at("audit").at("qmax").as_int();
-            so.aprog = (uint32_t)settings.at("audit").at("aprog").as_int();
-            so.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
-            so.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
-
-            FILE *log = fopen(run.path("logs/stage1.log").c_str(), "a");
-            if (!log)
-                throw std::runtime_error(run.path("logs/stage1.log") + ": " + strerror(errno));
-            std::unique_ptr<FILE, int (*)(FILE *)> log_closer(log, fclose);
-            fprintf(log, "[%s] polyselect stage1 (build %s): %zu units, stage 1 norm %.2e\n", time_stamp().c_str(),
-                    source_hash(), ads.size(), norm);
-
-            s1::HitLog hits(run.path("stage1/hits.log"));
-            if (hits.truncated()) {
-                fprintf(log, "hits.log: dropped a torn tail of %llu bytes\n", (unsigned long long)hits.truncated());
-                printf("hits.log: dropped a torn tail of %llu bytes (that unit is redone)\n",
-                       (unsigned long long)hits.truncated());
-            }
-            for (const auto &u : hits.units())
-                if (u.first >= ads.size() || u.second.ad != ads[u.first])
-                    throw RunError("stage1/hits.log has unit " + std::to_string(u.first) + " (a_d " + u.second.ad +
-                                   "), which isn't in this run's sequence");
-            if (hits.stopped() && (hits.stop_idx() >= ads.size() || hits.stop_ad() != ads[hits.stop_idx()]))
-                throw RunError("stage1/hits.log stops at unit " + std::to_string(hits.stop_idx()) + " (a_d " +
-                               hits.stop_ad() + "), which isn't in this run's sequence");
-
-            /* the units still to do, in sequence order (the reverse test mode takes the
-               next K last first) */
-            std::vector<uint64_t> todo;
-            for (uint64_t i = 0; i < ads.size(); i++)
-                if (!hits.units().count(i))
-                    todo.push_back(i);
-            if (a.test_reverse > 1)
-                std::reverse(todo.begin(), todo.begin() + std::min<size_t>(todo.size(), (size_t)a.test_reverse));
-
-            std::unique_ptr<s1::CollisionBackend> backend;
-            uint64_t stop_idx = 0;
-            const bool stopping = hits.stopped() || hits.first_reaching(target, stop_idx);
-            if (hits.stopped())
-                stop_idx = hits.stop_idx();
-            bool pending = false;
-            for (uint64_t i : todo)
-                if (!stopping || i <= stop_idx)
-                    pending = true;
-            if (pending) {
-                if (a.cpu) {
-                    backend = s1::make_host_backend();
-                    printf("stage 1 on the CPU (the exact host reference)\n");
-                } else {
-                    s1::Stage1GpuOptions go;
-                    go.dev = a.dev;
-                    go.max_entries32 = so.max_entries32;
-                    go.max_entries64 = so.max_entries64;
-                    if (a.test_caps) {
-                        go.caps.found = 4;
-                        go.caps.candidates = 64;
-                        go.caps.values = 64;
-                        go.caps.arena_width = 2;
-                        go.caps.bucket_start = 8;
-                        go.caps.hash_words_max = 64;
-                    }
-                    s1::Stage1GpuOpen opened = s1::open_stage1_gpu(go);
-                    if (!opened.backend)
-                        throw std::runtime_error("stage 1 needs the GPU: " + opened.why);
-                    backend = std::move(opened.backend);
-                    printf("stage 1 on %s\n", opened.device.c_str());
-                    fprintf(log, "GPU: %s%s\n", opened.device.c_str(), a.test_caps ? " (test capacities)" : "");
-                }
-                fflush(stdout);
-            }
-
-            struct sigaction sa;
-            memset(&sa, 0, sizeof sa);
-            sa.sa_handler = on_sigint;
-            sigaction(SIGINT, &sa, nullptr);
-
-            bool interrupted = false;
-            for (uint64_t idx : todo) {
-                if (hits.stopped() && idx > hits.stop_idx())
-                    continue;
-                uint64_t s_idx;
-                if (!hits.stopped() && hits.first_reaching(target, s_idx)) {
-                    hits.write_stop(s_idx, ads[s_idx]);
-                    printf("reached %llu polynomials at a_d %s; stopping\n", (unsigned long long)target,
-                           ads[s_idx].c_str());
-                    if (idx > s_idx)
-                        continue;
-                }
-                if (g_interrupts.load()) {
-                    interrupted = true;
-                    break;
-                }
-                run.status("stage1", [&] {
-                    Json e = Json::object();
-                    e.set("a_d", Json::string(ads[idx]));
-                    e.set("unit", Json::integer((long long)idx));
-                    e.set("units", Json::integer((long long)ads.size()));
-                    return e;
-                }());
-                s1::Coeff c;
-                if (!c.high_coeff.set_str(ads[idx]) || mpz_sgn(c.high_coeff.get()) <= 0)
-                    throw RunError("a_d " + ads[idx] + " isn't a positive integer");
-                s1::coeff_bounds(c, n, norm);
-                s1::CoeffResult res;
-                fprintf(log, "[%s] ", time_stamp().c_str());
-                if (!s1::search_coefficient(n, c, *backend, so, res, log, &g_hard_stop)) {
-                    fprintf(log, "coeff %s: stopped; it is redone on the rerun\n", ads[idx].c_str());
-                    interrupted = true;
-                    break;
-                }
-                hits.commit_unit(idx, ads[idx], res.records);
-                printf("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n",
-                       time_stamp().c_str(), ads[idx].c_str(), res.records.size(), (unsigned long long)res.valid,
-                       (unsigned long long)hits.published_polys());
-                fflush(stdout);
-                fprintf(log,
-                        "coeff %s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
-                        "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
-                        "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s, "
-                        "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
-                        "candidate, %u value, %u found; hash caps %u, arena fallbacks %u\n",
-                        ads[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
-                        (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
-                        (unsigned long long)res.found, (unsigned long long)res.found_peak,
-                        (unsigned long long)res.admitted, (unsigned long long)res.valid,
-                        (unsigned long long)res.not_coprime, (unsigned long long)res.crap,
-                        (unsigned long long)res.filtered, (unsigned long long)res.expand_failed,
-                        res.engine.engine_ms / 1000.0, (unsigned long long)res.engine.candidates,
-                        (unsigned long long)res.engine.dedup, (unsigned long long)res.engine.matched,
-                        res.engine.bucket_max, res.engine.bucket_grows, res.engine.candidate_grows,
-                        res.engine.value_grows, res.engine.found_grows, res.engine.hash_caps,
-                        res.engine.arena_fallbacks);
-                fflush(log);
-            }
-            if (!interrupted && !hits.stopped()) {
-                uint64_t s_idx;
-                if (hits.first_reaching(target, s_idx))
-                    hits.write_stop(s_idx, ads[s_idx]);
-            }
-            signal(SIGINT, SIG_DFL);
-            if (interrupted) {
-                Json e = Json::object();
-                e.set("units_done", Json::integer((long long)hits.units().size()));
-                run.status("stage1 interrupted", e);
-                printf("stage 1 interrupted; rerun the same command to continue\n");
+            check_run_config(run, policy, source_hash(), allow_other_build);
+            Stage1Job job(run, a);
+            job.open();
+            if (job.run() == 3)
                 return 3;
-            }
-
-            /* done: export the published hits, a unit at a time (a large run's file is
-               several hundred MB) to a temporary name, synced, then renamed */
-            const uint64_t published = hits.published();
-            uint64_t polys = 0;
-            const std::string n_line = "n: " + n.str() + "\n";
-            const std::string ms_path = run.path("stage1/hits.ms"), tmp_path = ms_path + ".tmp";
-            Sha256 ms_sha;
-            {
-                FILE *out = fopen(tmp_path.c_str(), "wb");
-                if (!out)
-                    throw std::runtime_error(tmp_path + ": " + strerror(errno));
-                bool ok = true;
-                for (uint64_t i = 0; i < published && ok; i++) {
-                    std::string block;
-                    for (const std::string &r : hits.read_unit(hits.units().at(i))) {
-                        block += n_line + r + "\n";
-                        polys++;
-                    }
-                    ms_sha.update(block);
-                    ok = fwrite(block.data(), 1, block.size(), out) == block.size();
-                }
-                if (fclose(out) || !ok)
-                    throw std::runtime_error(tmp_path + ": write error");
-            }
-            sync_path(tmp_path, false);
-            if (rename(tmp_path.c_str(), ms_path.c_str()))
-                throw std::runtime_error(ms_path + ": " + strerror(errno));
-            sync_path(run.path("stage1"), true);
-            Json sum = Json::object();
-            sum.set("n", Json::integer(n));
-            sum.set("units", Json::integer((long long)ads.size()));
-            sum.set("units_published", Json::integer((long long)published));
-            sum.set("polynomials", Json::integer((long long)polys));
-            sum.set("stopped_at", hits.stopped() ? Json::string(ads[hits.stop_idx()]) : Json());
-            sum.set("hits_sha256", Json::string(ms_sha.hex()));
-            run.write_atomic("stage1/summary.json", sum.dump() + "\n");
-            run.status("stage1 complete", sum);
-            printf("stage 1 complete: %llu polynomials from %llu units in %s\n", (unsigned long long)polys,
-                   (unsigned long long)published, run.path("stage1/hits.ms").c_str());
+            job.export_results();
             return 0;
         } catch (const std::exception &e) {
             Json extra = Json::object();

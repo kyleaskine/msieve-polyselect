@@ -1,8 +1,9 @@
 /* polyselect import: take stage 1's raw polynomials into a run directory and rank them,
- * the reference driver's `preprocess` (msieve-s scripts/gpu_pipeline.py) under the
- * legacy-v1 ordering policy:
+ * the reference driver's `preprocess` (msieve-s scripts/gpu_pipeline.py), under the
+ * legacy-v1 ordering policy unless --policy canonical-v1 (or the run's own) says
+ * otherwise:
  *
- *   polyselect import --run-dir DIR [--input FILE] [--sopt-threads N] [--dev N]
+ *   polyselect import --run-dir DIR [--input FILE] [--policy P] [--sopt-threads N] [--dev N]
  *                     [--slice SECONDS] [--cpu] [--allow-other-build]
  *
  * Steps, each checkpointed (src/driver/rundir.h):
@@ -17,8 +18,8 @@
  *   sopt_e0   size optimization at effort 0 of every polynomial, on the GPU (--cpu: the
  *             CPU port): import/e0.txt, the pairs in s23_sopt's format
  *   index_e0  every pair checked, then ranked by exp_E as printed (%.2f), ties in input
- *             order: import/e0_rank.txt (one input number per line, best first),
- *             import/e0.json
+ *             order (canonical-v1: by the raw polynomial's CADO text, bytewise):
+ *             import/e0_rank.txt (one input number per line, best first), import/e0.json
  * Rerunning the command resumes; --input is needed only the first time. Exit status 0,
  * 1 for a problem with the input or the run, 2 for a GPU or I/O failure. */
 #include <sys/stat.h>
@@ -48,7 +49,7 @@ namespace ps {
 namespace {
 
 struct ImportOptions {
-    std::string run_dir, input;
+    std::string run_dir, input, policy;
     int sopt_threads = 8, dev = 0;
     double slice = 10;
     bool cpu = false, allow_other_build = false;
@@ -56,19 +57,9 @@ struct ImportOptions {
 
 void usage(FILE *f)
 {
-    fprintf(f, "usage: polyselect import --run-dir DIR [--input FILE] [--sopt-threads N] [--dev N] [--slice S]\n"
-               "                         [--cpu] [--allow-other-build]\n");
+    fprintf(f, "usage: polyselect import --run-dir DIR [--input FILE] [--policy legacy-v1|canonical-v1]\n"
+               "                         [--sopt-threads N] [--dev N] [--slice S] [--cpu] [--allow-other-build]\n");
 }
-
-/* a dedupe key's hash: its first eight bytes (the key is itself a SHA-256) */
-struct DigestHash {
-    size_t operator()(const std::array<unsigned char, 32> &d) const
-    {
-        size_t h;
-        memcpy(&h, d.data(), sizeof h);
-        return h;
-    }
-};
 
 /* the source's identity: its absolute path, the bytes read and their sha256 */
 Json identity(const std::string &source, unsigned long long bytes, const std::string &sha)
@@ -205,13 +196,16 @@ void step_sopt_e0(RunDir &run, const ImportOptions &o)
     run_sopt_step(run, "sopt_e0", sig, "import/hits.poly", "import/e0.txt", 0, x);
 }
 
-void step_index_e0(RunDir &run)
+void step_index_e0(RunDir &run, const std::string &policy)
 {
     const Json raw_info = Json::parse(read_file(run.path("import/raw.json")));
     const long long expected = raw_info.at("unique_count").as_int();
+    const bool canonical = policy == kCanonicalV1;
     Json sig = Json::object();
     sig.set("input", Json::string(run.output_digest("sopt_e0", "import/e0.txt")));
     sig.set("expected", Json::integer(expected));
+    if (canonical) /* legacy-v1's signature stays the reference's */
+        sig.set("policy", Json::string(policy));
     const std::vector<std::string> outputs = {"import/e0_rank.txt", "import/e0.json"};
     if (run.done("index_e0", sig, outputs))
         return;
@@ -220,18 +214,18 @@ void step_index_e0(RunDir &run)
     fflush(stdout);
     const double start = wall_now();
     /* index_sopt: every pair checked against the first one's n, stats finite */
-    std::vector<std::pair<double, long long>> keys;
+    std::vector<E0Key> keys;
     keys.reserve((size_t)expected);
     Mpz n;
     const size_t count = check_sopt_output(run.path("import/e0.txt"), n, false, expected, [&](SoptPair &&pair) {
-        keys.emplace_back(pair.opt.at("exp_E").as_double(), (long long)keys.size() + 1);
+        keys.push_back(e0_key(pair, (long long)keys.size() + 1, canonical));
     });
-    /* sqlite's ORDER BY expe, id */
+    /* legacy-v1: sqlite's ORDER BY expe, id; canonical-v1: expe, then the raw text */
     std::sort(keys.begin(), keys.end());
     std::string rank;
     rank.reserve(count * 9);
-    for (const auto &k : keys)
-        rank += std::to_string(k.second) + "\n";
+    for (const E0Key &k : keys)
+        rank += std::to_string(k.id) + "\n";
     run.write_partial("import/e0_rank.txt", rank);
     Json info = Json::object();
     info.set("n", Json::integer(n));
@@ -253,6 +247,8 @@ int cmd_import(int argc, char **argv)
             o.run_dir = argv[++i];
         else if (a == "--input" && has)
             o.input = argv[++i];
+        else if (a == "--policy" && has)
+            o.policy = argv[++i];
         else if (a == "--sopt-threads" && has)
             o.sopt_threads = atoi(argv[++i]);
         else if (a == "--dev" && has)
@@ -280,10 +276,10 @@ int cmd_import(int argc, char **argv)
     try {
         RunDir run(o.run_dir);
         try {
-            check_run_config(run, "legacy-v1", source_hash(), o.allow_other_build);
+            const std::string policy = check_run_config(run, o.policy, source_hash(), o.allow_other_build);
             step_raw(run, o);
             step_sopt_e0(run, o);
-            step_index_e0(run);
+            step_index_e0(run, policy);
             const Json info = Json::parse(read_file(run.path("import/e0.json")));
             Json extra = Json::object();
             extra.set("polynomials", info.at("count"));

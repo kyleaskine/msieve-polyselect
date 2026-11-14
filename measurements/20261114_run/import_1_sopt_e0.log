@@ -1,0 +1,6 @@
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+# polyselect sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: effort 0, GPU port with exact fallback, batches of 4096
+# polyselect sopt: 60384 polynomials, effort 0; 541932 candidates (9.0 per poly), 541143 kept after dedupe; 0 redone on the exact path
+# polyselect sopt: phases: prepare 1.22 s lll 5.10 s dedupe 0.05 s descent 28.25 s reduce 0.01 s; 75 launches

@@ -57,6 +57,11 @@ double wall_seconds_since(double start)
 
 void crash_point(const std::string &step, const char *point)
 {
+    static const char *const interrupt = getenv("POLYSELECT_INTERRUPT_AT");
+    if (interrupt && step + ":" + point == interrupt) {
+        fprintf(stderr, "polyselect: Ctrl-C injected at %s:%s\n", step.c_str(), point);
+        raise(SIGINT);
+    }
     static const char *const want = getenv("POLYSELECT_CRASH_AT");
     if (!want || step + ":" + point != want)
         return;
@@ -206,16 +211,23 @@ std::string RunDir::output_digest(const std::string &step, const std::string &re
     return rec.at("outputs").at(rel).as_string();
 }
 
-void check_run_config(RunDir &run, const std::string &policy, const std::string &build, bool allow_other_build)
+const char *const kLegacyV1 = "legacy-v1";
+const char *const kCanonicalV1 = "canonical-v1";
+
+std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
+                             bool allow_other_build)
 {
+    if (!requested.empty() && requested != kLegacyV1 && requested != kCanonicalV1)
+        throw RunError("unknown ordering policy " + requested + " (legacy-v1 or canonical-v1)");
     const std::string file = run.path("config.json");
     struct stat st;
     if (stat(file.c_str(), &st)) {
+        const std::string policy = requested.empty() ? kLegacyV1 : requested;
         Json c = Json::object();
         c.set("policy", Json::string(policy));
         c.set("build", Json::string(build));
         run.write_atomic("config.json", c.dump() + "\n");
-        return;
+        return policy;
     }
     Json c;
     try {
@@ -225,9 +237,9 @@ void check_run_config(RunDir &run, const std::string &policy, const std::string 
     } catch (const std::exception &e) {
         throw RunError(file + ": " + e.what());
     }
-    if (c.at("policy").as_string() != policy)
-        throw RunError("the run uses ordering policy " + c.at("policy").as_string() + ", not " + policy +
-                       "; use a new run directory");
+    const std::string policy = c.at("policy").as_string();
+    if (!requested.empty() && requested != policy)
+        throw RunError("the run uses ordering policy " + policy + ", not " + requested + "; use a new run directory");
     if (c.at("build").as_string() != build) {
         if (!allow_other_build)
             throw RunError("the run was made by polyselect source " + c.at("build").as_string() +
@@ -249,6 +261,7 @@ void check_run_config(RunDir &run, const std::string &policy, const std::string 
             run.write_atomic("config.json", c.dump() + "\n");
         }
     }
+    return policy;
 }
 
 } // namespace ps

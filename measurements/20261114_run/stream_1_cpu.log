@@ -1,0 +1,7 @@
+e0 stream: 0 units committed, 0 unique polynomials
+unit 0 a_d 420: 12739 records, 11805 new; 11805 unique in all
+e0 stream: 1 units, 11805 polynomials in 75.6 s (sopt 66.8 s); 0 redone on the exact path
+unit 1 a_d 480: 29955 records, 27519 new; 39324 unique in all
+e0 stream: 1 units, 27519 polynomials in 176.6 s (sopt 156.4 s); 0 redone on the exact path
+unit 2 a_d 540: 23012 records, 21060 new; 60384 unique in all
+e0 stream: 1 units, 21060 polynomials in 129.0 s (sopt 113.5 s); 0 redone on the exact path

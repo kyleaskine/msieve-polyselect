@@ -18,6 +18,7 @@
 #include "stage1/coeff.h"
 #include "stage1/factory.h"
 #include "stage1/ffroots.h"
+#include "driver/framelog.h"
 #include "stage1/hitlog.h"
 #include "stage1/prime_sieve.h"
 #include "stage1/search.h"
@@ -236,8 +237,8 @@ void check_hitlog()
     /* a torn tail: half a frame, an H without its D */
     {
         std::ofstream f(path, std::ios::app | std::ios::binary);
-        const std::string h = hitlog_frame('H', "H 3 600 1\n" + rec(5) + "\n");
-        f << h << hitlog_frame('D', "D 3 600 1 x").substr(0, 7);
+        const std::string h = log_frame('H', "H 3 600 1\n" + rec(5) + "\n");
+        f << h << log_frame('D', "D 3 600 1 x").substr(0, 7);
     }
     {
         HitLog log(path);
@@ -245,7 +246,7 @@ void check_hitlog()
     }
     {
         std::ofstream f(path, std::ios::app | std::ios::binary);
-        f << hitlog_frame('H', "H 3 600 1\n" + rec(5) + "\n");
+        f << log_frame('H', "H 3 600 1\n" + rec(5) + "\n");
     }
     {
         HitLog log(path);

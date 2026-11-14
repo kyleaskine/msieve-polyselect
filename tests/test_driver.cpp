@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -434,6 +435,79 @@ void check_rundir()
     printf("run directory: lock, commit, done, config\n");
 }
 
+/* the e0 ranking's key under both policies, and the policy a command picks for a run */
+void check_policies()
+{
+    std::ifstream in("fixtures/numeric/c188_e0_sample.txt");
+    CHECK(bool(in));
+    std::vector<SoptPair> pairs;
+    SoptHeaders headers;
+    iter_sopt(
+        in,
+        [&](SoptPair &&p) {
+            if (pairs.size() < 50)
+                pairs.push_back(std::move(p));
+        },
+        headers);
+    CHECK(pairs.size() == 50);
+    /* legacy-v1: exp_E as printed, then the input number; canonical-v1: exp_E, then the
+       raw text, whatever the numbers */
+    std::vector<E0Key> legacy, canonical;
+    for (size_t i = 0; i < pairs.size(); i++) {
+        legacy.push_back(e0_key(pairs[i], (long long)i + 1, false));
+        canonical.push_back(e0_key(pairs[i], (long long)(pairs.size() - i), true));
+        CHECK(legacy.back().text.empty() && canonical.back().text == cado_poly_text(pairs[i].raw));
+    }
+    std::sort(legacy.begin(), legacy.end());
+    std::sort(canonical.begin(), canonical.end());
+    for (size_t i = 1; i < legacy.size(); i++) {
+        CHECK(legacy[i - 1].exp_E < legacy[i].exp_E ||
+              (legacy[i - 1].exp_E == legacy[i].exp_E && legacy[i - 1].id < legacy[i].id));
+        CHECK(canonical[i - 1].exp_E < canonical[i].exp_E ||
+              (canonical[i - 1].exp_E == canonical[i].exp_E && canonical[i - 1].text < canonical[i].text));
+    }
+    E0Key a, b;
+    a.exp_E = b.exp_E = 50.25;
+    a.text = "n: 1\nY0: 2\n";
+    b.text = "n: 1\nY0: 1\n";
+    a.id = 1;
+    b.id = 2;
+    CHECK(b < a && !(a < b));
+
+    const std::string dir = OUT + "/test_driver.policy";
+    if (system(("rm -rf '" + dir + "'").c_str()) != 0)
+        CHECK(false);
+    {
+        RunDir run(dir);
+        bool unknown = false;
+        try {
+            check_run_config(run, "legacy-v2", "build-1", false);
+        } catch (const RunError &) {
+            unknown = true;
+        }
+        CHECK(unknown && !file_exists(dir + "/config.json"));
+        CHECK(check_run_config(run, "canonical-v1", "build-1", false) == "canonical-v1");
+        CHECK(check_run_config(run, "", "build-1", false) == "canonical-v1" &&
+              check_run_config(run, "canonical-v1", "build-1", false) == "canonical-v1");
+        bool other = false;
+        try {
+            check_run_config(run, "legacy-v1", "build-1", false);
+        } catch (const RunError &) {
+            other = true;
+        }
+        CHECK(other);
+    }
+    if (system(("rm -rf '" + dir + "'").c_str()) != 0)
+        CHECK(false);
+    {
+        RunDir run(dir);
+        CHECK(check_run_config(run, "", "build-1", false) == "legacy-v1");
+    }
+    if (system(("rm -rf '" + dir + "'").c_str()) != 0)
+        CHECK(false);
+    printf("policies: the e0 key's two orders; a run keeps the policy it started with\n");
+}
+
 } // namespace
 
 int main(int, char **argv)
@@ -448,5 +522,6 @@ int main(int, char **argv)
     check_rows();
     check_content_seeds();
     check_rundir();
+    check_policies();
     return check_done("test_driver");
 }

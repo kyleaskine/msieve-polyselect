@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 namespace ps {
@@ -28,6 +29,17 @@ class Sha256 {
 };
 
 std::string sha256_hex(const std::string &data);
+
+/* a dedupe key's hash, for an unordered set of digests: its first eight bytes (the key
+   is itself a SHA-256) */
+struct DigestHash {
+    size_t operator()(const std::array<unsigned char, 32> &d) const
+    {
+        size_t h;
+        memcpy(&h, d.data(), sizeof h);
+        return h;
+    }
+};
 
 /* the digest of a file's contents; throws std::runtime_error if it can't be read */
 std::string sha256_file(const std::string &path);

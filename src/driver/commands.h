@@ -14,5 +14,7 @@ int cmd_import(int argc, char **argv);
 int cmd_ropt(int argc, char **argv);
 /* polyselect stage1 (src/driver/stage1_cmd.cpp) */
 int cmd_stage1(int argc, char **argv);
+/* polyselect run (src/driver/run_cmd.cpp) */
+int cmd_run(int argc, char **argv);
 
 } // namespace ps

@@ -563,6 +563,89 @@ Gate:
 - Separately, measure what the ~400 s non-sopt category costs in-process: dedupe, stats,
   formatting and I/O.
 
+Work plan (2026-11-14, from M4's driver and M5's stage 1):
+- **`polyselect run`**: one command and one run directory, under `canonical-v1`. It takes
+  `polyselect stage1`'s settings and `polyselect ropt`'s, each fixed by the first run as
+  those commands fix them. The order is stage 1, then the e0 stream, then `rank` (the
+  top `--extract` by the stream's ranking, `pipeline/top_input.ms`), then the ropt
+  pipeline from resopt to export, unchanged. The e0 stream runs after stage 1 by
+  default, with the GPU and `--sopt-threads` host threads to itself, because streaming
+  didn't pay (below). `--stream` runs it beside stage 1 with its sopt on the GPU,
+  `--stream-cpu` with it on the CPU port, and `--no-stream` asks for the default; the
+  results are the same each way, and a resume may switch. Exit status 0 done, 3
+  interrupted (Ctrl-C), 1 a problem with the run, 2 the GPU or I/O.
+- **`canonical-v1`** is `legacy-v1` with one change: the e0 ranking breaks exp_E ties by
+  the raw polynomial's CADO text (`cado_poly_text` of the e0 pair's raw, bytewise), not
+  by input order. Every other ranking already depends only on its inputs: seeds sort
+  on (exp_E, msieve line) over `top_input.ms`, and score sorts are stable over the
+  pipeline's own order. Dedupe keeps the first copy of identical texts, so which copy
+  is kept doesn't matter. A canonical-v1 result is thus a function of the set of
+  published polynomials. `polyselect import --policy canonical-v1` ranks that way, and
+  `polyselect stage1 --policy` names the policy of a run directory it starts. ropt
+  follows the run's policy.
+- **The e0 stream** (`stream/e0.log`, framed like `hits.log`, the frame code shared).
+  It takes published units in sequence order. Each unit's records are read from
+  `hits.log` (the backlog stays on disk) and parsed as `polyselect import` parses
+  `hits.ms`, then deduplicated against every earlier unit by their CADO text. The
+  polynomials new to the run go through sopt e0, numbered from the run's count of
+  unique polynomials so far, so the blocks joined are the import's `e0.txt` byte for
+  byte. A unit commits as `E <idx> <a_d> <count> <first>` plus the pairs, then
+  `F <idx> <a_d> <count> <sha256>`, then fsync. Units commit in order, because each
+  one's dedupe depends on all before it. On open, a torn tail is truncated. The
+  committed units must be a prefix of `hits.log`'s published ones with the same a_d and
+  chained numbering; anything else is corruption. A resume rebuilds the dedupe set from
+  `hits.log`'s first k units, checks each unit's count against its E block, and
+  rebuilds the pool from the E blocks.
+- **The pool**: the top `extract` by (exp_E as printed, raw text), parsed back from each
+  committed block's text as `index_e0` parses `e0.txt`, with the same checks, so its
+  values are the import's. Memory is O(extract). `rank` writes the pool's polynomials
+  in rank order, as `select_inputs` would from the import's ranking.
+- **Sharing the GPU** (`--stream`). The stream runs on its own thread with few host threads
+  (`--stream-threads`, default 2). It uses one sopt GPU session for its lifetime, with a
+  short launch slice (`--stream-slice`, default 0.25 s, against sopt's 10 s) so stage 1's
+  kernels aren't held off for long. sopt's legacy-stream kernels don't serialize with
+  stage 1's non-blocking stream. VRAM is the tight resource on a 12 GB card. sopt's
+  64 KB stack is reserved across the context for every resident thread, about 4.7 GB on
+  the 5070, and alone sopt also takes 2.7 GB of scratch and 1.5 GB of slots. So the
+  stream asks for a quarter of the free VRAM for scratch and batches of at most 2048,
+  leaving stage 1 room to grow its buffers. `--stream-cpu` runs the stream's sopt on the
+  CPU port instead, with no VRAM. At C19x and larger hit rates (C208: 5.9 hits/s) two
+  threads keep up. Both sessions close before root optimization.
+- **Settings.** Both are checked before either is saved, so a first run refused for a
+  stage 1 setting saves nothing. Then the search settings are saved, so a changed one
+  stops a resume before stage 1 continues, and then stage 1's. A kill in the moment
+  between the two saves leaves a run that needs the whole command again; after that,
+  `--run-dir` alone resumes.
+- **Ctrl-C** is handled through stage 1, the e0 and the rank step (exit 3); in root
+  optimization it ends the process, as in `polyselect ropt`. A failed e0 stream stops
+  stage 1 at its next batch.
+- **Crash points:** stage 1's, then `e0:<torn | before-done | before-fsync | after-done>`
+  at the n-th e0 unit (`POLYSELECT_CRASH_UNIT`), `rank`'s commit points, and the
+  pipeline's. `tests/crash_run.sh` (CPU, the C125 of `crash_stage1.sh` with tiny ropt
+  settings) kills at each of them, at fixed times, and with units completed in reverse
+  order, and switches between streamed and not at some resumes. Each resume must leave
+  the same results, `hits.log` and `e0.log`. It also checks the streamed run against
+  `stage1`, `import --policy canonical-v1` and `ropt` in a second directory (the same
+  `top_input.ms` and results, and an `e0.txt` equal to the joined E blocks), and against
+  the default run. `make gate-run` does the same on the GPU, on a bounded C194 run, with
+  kills during stage 1, the stream and ropt.
+
+Measured 2026-11-14 (`measurements/20261114_run/`; C157, three a_d, five interleaved
+rounds): **streaming loses, so it stays optional and the e0 runs after stage 1 by
+default.** On the GPU, stage 1 lost about as much time as the stream's sopt took beside
+it (+37 s of 344), because stage 1 keeps the GPU busy, and the stream's small sessions
+cost 0.98 ms of GPU per polynomial against the import's 0.57 ms. Time to best.poly was
++33.4 ± 1.0 s (7.2%), and +19.3 ± 0.5 s (4.0%) once each batch's stats were formatted
+while the next batch ran. At the import's efficiency it would only tie. The CPU stream
+(2 threads) left stage 1 within noise (+4.0 ± 2.3 s) but couldn't keep up with this
+C157's 175 unique polynomials/s: +147.6 s. The default `polyselect run`, the e0 in the
+same process with the import's sizes and threads, ties the three commands (+0.4 ± 0.9 s
+of 477 s). The non-sopt category in process: dedupe 24–41 s and ranking 17–35 s on the
+C188 (the reference's 134 and 175 s), and the expected stats, about 1.5 ms of CPU per
+polynomial, made on 8 threads while the GPU runs the next batch.
+
+Passed 2026-11-14 in the clean environment (status log); M6 done.
+
 **M7: kernel and pipeline work**, measured against M6. Candidates:
 - **Stage 1 host/GPU overlap.** On the live C208 the host thread was saturated and the
   GPU idle about 11% of the time (open question 5). Double-buffer batches so the
@@ -573,7 +656,9 @@ Gate:
   port, about 60 s over 12,456 batches (5 ms per batch). Find out whether that is the
   CUDA driver waiting under WSL2 before choosing a design.
 - Stage 1 Option B: drop `gpu_root_array` and keep values in `bucket_storage`.
-- Sharing the GPU across stages.
+- Sharing the GPU across stages. M6 measured this for sopt e0: beside a busy stage 1 it
+  only displaces stage 1. It could pay only where stage 1 leaves the GPU idle, which is
+  the overlap item above.
 - ropt breadth and depth (1585 s, now the largest stage 2/3 cost).
 - The driver's host work on a shared machine (`measurements/20261112_driver/`): at nice 19
   against the user's nice-0 jobs, score_breadth took 2.6× the reference's time, breadth
@@ -599,8 +684,8 @@ Gate:
 - **Host `log` and rounding.** s23_sopt checks that the host's `log` matches what
   `host_log.h` reproduces, and if it doesn't, sends every poly to CADO. The GMP fallback
   covers that case, and the M0 manifest records glibc.
-- **Streaming may not pay.** See Why and M6. The M0 measurement says early how much is at
-  stake.
+- **Streaming may not pay.** It didn't (M6, 2026-11-14), so it stays optional. See Why
+  and M6.
 
 ## Open questions
 
@@ -630,6 +715,9 @@ Gate:
      target, under 1% of time to best.poly.
    - The bigger lever is the saturated host thread. Overlapping host work with GPU work
      could gain up to about 11% in stage 1 (M7).
+   - M6 (2026-11-14): on a C157 stage 1, sopt e0 streamed beside it took the GPU from
+     stage 1 nearly one for one (+37 s of stage 1 for 36.7 s of sopt). So whatever idle
+     time there is, the stream's launches don't fill it.
 
    Still open: an nsys timeline of a short dedicated run, to see what fills the gaps.
 7. **Licence: LGPL-2.1 or GPL?** *Resolved 2026-11-09: stay LGPL-2.1.* CADO's
@@ -670,3 +758,6 @@ Gate:
 | 2026-11-13 | M5 | **Gate passed; M5 done.** `polyselect stage1` (`src/stage1/`, `src/driver/stage1_cmd.cpp`; work plan in M5 above) is msieve's GPU stage 1 and msieve-s's Gerbicz engine in the binary, on the runtime API. It has no capacity drops: a full found array, candidate buffer or value buffer redoes the batch, and every replay is logged. It writes the framed `hits.log`, resumes, honours `--num-polys` and takes Ctrl-C. `make check-clean-env GPU=1 GATE=stage1` passed in 13 min: `make test` (11 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (the driver's 74 trials; stage 1's 29, with 17 commit-point crashes, the target-count stop, units in reverse order, Ctrl-C once and twice, and 7 of 7 timed kills hitting a running polyselect), and `make gate-stage1`. In the gate, the canonical hit sets equal msieve-s's for C157 a_d = 420 (12,739 records) and for two C194 a_d = 60060 slices made today with `stage1_qmin`/`qmax`/`aprog`: special-q 1e8–1.1e8 (631 records) and 1e6–3e6 with two offsets per progression (314). msieve's collision counters (batches, candidates, dedup, matched, max bucket, arena fallbacks) are equal on all three. The C157 set is unchanged with `--test-caps`, where every replay path ran (1 bucket, 1 candidate, 1 value and 3 found-array replays; the hash cap and the arena fallback in every batch). The GPU equals the exact CPU reference byte for byte on five slices covering pp32_r32, pp32_r64 and pp64_r64. Speed (`measurements/20261113_stage1/`, 5 interleaved pairs on a_d = 420): 72.1 s against msieve's 74.1 s, 2.7% faster, faster in every pair, 176.7 against 172.0 hits/s |
 | 2026-11-13 | M5 | **GPU checks.** At 11:12 a stage 1 test ran for about 3 min alongside the user's CUDA linear algebra: the command printed the GPU state but didn't stop on it. The LA survived. Every GPU command now runs behind `tests/gpu_free.sh`, which refuses while msieve `-nc2`/`-nc3` or a CADO bwc runs and then applies `gpu_idle.sh`'s limits; `FORCE_GPU` skips only the idle limits. `make test-gpu`, gate-sopt, gate-ropt and gate-driver use it too, in place of `gpu_idle.sh`. `gate_stage1.sh` fixes: its run helper overwrote the caller's run name (sh has no locals), and its GPU check now retries for up to 2 min, because a run's own utilization stays in nvidia-smi's reading for a few seconds. `tools/freeze_fixtures.py` checks every `fixtures/stage1/` golden against its raw run in `fixtures/large/stage1_NAME/` (MANIFEST: 22 files added, none changed) |
 | 2026-11-13 | M5 | A code review found 15 issues; all fixed, then the gate rerun. **CPU reference:** it cached each group's 32-bit roots by the group's address, refreshing only when the size changed. `search_coefficient`'s groups sit at the same stack address for every coefficient, and the 1-root group's p don't depend on a_d, so a coefficient with the previous one's p range searched stale roots. The roots are now converted per coefficient. `test_stage1` runs a_d 756 after 744 (same p range) on one backend and compares hits and counters with a fresh backend; the old cache gives 2 hits instead of 4. **Root width:** msieve uses 8-byte roots only when key_bits > 32, but its pp64 kernel always writes 8 bytes. With p_max exactly 65536 and one offset per progression (key_bits 32), its engine misreads them and the host reference overflowed its buffer. The port uses 8 bytes whenever p is 64-bit (`batch_root_bytes`), which changes no other batch. **LA check:** `gpu_free.sh` also refuses msieve `-nc` and `-ncr`. **Hit log:** a read error now throws instead of passing for a torn tail, which was then truncated away. A unit after the stop is refused when written, not only on reopen. The stop's a_d is kept and checked against the run's sequence. Published units and their running totals are kept incrementally; before, each unit cost two walks over all units. A frame's read buffer is now its own size, not 1 MiB. **Settings:** a coefficient-list entry of 0 or below, `--min-coeff` above `--max-coeff`, and a range with no admissible a_d are refused before the settings are written (4 new crash-test trials, 33 in all). **`--num-polys`** counts the polynomials written, while msieve's `num_polys` counts valid collisions before stage 2's \|c3\| filter. That is now documented, and the per-unit line prints both. **GPU:** blocking sync is set after `cudaSetDevice`, so it applies to the chosen device; a failure shows on the device line instead of stopping the run. The filter's dynamic shared memory leaves room for its static arrays. Dead state is removed. Per-coefficient times use the wall clock, and `arith.h`'s modsub and modinv are `trans.h`'s. **Rerun passed** in the clean environment (`make check-clean-env GPU=1 GATE=stage1`, 12.6 min): `make test` (11 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (the driver's 74 trials and stage 1's 33, none failed), and `make gate-stage1` with every hit set identical and the same replays. One a_d = 420 run took 68.9 s wall with 11.7 s user, so blocking sync is in effect |
+| 2026-11-14 | M6 | **Gate passed; M6 done.** `polyselect run` (`src/driver/run_cmd.cpp`; work plan in M6 above) takes N, the job parameters and stage 1's bounds to best.poly in one command and one run directory, under `canonical-v1`. Its steps are stage 1 (M5); the e0, deduplicated and size-optimized per published unit, committed in order to the framed `stream/e0.log`, with the top extract kept online (`stream_e0.h`); `rank`; then the ropt pipeline unchanged. The frame code is shared with `hits.log` (`framelog.h`), the pipeline and stage 1 are libraries (`pipeline.h`, `stage1_run.h`), and `polyselect import` and `stage1` take `--policy`. `canonical-v1` breaks e0 exp_E ties by the raw polynomial's text, so a result depends only on the set of published polynomials. `make check-clean-env GPU=1 GATE=run` passed in 37 min (source `62c2067a`), with home hidden and Python masked: `make test` (11 programs), `check-standalone`, `make test-gpu` (3) and `make test-crash`. That last ran the driver's 74 trials, stage 1's 33 and `polyselect run`'s 55: kills at every e0 and rank commit point, at stage 1's and the pipeline's, with units in reverse order, at the target count's stop, by Ctrl-C once and twice, and at 7 fixed times (7 of 7 hit). Some resumes switched between streamed and not, and other settings and a damaged e0.log were refused. Then `make gate-run`, on a bounded C194 (a_d 60060, 120120 and 138600, special-q 1e8–1.1e8, 1,353 unique polynomials, best.poly in 255 s). The streamed run, the batch path (stage1, import --policy canonical-v1, ropt), the default run, and kills during stage 1, at the stream's second commit and during breadth all left the same top_input.ms, resopt output, best.poly, finalists.poly and summary.json. The import's e0.txt equals e0.log's E blocks joined. Legacy-v1 is unchanged: on the CPU the M5 binary and this one give the same outputs and checkpoints for import and ropt. gate-driver (legacy-v1 on the GPU, about 2.6 h) wasn't rerun |
+| 2026-11-14 | M6 | **Streaming measured; it stays optional** (`measurements/20261114_run/`: C157 at a_d 420, 480 and 540, whole special-q range, 60,384 unique polynomials, cut-down ropt, five interleaved rounds, the same best.poly in all 30 runs). On the GPU, streaming sopt e0 beside stage 1 took the GPU from stage 1 nearly one for one: stage 1 was +37.0 ± 0.8 s of 344, for 36.7 s of sopt. Its small sessions (a quarter of the free VRAM, batches of 2048, 0.25 s launches) also cost 0.98 ms of GPU per polynomial against the import's 0.57 ms. Time to best.poly against stage1, import and ropt run in turn: +33.4 ± 1.0 s (7.2%). The CPU stream (`--stream-cpu`, 2 threads) didn't slow stage 1 beyond noise (+4.0 ± 2.3 s), but couldn't keep up with this C157's 175 unique polynomials/s: +147.6 ± 2.2 s. So `polyselect run` now runs the e0 after stage 1 by default; `--stream` and `--stream-cpu` turn streaming on, and the last of those and `--no-stream` counts. The default had the stream's weakness: CADO's expected stats (about 1.5 ms of CPU per polynomial) were made on 2 threads after each round's sopt. Now each device batch's text is made while the next batch runs, as `polyselect sopt`'s printer does, and the sequential e0 has `--sopt-threads` (8). Second measurement: the default ties the three commands (+0.4 ± 0.9 s of 477 s), and the GPU stream's tail halved (20.8 s, from 35.1), but it still loses, by +19.3 ± 0.5 s (4.0%). At the import's efficiency it would only tie. In process the non-sopt category is dedupe and ranking (24–41 s and 17–35 s on the C188, against the reference's 134 and 175 s), with the stats hidden behind the GPU |
+| 2026-11-14 | M6 | A code review found 15 issues; 13 fixed and 2 declined, then the gate rerun. **Settings:** `polyselect run` checks stage 1's settings before it saves the search settings. Stage1Job checks in its constructor and writes in `open()`, so a first run refused for a stage 1 setting saves nothing. **Ctrl-C:** `Stage1Job::run` reset SIGINT to the default when it returned, so a Ctrl-C during the default e0 ended the process (130). A scoped handler (`Stage1Interrupts`, which restores the one before) now covers stage 1, the e0 and the rank step. An interrupted e0 sets status "e0 interrupted", and a Ctrl-C during rank exits 3 after it. **Failure:** a failed e0 stream sets the hard stop, so stage 1 stops at its next batch instead of finishing its coefficient (hours on a C208). **Export:** a rerun keeps `stage1/hits.ms` when `summary.json` has the same published units and the file's sha256 matches. **Frames:** `FramedLog::commit` is now the one commit sequence for `hits.log` and `e0.log` (data frame, done frame, fsync, crash points). It returns the payload offset, so stage 1's copy of the header size is gone. `split_words`, `parse_u64` and `crash_at_unit` are shared. **Memory:** an e0 block's payload is built once and the pool reads it in place. The dedupe set holds 32-byte digests (`DigestHash`, now in `core/sha256.h` and shared with the import). **Cleanups:** `check_run_config` returns the run's policy (`run_policy` removed). The unused members and accessors are gone. The streamed pipeline no longer repeats `pipeline_settings`, and `--stream-take` refuses negatives. `gate_run.sh`'s stream step removes its old snapshot. `ab.sh` checks the GPU before each command of the commands arm, which both measurements hadn't done for the import and ropt (noted in the README). **New crash trials** (59 in all): the refused first run, a finished run's rerun keeping `hits.ms` (same inode), and an injected Ctrl-C (`POLYSELECT_INTERRUPT_AT`) during the e0, per unit and in a round seen after rank. **Declined:** text only for ties in canonical index_e0. exp_E prints to two decimals, so 60,328 of the C157's 60,384 e0 values tie with another (and `polyselect run` keeps only the top extract). Also declined: reusing sopt_run's Printer, which writes to a FILE and stops at its first error, where the stream keeps its text for the commit. **Rerun passed** in the clean environment (`make check-clean-env GPU=1 GATE=run`, 43 min, source `014f530b`): `make test` (11), `check-standalone`, `make test-gpu` (3), `make test-crash` (74, 33 and 59 trials, none failed) and `make gate-run` (0 failures; streamed best.poly in 278 s) |

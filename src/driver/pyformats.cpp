@@ -527,4 +527,14 @@ std::string py_str(double x)
     return py_float_repr(x);
 }
 
+E0Key e0_key(const SoptPair &pair, long long id, bool canonical)
+{
+    E0Key k;
+    k.exp_E = pair.opt.at("exp_E").as_double();
+    if (canonical)
+        k.text = cado_poly_text(pair.raw);
+    k.id = id;
+    return k;
+}
+
 } // namespace ps
