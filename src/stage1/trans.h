@@ -1,0 +1,734 @@
+/* Stage 1's transform step, msieve's stage1_core.cu (sieve_kernel_trans_pp32_r32,
+ * _pp32_r64, _pp64_r64) and its arithmetic (cuda_intrinsics.h), as PS_HD code: the GPU
+ * runs each "thread" as a CUDA thread, and the host reference path (search.cpp) runs the
+ * same code in a loop. On the device the arithmetic uses msieve's PTX; on the host,
+ * portable C with the same results (it is all exact integer arithmetic).
+ *
+ * For one p (thread x) and a tile of special-q (thread y), each progression r + k p^2
+ * is rewritten in the special-q lattice: entry = (r - qroot) / q^2 mod p^2, centred,
+ * keyed by its value with (q index << shift | p) as data. Two entries with the same key
+ * and the same q are a collision. From msieve (public domain, Jason Papadopoulos). */
+#pragma once
+
+#include <cstdint>
+
+#include "core/hd.h"
+
+namespace ps { namespace s1 {
+
+/* msieve's specialq_t and found_t; the layouts are shared with the device */
+struct SpecialQ {
+    uint32_t p;
+    uint32_t pad;
+    uint64_t pp;
+    uint64_t root;
+};
+
+struct Found {
+    uint32_t p1, p2, q, pad;
+    uint64_t qroot;
+    int64_t offset;
+};
+
+/* ---- arithmetic ---------------------------------------------------------------- */
+
+PS_HD uint32_t s1_umulhi(uint32_t a, uint32_t b)
+{
+#if defined(__CUDA_ARCH__)
+    return __umulhi(a, b);
+#else
+    return (uint32_t)(((uint64_t)a * b) >> 32);
+#endif
+}
+
+/* (a2 a1 a0) += (b1 b0) */
+PS_HD void accum3(uint32_t &a0, uint32_t &a1, uint32_t &a2, uint32_t b0, uint32_t b1)
+{
+#if defined(__CUDA_ARCH__)
+    asm("add.cc.u32 %0, %0, %3;\n\t"
+        "addc.cc.u32 %1, %1, %4;\n\t"
+        "addc.u32 %2, %2, %5;\n\t"
+        : "+r"(a0), "+r"(a1), "+r"(a2)
+        : "r"(b0), "r"(b1), "r"(0));
+#else
+    uint64_t s = (uint64_t)a0 + b0;
+    a0 = (uint32_t)s;
+    s = (uint64_t)a1 + b1 + (s >> 32);
+    a1 = (uint32_t)s;
+    a2 += (uint32_t)(s >> 32);
+#endif
+}
+
+/* (a2 a1 a0) = (a2 a1) + (b1 b0): shift down a word, then add */
+PS_HD void accum3_shift(uint32_t &a0, uint32_t &a1, uint32_t &a2, uint32_t b0, uint32_t b1)
+{
+#if defined(__CUDA_ARCH__)
+    asm("add.cc.u32 %0, %1, %3;\n\t"
+        "addc.cc.u32 %1, %2, %4;\n\t"
+        "addc.u32 %2, %5, %5;\n\t"
+        : "=r"(a0), "+r"(a1), "+r"(a2)
+        : "r"(b0), "r"(b1), "r"(0));
+#else
+    uint64_t s = (uint64_t)a1 + b0;
+    a0 = (uint32_t)s;
+    s = (uint64_t)a2 + b1 + (s >> 32);
+    a1 = (uint32_t)s;
+    a2 = (uint32_t)(s >> 32);
+#endif
+}
+
+PS_HD uint32_t modsub32(uint32_t a, uint32_t b, uint32_t p)
+{
+#if defined(__CUDA_ARCH__)
+    uint32_t r;
+    asm("{\n\t"
+        ".reg .pred %pborrow;\n\t"
+        ".reg .u32 %borrow;\n\t"
+        "mov.b32 %borrow, 0;\n\t"
+        "sub.cc.u32 %0, %1, %2;\n\t"
+        "subc.u32 %borrow, %borrow, 0;\n\t"
+        "setp.ne.u32 %pborrow, %borrow, 0;\n\t"
+        "@%pborrow add.u32 %0, %0, %3;\n\t"
+        "}\n\t"
+        : "=r"(r)
+        : "r"(a), "r"(b), "r"(p));
+    return r;
+#else
+    return a - b + (a < b ? p : 0);
+#endif
+}
+
+PS_HD uint64_t modsub64(uint64_t a, uint64_t b, uint64_t p)
+{
+#if defined(__CUDA_ARCH__)
+    uint32_t r0, r1;
+    const uint32_t a0 = (uint32_t)a, a1 = (uint32_t)(a >> 32);
+    const uint32_t b0 = (uint32_t)b, b1 = (uint32_t)(b >> 32);
+    const uint32_t p0 = (uint32_t)p, p1 = (uint32_t)(p >> 32);
+    asm("{\n\t"
+        ".reg .pred %pborrow;\n\t"
+        ".reg .u32 %borrow;\n\t"
+        "mov.b32 %borrow, 0;\n\t"
+        "sub.cc.u32 %0, %2, %4;\n\t"
+        "subc.cc.u32 %1, %3, %5;\n\t"
+        "subc.u32 %borrow, %borrow, 0;\n\t"
+        "setp.ne.u32 %pborrow, %borrow, 0;\n\t"
+        "@%pborrow add.cc.u32 %0, %0, %6;\n\t"
+        "@%pborrow addc.u32 %1, %1, %7;\n\t"
+        "}\n\t"
+        : "=r"(r0), "=r"(r1)
+        : "r"(a0), "r"(a1), "r"(b0), "r"(b1), "r"(p0), "r"(p1));
+    return (uint64_t)r1 << 32 | r0;
+#else
+    return a - b + (a < b ? p : 0);
+#endif
+}
+
+/* gcd of odd, nonzero x and y (binary) */
+PS_HD uint32_t gcd32(uint32_t x, uint32_t y)
+{
+    uint32_t u = x, v = y;
+    do {
+#if defined(__CUDA_ARCH__)
+        const uint32_t shift = 31 - __clz(v & (0u - v));
+#else
+        const uint32_t shift = 31 - __builtin_clz(v & (0u - v));
+#endif
+        v = v >> shift;
+        x = u < v ? u : v;
+        y = u < v ? v : u;
+        u = x;
+        v = y - x;
+    } while (v != 0);
+    return u;
+}
+
+PS_HD uint32_t modinv32(uint32_t a, uint32_t p)
+{
+    uint32_t ps1 = 1, ps2 = 0, dividend = p, divisor = a, rem, q = 1, t, parity = 0;
+    while (divisor > 1) {
+        rem = dividend - divisor;
+        t = rem - divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t;
+        if (rem >= divisor) {
+            q = dividend / divisor;
+            rem = dividend - q * divisor;
+            q *= ps1;
+        } } } } } } } } }
+        q += ps2;
+        parity = ~parity;
+        dividend = divisor;
+        divisor = rem;
+        ps2 = ps1;
+        ps1 = q;
+    }
+    return parity == 0 ? ps1 : p - ps1;
+}
+
+PS_HD uint64_t modinv64(uint64_t a, uint64_t p)
+{
+    uint64_t ps1 = 1, ps2 = 0, dividend = p, divisor = a, rem, q = 1, t;
+    uint32_t parity = 0;
+    while (divisor > 1) {
+        rem = dividend - divisor;
+        t = rem - divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t; t -= divisor;
+        if (rem >= divisor) { q += ps1; rem = t;
+        if (rem >= divisor) {
+            q = dividend / divisor;
+            rem = dividend - q * divisor;
+            q *= ps1;
+        } } } } } } } } }
+        q += ps2;
+        parity = ~parity;
+        dividend = divisor;
+        divisor = rem;
+        ps2 = ps1;
+        ps1 = q;
+    }
+    return parity == 0 ? ps1 : p - ps1;
+}
+
+/* Montgomery multiplication a b / 2^32 mod n (w = -1/n mod 2^32) */
+PS_HD uint32_t montmul32(uint32_t a, uint32_t b, uint32_t n, uint32_t w)
+{
+    uint32_t acc0 = a * b, acc1 = s1_umulhi(a, b), acc2 = 0;
+    const uint32_t q = acc0 * w;
+    accum3(acc0, acc1, acc2, q * n, s1_umulhi(q, n));
+    if (acc2 || acc1 >= n)
+        return acc1 - n;
+    return acc1;
+}
+
+/* a b / 2^64 mod n */
+PS_HD uint64_t montmul64(uint64_t a, uint64_t b, uint64_t n, uint32_t w)
+{
+    const uint32_t a0 = (uint32_t)a, a1 = (uint32_t)(a >> 32);
+    const uint32_t b0 = (uint32_t)b, b1 = (uint32_t)(b >> 32);
+    const uint32_t n0 = (uint32_t)n, n1 = (uint32_t)(n >> 32);
+    uint32_t acc0, acc1, acc2 = 0, q0, q1;
+
+    acc0 = a0 * b0;
+    acc1 = s1_umulhi(a0, b0);
+    q0 = acc0 * w;
+    accum3(acc0, acc1, acc2, q0 * n0, s1_umulhi(q0, n0));
+
+    accum3_shift(acc0, acc1, acc2, a0 * b1, s1_umulhi(a0, b1));
+    accum3(acc0, acc1, acc2, a1 * b0, s1_umulhi(a1, b0));
+    accum3(acc0, acc1, acc2, q0 * n1, s1_umulhi(q0, n1));
+    q1 = acc0 * w;
+    accum3(acc0, acc1, acc2, q1 * n0, s1_umulhi(q1, n0));
+
+    accum3_shift(acc0, acc1, acc2, a1 * b1, s1_umulhi(a1, b1));
+    accum3(acc0, acc1, acc2, q1 * n1, s1_umulhi(q1, n1));
+
+    const uint64_t r = (uint64_t)acc1 << 32 | acc0;
+    if (acc2 || r >= n)
+        return r - n;
+    return r;
+}
+
+/* -1/n mod 2^32 (Newton) */
+PS_HD uint32_t montmul32_w(uint32_t n)
+{
+    uint32_t res = 2 + n;
+    res = res * (2 + n * res);
+    res = res * (2 + n * res);
+    res = res * (2 + n * res);
+    return res * (2 + n * res);
+}
+
+/* 2^64 mod n */
+PS_HD uint32_t montmul32_r(uint32_t n)
+{
+    const uint32_t r0 = (uint32_t)(((uint64_t)1 << 63) % n);
+    uint32_t r1 = r0 + r0;
+    if (r1 < r0)
+        r1 -= n;
+    return modsub32(r1, n, n);
+}
+
+/* 2^128 mod n, in Montgomery steps */
+PS_HD uint64_t montmul64_r(uint64_t n, uint32_t w)
+{
+#if defined(__CUDA_ARCH__)
+    const uint32_t shift = __clzll(n);
+#else
+    const uint32_t shift = __builtin_clzll(n);
+#endif
+    const uint64_t shifted_n = n << shift;
+    uint64_t res = 0 - shifted_n;
+    for (uint32_t i = 64 - shift; i < 72; i++) {
+        if (res >> 63)
+            res = res + res - shifted_n;
+        else
+            res = res + res;
+        if (res >= shifted_n)
+            res -= shifted_n;
+    }
+    res = res >> shift;
+    res = montmul64(res, res, n, w);
+    res = montmul64(res, res, n, w);
+    return montmul64(res, res, n, w);
+}
+
+/* ---- the transform, one thread ----------------------------------------------------
+   p_offset: blockIdx.x * blockDim.x + threadIdx.x; tile: blockIdx.y. The output
+   pointers are the group's base in the batch arrays. As in msieve, the thread first
+   writes each special-q's running product of q^2 mod p^2 into the root array (the p
+   array for pp32_r64), as scratch it reads back while walking down. */
+
+PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
+                          const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint32_t *roots_out,
+                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
+{
+    uint32_t p, pp, pp_w;
+    uint32_t specialq_start, specialq_end;
+    uint32_t q, qq_prod = 0, qq_prod_offset, curr_offset, q_count;
+    uint32_t i, j, k, m, start_i, gcd, inv, curr_inv;
+    uint32_t qroot, newroot;
+    const SpecialQ *curr_q;
+    uint32_t aprog_stride;
+
+    if (p_offset >= num_p)
+        return;
+    p = p_array[p_offset];
+    pp = p * p;
+    pp_w = montmul32_w(pp);
+
+    specialq_start = tile * specialq_block;
+    specialq_end = specialq_start + specialq_block < num_specialq ? specialq_start + specialq_block : num_specialq;
+    aprog_stride = num_entries * num_specialq;
+
+    qq_prod_offset = specialq_start * num_entries + p_offset;
+    curr_q = q_batch + specialq_start;
+
+    q = j = 0;
+    for (i = specialq_start; j == 0 && i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                j = qq_prod = (uint32_t)(curr_q->pp % pp);
+        }
+        roots_out[qq_prod_offset] = j;
+        if (j == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 1; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+    if (j == 0)
+        return;
+
+    for (start_i = i - 1; i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                j = qq_prod = montmul32(qq_prod, (uint32_t)(curr_q->pp % pp), pp, pp_w);
+            else
+                j = 0;
+        }
+        roots_out[qq_prod_offset] = j;
+        if (j == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 1; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+
+    inv = modinv32(qq_prod, pp);
+    inv = montmul32(inv, montmul32_r(pp), pp, pp_w);
+    qq_prod_offset -= num_entries;
+
+    for (i--; i > start_i; i--) {
+        const uint32_t curr_qq_prod = roots_out[qq_prod_offset];
+        if (curr_qq_prod > 0)
+            break;
+        qq_prod_offset -= num_entries;
+    }
+
+    curr_offset = qq_prod_offset - num_entries;
+    q = i;
+    q_count = 1;
+
+    for (i--; (int32_t)i >= (int32_t)start_i; i--, curr_offset -= num_entries) {
+        const uint32_t curr_qq_prod = roots_out[curr_offset];
+        if (curr_qq_prod == 0) {
+            continue;
+        } else if (curr_qq_prod == qq_prod) {
+            q_count++;
+            continue;
+        }
+        curr_inv = montmul32(curr_qq_prod, inv, pp, pp_w);
+        inv = montmul32(inv, (uint32_t)(q_batch[q].pp % pp), pp, pp_w);
+        do {
+            qroot = (uint32_t)(q_batch[q].root % pp);
+            for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+                newroot = modsub32(start_roots[k], qroot, pp);
+                newroot = montmul32(newroot, curr_inv, pp, pp_w);
+                if (num_aprog_vals == 1) {
+                    if (newroot > pp / 2)
+                        newroot -= pp;
+                    p_out[j] = (q << shift) | p;
+                    roots_out[j] = newroot;
+                } else {
+                    uint32_t r = j;
+                    newroot -= pp * (num_aprog_vals / 2);
+                    for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                        p_out[r] = (q << shift) | p;
+                        roots_out[r] = newroot;
+                        r += aprog_stride;
+                        newroot += pp;
+                    }
+                }
+            }
+            q--;
+            qq_prod_offset -= num_entries;
+        } while (--q_count);
+        q = i;
+        q_count = 1;
+        qq_prod = curr_qq_prod;
+        qq_prod_offset = curr_offset;
+    }
+
+    curr_inv = inv;
+    while ((int32_t)q >= (int32_t)start_i) {
+        qroot = (uint32_t)(q_batch[q].root % pp);
+        for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+            newroot = modsub32(start_roots[k], qroot, pp);
+            newroot = montmul32(newroot, curr_inv, pp, pp_w);
+            if (num_aprog_vals == 1) {
+                if (newroot > pp / 2)
+                    newroot -= pp;
+                p_out[j] = (q << shift) | p;
+                roots_out[j] = newroot;
+            } else {
+                uint32_t r = j;
+                newroot -= pp * (num_aprog_vals / 2);
+                for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                    p_out[r] = (q << shift) | p;
+                    roots_out[r] = newroot;
+                    r += aprog_stride;
+                    newroot += pp;
+                }
+            }
+        }
+        q--;
+        qq_prod_offset -= num_entries;
+    }
+}
+
+PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
+                          const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint64_t *roots_out,
+                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
+{
+    uint32_t p, pp, pp_w;
+    uint32_t specialq_start, specialq_end;
+    uint32_t q, qq_prod = 0, qq_prod_offset, curr_offset, q_count;
+    uint32_t i, j, k, m, start_i, gcd, inv, curr_inv;
+    uint32_t qroot, newroot;
+    const SpecialQ *curr_q;
+    uint32_t aprog_stride;
+
+    if (p_offset >= num_p)
+        return;
+    p = p_array[p_offset];
+    pp = p * p;
+    pp_w = montmul32_w(pp);
+
+    specialq_start = tile * specialq_block;
+    specialq_end = specialq_start + specialq_block < num_specialq ? specialq_start + specialq_block : num_specialq;
+    aprog_stride = num_entries * num_specialq;
+
+    qq_prod_offset = specialq_start * num_entries + p_offset;
+    curr_q = q_batch + specialq_start;
+
+    q = j = 0;
+    for (i = specialq_start; j == 0 && i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                j = qq_prod = (uint32_t)(curr_q->pp % pp);
+        }
+        p_out[qq_prod_offset] = j;
+        if (j == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 0; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+    if (j == 0)
+        return;
+
+    for (start_i = i - 1; i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                j = qq_prod = montmul32(qq_prod, (uint32_t)(curr_q->pp % pp), pp, pp_w);
+            else
+                j = 0;
+        }
+        p_out[qq_prod_offset] = j;
+        if (j == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 0; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+
+    inv = modinv32(qq_prod, pp);
+    inv = montmul32(inv, montmul32_r(pp), pp, pp_w);
+    qq_prod_offset -= num_entries;
+
+    for (i--; i > start_i; i--) {
+        const uint32_t curr_qq_prod = p_out[qq_prod_offset];
+        if (curr_qq_prod > 0)
+            break;
+        qq_prod_offset -= num_entries;
+    }
+
+    curr_offset = qq_prod_offset - num_entries;
+    q = i;
+    q_count = 1;
+
+    for (i--; (int32_t)i >= (int32_t)start_i; i--, curr_offset -= num_entries) {
+        const uint32_t curr_qq_prod = p_out[curr_offset];
+        if (curr_qq_prod == 0) {
+            continue;
+        } else if (curr_qq_prod == qq_prod) {
+            q_count++;
+            continue;
+        }
+        curr_inv = montmul32(curr_qq_prod, inv, pp, pp_w);
+        inv = montmul32(inv, (uint32_t)(q_batch[q].pp % pp), pp, pp_w);
+        do {
+            qroot = (uint32_t)(q_batch[q].root % pp);
+            for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+                newroot = modsub32(start_roots[k], qroot, pp);
+                newroot = montmul32(newroot, curr_inv, pp, pp_w);
+                if (num_aprog_vals == 1) {
+                    if (newroot > pp / 2)
+                        newroot -= pp;
+                    p_out[j] = (q << shift) | p;
+                    roots_out[j] = newroot;
+                } else {
+                    uint64_t newroot64 = newroot;
+                    uint32_t r = j;
+                    newroot64 -= (uint64_t)pp * (num_aprog_vals / 2);
+                    for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                        p_out[r] = (q << shift) | p;
+                        roots_out[r] = newroot64;
+                        r += aprog_stride;
+                        newroot64 += pp;
+                    }
+                }
+            }
+            q--;
+            qq_prod_offset -= num_entries;
+        } while (--q_count);
+        q = i;
+        q_count = 1;
+        qq_prod = curr_qq_prod;
+        qq_prod_offset = curr_offset;
+    }
+
+    curr_inv = inv;
+    while ((int32_t)q >= (int32_t)start_i) {
+        qroot = (uint32_t)(q_batch[q].root % pp);
+        for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+            newroot = modsub32(start_roots[k], qroot, pp);
+            newroot = montmul32(newroot, curr_inv, pp, pp_w);
+            if (num_aprog_vals == 1) {
+                if (newroot > pp / 2)
+                    newroot -= pp;
+                p_out[j] = (q << shift) | p;
+                roots_out[j] = newroot;
+            } else {
+                uint64_t newroot64 = newroot;
+                uint32_t r = j;
+                newroot64 -= (uint64_t)pp * (num_aprog_vals / 2);
+                for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                    p_out[r] = (q << shift) | p;
+                    roots_out[r] = newroot64;
+                    r += aprog_stride;
+                    newroot64 += pp;
+                }
+            }
+        }
+        q--;
+        qq_prod_offset -= num_entries;
+    }
+}
+
+PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
+                          const uint64_t *start_roots, uint32_t num_roots, uint32_t *p_out, int64_t *roots_out,
+                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
+{
+    uint32_t p, pp_w, p_offset_ = p_offset;
+    uint64_t pp, qq_prod = 0, qroot, newroot, write_val;
+    uint32_t specialq_start, specialq_end;
+    uint32_t q, qq_prod_offset, curr_offset, q_count;
+    uint32_t i, j, k, m, start_i, gcd;
+    uint64_t inv, curr_inv;
+    const SpecialQ *curr_q;
+    uint32_t aprog_stride;
+
+    if (p_offset_ >= num_p)
+        return;
+    p = p_array[p_offset_];
+    pp = (uint64_t)p * p;
+    pp_w = montmul32_w((uint32_t)pp);
+
+    specialq_start = tile * specialq_block;
+    specialq_end = specialq_start + specialq_block < num_specialq ? specialq_start + specialq_block : num_specialq;
+    aprog_stride = num_entries * num_specialq;
+
+    qq_prod_offset = specialq_start * num_entries + p_offset_;
+    curr_q = q_batch + specialq_start;
+
+    q = 0;
+    write_val = 0;
+    for (i = specialq_start; write_val == 0 && i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                write_val = qq_prod = curr_q->pp % pp;
+        }
+        roots_out[qq_prod_offset] = (int64_t)write_val;
+        if (write_val == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 1; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+    if (write_val == 0)
+        return;
+
+    for (start_i = i - 1; i < specialq_end; i++) {
+        if (q != curr_q->p) {
+            q = curr_q->p;
+            gcd = gcd32(p, q);
+            if (gcd == 1)
+                write_val = qq_prod = montmul64(qq_prod, curr_q->pp % pp, pp, pp_w);
+            else
+                write_val = 0;
+        }
+        roots_out[qq_prod_offset] = (int64_t)write_val;
+        if (write_val == 0 && num_aprog_vals == 1) {
+            for (uint32_t mm = 1; mm < num_roots; mm++)
+                roots_out[qq_prod_offset + mm * num_p] = 0;
+        }
+        qq_prod_offset += num_entries;
+        curr_q++;
+    }
+
+    inv = modinv64(qq_prod, pp);
+    inv = montmul64(inv, montmul64_r(pp, pp_w), pp, pp_w);
+    qq_prod_offset -= num_entries;
+
+    for (i--; i > start_i; i--) {
+        /* a valid 64-bit prefix can have zero low 32 bits */
+        const uint64_t curr_qq_prod = (uint64_t)roots_out[qq_prod_offset];
+        if (curr_qq_prod > 0)
+            break;
+        qq_prod_offset -= num_entries;
+    }
+
+    curr_offset = qq_prod_offset - num_entries;
+    q = i;
+    q_count = 1;
+
+    for (i--; (int32_t)i >= (int32_t)start_i; i--, curr_offset -= num_entries) {
+        const uint64_t curr_qq_prod = (uint64_t)roots_out[curr_offset];
+        if (curr_qq_prod == 0) {
+            continue;
+        } else if (curr_qq_prod == qq_prod) {
+            q_count++;
+            continue;
+        }
+        curr_inv = montmul64(curr_qq_prod, inv, pp, pp_w);
+        inv = montmul64(inv, q_batch[q].pp % pp, pp, pp_w);
+        do {
+            qroot = q_batch[q].root % pp;
+            for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+                newroot = modsub64(start_roots[k], qroot, pp);
+                newroot = montmul64(newroot, curr_inv, pp, pp_w);
+                if (num_aprog_vals == 1) {
+                    if (newroot > pp / 2)
+                        newroot -= pp;
+                    p_out[j] = (q << shift) | p;
+                    roots_out[j] = (int64_t)newroot;
+                } else {
+                    uint32_t r = j;
+                    newroot -= pp * (num_aprog_vals / 2);
+                    for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                        p_out[r] = (q << shift) | p;
+                        roots_out[r] = (int64_t)newroot;
+                        r += aprog_stride;
+                        newroot += pp;
+                    }
+                }
+            }
+            q--;
+            qq_prod_offset -= num_entries;
+        } while (--q_count);
+        q = i;
+        q_count = 1;
+        qq_prod = curr_qq_prod;
+        qq_prod_offset = curr_offset;
+    }
+
+    curr_inv = inv;
+    while ((int32_t)q >= (int32_t)start_i) {
+        qroot = q_batch[q].root % pp;
+        for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
+            newroot = modsub64(start_roots[k], qroot, pp);
+            newroot = montmul64(newroot, curr_inv, pp, pp_w);
+            if (num_aprog_vals == 1) {
+                if (newroot > pp / 2)
+                    newroot -= pp;
+                p_out[j] = (q << shift) | p;
+                roots_out[j] = (int64_t)newroot;
+            } else {
+                uint32_t r = j;
+                newroot -= pp * (num_aprog_vals / 2);
+                for (uint32_t n = 0; n < num_aprog_vals; n++) {
+                    p_out[r] = (q << shift) | p;
+                    roots_out[r] = (int64_t)newroot;
+                    r += aprog_stride;
+                    newroot += pp;
+                }
+            }
+        }
+        q--;
+        qq_prod_offset -= num_entries;
+    }
+}
+
+}} // namespace ps::s1

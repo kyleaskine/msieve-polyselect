@@ -1,0 +1,193 @@
+#!/bin/sh
+# M5 crash tests for stage 1 (STANDALONE_PLAN.md, M5 gate and "Run directory and crash
+# recovery"): a small stage 1 run on the CPU reference, killed with SIGKILL at each of
+# hits.log's commit points (POLYSELECT_CRASH_AT=stage1:<point> at unit
+# POLYSELECT_CRASH_UNIT, src/stage1/hitlog.h), at the target count's stop, with units
+# completed in reverse order, by Ctrl-C (once: finish the unit; twice: stop now), and at
+# fixed times. Every resumed run must give the same stage1/hits.ms and summary.json as
+# an uninterrupted one, and, when units ran in order, the same hits.log byte for byte.
+#
+#   sh tests/crash_stage1.sh
+#
+# n is the first 125 digits of the stage 1 golden's C157 (ending in 1); a_d from 60 to
+# 400 (6 units), special-q up to 5000 and one offset per progression keep a whole run to
+# a few seconds with 15 polynomials. BIN selects the build; WORK (default
+# build/crash_stage1) holds the runs.
+cd "$(dirname "$0")/.." || exit 1
+bin=${BIN:-build/polyselect}
+work=${WORK:-build/crash_stage1}
+rm -rf "$work"
+mkdir -p "$work"
+run=$work/run
+log=$work/log
+n=16440616842746901242867675833505614423682491708885387545220837373012272209339827706733883150529230550296043682723939304928241
+args="--n $n --min-coeff 60 --max-coeff 400 --qmax 5000 --aprog 1 --cpu-reference"
+
+stage1() {
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$run" $args "$@" >> "$log" 2>&1
+}
+snapshot() {
+    sha256sum "$run/stage1/hits.ms" "$run/stage1/summary.json" | sed "s|$run/||"
+    [ "${1:-}" = log ] && sha256sum "$run/stage1/hits.log" | sed "s|$run/||"
+}
+
+: > "$log"
+start=$(date +%s)
+t0=$(date +%s.%N)
+if ! stage1; then
+    echo "crash_stage1: the uninterrupted run failed; see $log"
+    exit 1
+fi
+run_seconds=$(echo "$t0 $(date +%s.%N)" | awk '{ printf "%.2f", $2 - $1 }')
+snapshot log > "$work/want"
+units=$(grep -c "found .* polys" "$log")
+polys=$(grep -o '"polynomials": [0-9]*' "$run/stage1/summary.json" | cut -d' ' -f2)
+echo "crash_stage1: uninterrupted run in $run_seconds s, $units units, $polys polynomials"
+# the target count: reached at the third unit (1 + 4 + 3 polynomials)
+rm -rf "$run"
+if ! stage1 --num-polys 8; then
+    echo "crash_stage1: the --num-polys run failed; see $log"
+    exit 1
+fi
+snapshot log > "$work/want8"
+grep -q '"stopped_at": "180"' "$run/stage1/summary.json" || {
+    echo "crash_stage1: --num-polys 8 didn't stop at a_d 180"
+    exit 1
+}
+
+fail=0 trials=0
+# $1 trial name, $2 the snapshot to match, $3 "log" to compare hits.log too. The resume
+# names only the run directory: the settings come from stage1/settings.json.
+resume_and_compare() {
+    name=$1 want=$2 what=$3
+    if ! "$bin" stage1 --run-dir "$run" --cpu-reference >> "$log" 2>&1; then
+        echo "crash_stage1: $name: the resumed run failed; see $log"
+        fail=$((fail + 1))
+        return
+    fi
+    snapshot "$what" > "$work/have"
+    if [ "$what" = log ]; then
+        cmp -s "$want" "$work/have"
+    else
+        head -n 2 "$want" | cmp -s - "$work/have"
+    fi || {
+        echo "crash_stage1: $name: the resumed run differs:"
+        diff "$want" "$work/have" | head -n 6
+        fail=$((fail + 1))
+    }
+}
+# $1 point, $2 unit, $3 the snapshot, extra args after: crash, then resume
+crash_trial() {
+    point=$1 unit=$2 want=$3 what=$4
+    shift 4
+    rm -rf "$run"
+    : > "$log"
+    trials=$((trials + 1))
+    POLYSELECT_CRASH_AT="stage1:$point" POLYSELECT_CRASH_UNIT=$unit stage1 "$@"
+    status=$?
+    if [ "$status" -ne 137 ] || ! grep -q "crash injected at stage1:$point" "$log"; then
+        echo "crash_stage1: $point at unit $unit: no crash there (status $status); see $log"
+        fail=$((fail + 1))
+        return
+    fi
+    resume_and_compare "$point at unit $unit${*:+ ($*)}" "$want" "$what"
+}
+
+for point in torn before-done before-fsync after-done; do
+    for unit in 1 3 6; do
+        crash_trial "$point" "$unit" "$work/want" log
+    done
+done
+# the stop: crash after it, and on the unit that reaches the target
+crash_trial after-stop 1 "$work/want8" log --num-polys 8
+crash_trial after-done 3 "$work/want8" log --num-polys 8
+# units completed last first: the same published prefix, the same stop
+crash_trial after-done 2 "$work/want" ms --test-reverse 6
+crash_trial before-done 4 "$work/want8" ms --num-polys 8 --test-reverse 6
+crash_trial after-done 5 "$work/want8" ms --num-polys 8 --test-reverse 6
+echo "crash_stage1: $trials commit-point crashes, $fail failed"
+
+# Ctrl-C after the first unit: once finishes the unit in progress and exits 3; twice
+# stops at once
+for sigs in 1 2; do
+    rm -rf "$run"
+    : > "$log"
+    trials=$((trials + 1))
+    stage1 &
+    sh_pid=$!
+    for _ in $(seq 1500); do
+        grep -q "found .* polys" "$log" && break
+        sleep 0.02
+    done
+    target=$(pgrep -P "$sh_pid" -x polyselect)
+    for _ in $(seq "$sigs"); do
+        [ -n "$target" ] && kill -INT "$target" 2> /dev/null
+        sleep 0.01
+    done
+    wait "$sh_pid"
+    status=$?
+    if [ -z "$target" ] || [ "$status" -ne 3 ]; then
+        echo "crash_stage1: Ctrl-C x$sigs: exit status $status, not 3; see $log"
+        fail=$((fail + 1))
+    fi
+    resume_and_compare "Ctrl-C x$sigs" "$work/want" log
+done
+
+# kills at fixed fractions of the uninterrupted run's time
+killed=0
+for f in 0.08 0.2 0.33 0.47 0.6 0.75 0.9; do
+    t=$(echo "$run_seconds $f" | awk '{ printf "%.2f", $1 * $2 }')
+    rm -rf "$run"
+    : > "$log"
+    trials=$((trials + 1))
+    stage1 &
+    sh_pid=$!
+    sleep "$t"
+    target=$(pgrep -P "$sh_pid" -x polyselect)
+    if [ -n "$target" ] && kill -9 "$target" 2> /dev/null; then
+        killed=$((killed + 1))
+    fi
+    wait "$sh_pid"
+    resume_and_compare "kill at ${t} s" "$work/want" log
+done
+echo "crash_stage1: $killed of 7 timed kills hit a running polyselect"
+
+# a resume with other settings is refused (the same ones are accepted); a damaged log
+# stops the run
+trials=$((trials + 1))
+if ! stage1; then
+    echo "crash_stage1: a resume with the run's own settings was refused"
+    fail=$((fail + 1))
+fi
+trials=$((trials + 1))
+if "$bin" stage1 --run-dir "$run" --n "$n" --min-coeff 60 --max-coeff 400 --qmax 4000 --aprog 1 \
+    --cpu-reference >> "$log" 2>&1; then
+    echo "crash_stage1: a resume with another --qmax was accepted"
+    fail=$((fail + 1))
+fi
+trials=$((trials + 1))
+printf '#' | dd of="$run/stage1/hits.log" bs=1 seek=12 conv=notrunc 2> /dev/null
+"$bin" stage1 --run-dir "$run" >> "$log" 2>&1
+status=$?
+if [ "$status" -ne 1 ] || ! grep -q "corrupt at byte" "$log"; then
+    echo "crash_stage1: a damaged hits.log wasn't refused (status $status)"
+    fail=$((fail + 1))
+fi
+# bad coefficient settings are refused at the start (status 1), before any unit runs
+printf '60\n0\n120\n' > "$work/zero.txt"
+printf '60\n-120\n' > "$work/negative.txt"
+for bad in "--min-coeff 500 --max-coeff 400" "--min-coeff 61 --max-coeff 119" \
+           "--coeff-list $work/zero.txt" "--coeff-list $work/negative.txt"; do
+    trials=$((trials + 1))
+    rm -rf "$work/bad"
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$work/bad" --n "$n" $bad --qmax 5000 --aprog 1 --cpu-reference >> "$log" 2>&1
+    status=$?
+    if [ "$status" -ne 1 ] || [ -s "$work/bad/stage1/hits.log" ]; then
+        echo "crash_stage1: '$bad' wasn't refused at the start (status $status)"
+        fail=$((fail + 1))
+    fi
+done
+echo "crash_stage1: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
+[ "$fail" -eq 0 ]

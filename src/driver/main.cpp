@@ -35,7 +35,7 @@ struct Command {
 
 const Command commands[] = {
     {"run", "everything: stage 1 through best.poly", nullptr},
-    {"stage1", "stage 1 alone (optionally streaming sopt effort 0)", nullptr},
+    {"stage1", "GPU stage 1 (msieve's, with the Gerbicz engine) into a run directory", ps::cmd_stage1},
     {"import", "take an existing .ms or CADO raw file into a run directory and rank it", ps::cmd_import},
     {"ropt", "an imported run through to best.poly", ps::cmd_ropt},
     {"ropt-search", "root optimization of one seed or a batch (s23_ropt's search mode)", ps::cmd_ropt_search},

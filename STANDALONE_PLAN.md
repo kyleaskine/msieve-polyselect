@@ -484,6 +484,69 @@ Gate:
 - Hits/s within noise of msieve over at least five interleaved A/B pairs.
 - Kill tests during stage 1, at block-write, fsync and `DONE`.
 
+Work plan (2026-11-13, from reading msieve-s's `gnfs/poly/stage1/`, `stage1_core_gpu/`,
+`cub/collision_engine.cu`, `poly_param.c`, `stage2.c`'s `pol_expand`, `common/prime_sieve.c`
+and `gnfs/ffpoly.c`):
+- **The host side, ported exactly** (`src/stage1/`): msieve's prime sieve
+  (`prime_sieve.h`), its root finder mod p (`ffroots.h`: Cantor–Zassenhaus with msieve's
+  order of roots, which decides which roots a composite p keeps when it has more than
+  are used), the progression factory (`factory.h`, `stage1_roots.c`), the a_d sieve, the
+  per-coefficient bounds, `handle_collision` and `pol_expand` (`coeff.h`), and the
+  per-coefficient search (`search.h`: `sieve_lattice_gpu_core`, `sieve_specialq`, the batch
+  shape, `check_found_array`). msieve's quirks stay: a progression group under 50 entries
+  isn't searched, a zero key is never a collision, the special-q never include 2, a
+  begin that isn't a multiple sets the a_d sieve from GMP's inexact `divexact`, and with
+  64-bit keys a small batch's offsets per progression lose their cap of 5.
+- **Fused operations.** msieve builds with gcc `-O3 -march=native` in GNU C mode, which
+  contracts multiply-adds. objdump finds 13 in `stage1_sieve_gpu.o`, 12 in
+  `poly_param.o`, 3 in `poly_skew.o` and none in `stage1.o` or `stage1_roots.o`. Two decide
+  anything: the hit admission test, `fma((double)offset * q, q, qroot)`, and the stage 1
+  norm's interpolation, `fma(log(low), k, log(high) * j)`. The others read clocks, compute
+  the ETA or print a log line. The port calls `fma()` at those two points.
+- **The transform** (`trans.h`) is msieve's three kernels as `PS_HD` code, with msieve's PTX
+  on the device and portable C with the same results on the host. The collision search
+  is behind `CollisionBackend`: the GPU's (`stage1_gpu.cu`, the kernels and msieve-s's
+  Gerbicz engine on the runtime API with the toolkit's CUB, no PTX file or `dlopen`), or
+  the exact host reference, every pair of equal nonzero keys with the same special-q and
+  coprime p. That is the engine's own definition: its filter never drops an equal pair.
+- **The batch capacity is a setting.** msieve sizes batches from 30% of the card's
+  memory divided by its GPU threads, capped at 50M 32-bit or 35M 64-bit entries, so on
+  any card above about 3 GB with one thread the caps apply. A small batch gives each
+  progression several offsets, so the hit set depends on the capacity; the run's settings
+  fix it at those values instead of reading the card.
+- **No capacity drops.** The found array (msieve clamps at 999 hits per batch), the
+  candidate buffer and the value-match buffer (msieve exits) keep counting past their end,
+  and the batch is redone with room for the full count. The bucket table grows and
+  retries, as in msieve. The hash-table cap and the match arena change only speed. Each
+  coefficient's log line counts every replay. `--test-caps` starts every capacity tiny.
+- **(p1, p2) order.** The admission test computes q·p1·p2 in double, which rounds
+  differently with p1 and p2 swapped, and which of a pair the GPU lists first is a race.
+  The port puts the smaller first, so the hit set is deterministic. msieve's can differ
+  only when a hit's ratio to the bound is within an ulp of 1.
+- **The run directory.** `polyselect stage1` keeps `stage1/settings.json` (the a_d sequence,
+  norm, audit window, batch capacity; a rerun resumes and may not change them),
+  `stage1/hits.log` as designed above (`src/stage1/hitlog.h`), and on completion
+  `stage1/hits.ms` (msieve's format, units in sequence order, each sorted) for `polyselect
+  import`, and `stage1/summary.json`. One GPU worker runs the units in order. Ctrl-C once
+  finishes the coefficient in progress; twice stops at the next batch. `--num-polys K`
+  writes the STOP record at the first unit where the published polynomials reach K.
+  That counts what `hits.ms` will hold; msieve's `num_polys` counts valid collisions,
+  including any that stage 2's |c3| filter drops, so where the filter drops hits, the
+  port stops at the same unit or a later one.
+- **Left out:** the sort engine, the CPU stage 1, the special-q randomization (it needs
+  more than 51 pieces of at most 50, so it never ran), the per-coefficient deadline
+  (100 days), and the provenance sidecars (open question 3).
+- **Tests and gate.** `tests/test_stage1.cpp` covers the prime sieve and root finder
+  against brute force, C157's coefficient parameters against msieve's log, the a_d
+  sequence against its rule, the hit log, and the host reference. `make test-crash` adds
+  `tests/crash_stage1.sh`, a small CPU-reference run killed at each hit-log commit point,
+  at the stop, with units completed in reverse order, by Ctrl-C and at fixed times.
+  `make gate-stage1` (`tests/gate_stage1.sh`, GPU) compares the msieve-s goldens, the same
+  with `--test-caps`, and the GPU against the CPU reference on slices that cover all
+  three transform kernels. `tools/stage1_golden.sh` makes a golden from msieve-s.
+
+Passed 2026-11-13 in the clean environment (status log); M5 done.
+
 **M6: streaming; definition of done.**
 - Stream dedupe and sopt e0 from committed a_d blocks under `canonical-v1`.
 - Keep the top-`extract` pool online, then run resopt, seeds and ropt.
@@ -505,7 +568,10 @@ Gate:
   GPU idle about 11% of the time (open question 5). Double-buffer batches so the
   found-array readback, candidate processing and next-batch setup run while the GPU
   works. The upper bound is about 11% of stage 1 time, which is more than all of stage
-  2/3. Confirm with an nsys timeline first.
+  2/3. Confirm with an nsys timeline first. The M5 A/B (`measurements/20261113_stage1/`)
+  adds a lead: on a_d = 420, system time was 80% of the wall time in both msieve and the
+  port, about 60 s over 12,456 batches (5 ms per batch). Find out whether that is the
+  CUDA driver waiting under WSL2 before choosing a design.
 - Stage 1 Option B: drop `gpu_root_array` and keep values in `bucket_storage`.
 - Sharing the GPU across stages.
 - ropt breadth and depth (1585 s, now the largest stage 2/3 cost).
@@ -601,3 +667,6 @@ Gate:
 | 2026-11-11 | M3 | **Gate passed; M3 done.** `make gate-ropt` on the GPU, byte for byte against the reference run directories: C188 333 replays, 317 breadth searches (pools and outputs, 34 content-derived seeds), 16 depth searches, 4 murphy jobs; C194 325, 309 (18 content-derived), 16, 4; every job on the GPU. All 658 pools also replay identically on the CPU (`ROPT_PATH=cpu`). `make test` (9 programs), `make test-gpu` (3, with the scalar-kernel case) and `check-standalone` pass. Speed (`measurements/20261111_ropt_gpu/`): one worker sieves at 5.9–6.6e10 cells/s, the device rate the reference's two concurrent workers shared; depth step wall 944 and 946 s against 902 and 1002 s; on a quiet CPU the host phases beat the reference's (size model 37 s against 53 s on 40 breadth seeds). Breadth is 40% host work, so one process takes about 960 s for C188 against the reference's 668 s with two; whether to run two workers or overlap host and GPU phases is for M4 |
 | 2026-11-12 | M4 | **Gate passed; M4 done.** The driver is `polyselect import` (the reference's `preprocess`: read, dedupe, sopt e0, rank) and `polyselect ropt` (its `pipeline`: top 1000, resopt, seeds, breadth, depth, murphy, final validation, export), with step checkpoints in the run directory and legacy-v1 rows as Python dicts (work plan in M4 above). `make check-clean-env GPU=1 GATE=driver`, with home hidden, Python masked and `fixtures/large` read-only: `make test` (10 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (74 trials: a kill at each of the 67 commit points of 18 steps and 7 at fixed times, every resumed run leaving the same files), and `make gate-driver`. C188 and C194, each from its `inputs/source.raw`, came out byte for byte the reference's at every step: the deduplicated input, the e0 and resopt pairs, the top 1000, 317 and 309 seeds and `seeds.json`, every breadth, depth and murphy output and pool, every score step's pool, table and ranked rows, `best.poly`, `finalists.poly` and `summary.json`'s canonical keys. Every sopt step and search ran on the GPU. Wall time (`measurements/20261112_driver/`): C188 3418 s against 4036 s, C194 3594 s against 4234 s, under a load like the reference's (the user's 12-thread yafu at nice 0, against this program at nice 19); 2863 s for a less loaded C188 run. Most of the gain is in the import: sopt e0 is 41–46% faster, and reading, dedupe and ranking take 76 s instead of 309. Under that contention breadth was 19–21% slower and score_breadth 2.6× slower, though both were faster on the quieter run; murphy was 21–33% slower in every run (an M7 item) |
 | 2026-11-12 | M4 | A code review found 15 issues; all fixed, then the gate rerun. **Diagnostics and failure**: `ropt_job` and the GPU refinement and MurphyE evaluators write to a stream the caller gives, so each search's fallbacks and failure reasons land in its own log; a failed search cancels its sibling (checks between stages, after sieve launches, between MurphyE cells; `RoptCancelled`, tested in `test_ropt`); a search's status 2 and sopt write errors exit 2. **GPU state**: sopt's 64 KB stack limit is restored when its session closes (root optimization in the same process inherited about 2 GB of extra reservation), ropt restores its own after the last session, and the pipeline closes its sessions after each phase; sopt's device-log check goes to the step log. **Resume**: `polyselect ropt` checks that the import's checkpoints chain (raw → sopt_e0 → index_e0, and the unique count); a murphy search's signature records MurphyE on the GPU or CPU; `config.json` records every build that continued the run, and `summary.json` carries it; `e0.txt` and `resopt_output.txt` no longer start with the batch-size line, which depended on free VRAM. **Cost**: the dedupe keys on each text's SHA-256 (about 100 MB on C188, not 0.8 GB); `select_inputs` parses only the pairs it keeps; the sopt step, its output check and the dict text rules are each in one place. **Gate rerun passed** in the clean environment (source `abcf906e`): `make test` (10), `check-standalone`, `make test-gpu` (3), `make test-crash` (74 trials, 0 failed; 6 of the 7 timed kills hit a running polyselect), and C188 and C194 identical to the reference at every step, every step on the GPU. On a quiet CPU the runs took 2663 s (C188, against 4036) and 2873 s (C194, against 4234), and murphy was level with the reference's (103 and 105 s against 104 and 99), so its gap in the loaded runs follows CPU load (`measurements/20261112_driver/`) |
+| 2026-11-13 | M5 | **Gate passed; M5 done.** `polyselect stage1` (`src/stage1/`, `src/driver/stage1_cmd.cpp`; work plan in M5 above) is msieve's GPU stage 1 and msieve-s's Gerbicz engine in the binary, on the runtime API. It has no capacity drops: a full found array, candidate buffer or value buffer redoes the batch, and every replay is logged. It writes the framed `hits.log`, resumes, honours `--num-polys` and takes Ctrl-C. `make check-clean-env GPU=1 GATE=stage1` passed in 13 min: `make test` (11 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (the driver's 74 trials; stage 1's 29, with 17 commit-point crashes, the target-count stop, units in reverse order, Ctrl-C once and twice, and 7 of 7 timed kills hitting a running polyselect), and `make gate-stage1`. In the gate, the canonical hit sets equal msieve-s's for C157 a_d = 420 (12,739 records) and for two C194 a_d = 60060 slices made today with `stage1_qmin`/`qmax`/`aprog`: special-q 1e8–1.1e8 (631 records) and 1e6–3e6 with two offsets per progression (314). msieve's collision counters (batches, candidates, dedup, matched, max bucket, arena fallbacks) are equal on all three. The C157 set is unchanged with `--test-caps`, where every replay path ran (1 bucket, 1 candidate, 1 value and 3 found-array replays; the hash cap and the arena fallback in every batch). The GPU equals the exact CPU reference byte for byte on five slices covering pp32_r32, pp32_r64 and pp64_r64. Speed (`measurements/20261113_stage1/`, 5 interleaved pairs on a_d = 420): 72.1 s against msieve's 74.1 s, 2.7% faster, faster in every pair, 176.7 against 172.0 hits/s |
+| 2026-11-13 | M5 | **GPU checks.** At 11:12 a stage 1 test ran for about 3 min alongside the user's CUDA linear algebra: the command printed the GPU state but didn't stop on it. The LA survived. Every GPU command now runs behind `tests/gpu_free.sh`, which refuses while msieve `-nc2`/`-nc3` or a CADO bwc runs and then applies `gpu_idle.sh`'s limits; `FORCE_GPU` skips only the idle limits. `make test-gpu`, gate-sopt, gate-ropt and gate-driver use it too, in place of `gpu_idle.sh`. `gate_stage1.sh` fixes: its run helper overwrote the caller's run name (sh has no locals), and its GPU check now retries for up to 2 min, because a run's own utilization stays in nvidia-smi's reading for a few seconds. `tools/freeze_fixtures.py` checks every `fixtures/stage1/` golden against its raw run in `fixtures/large/stage1_NAME/` (MANIFEST: 22 files added, none changed) |
+| 2026-11-13 | M5 | A code review found 15 issues; all fixed, then the gate rerun. **CPU reference:** it cached each group's 32-bit roots by the group's address, refreshing only when the size changed. `search_coefficient`'s groups sit at the same stack address for every coefficient, and the 1-root group's p don't depend on a_d, so a coefficient with the previous one's p range searched stale roots. The roots are now converted per coefficient. `test_stage1` runs a_d 756 after 744 (same p range) on one backend and compares hits and counters with a fresh backend; the old cache gives 2 hits instead of 4. **Root width:** msieve uses 8-byte roots only when key_bits > 32, but its pp64 kernel always writes 8 bytes. With p_max exactly 65536 and one offset per progression (key_bits 32), its engine misreads them and the host reference overflowed its buffer. The port uses 8 bytes whenever p is 64-bit (`batch_root_bytes`), which changes no other batch. **LA check:** `gpu_free.sh` also refuses msieve `-nc` and `-ncr`. **Hit log:** a read error now throws instead of passing for a torn tail, which was then truncated away. A unit after the stop is refused when written, not only on reopen. The stop's a_d is kept and checked against the run's sequence. Published units and their running totals are kept incrementally; before, each unit cost two walks over all units. A frame's read buffer is now its own size, not 1 MiB. **Settings:** a coefficient-list entry of 0 or below, `--min-coeff` above `--max-coeff`, and a range with no admissible a_d are refused before the settings are written (4 new crash-test trials, 33 in all). **`--num-polys`** counts the polynomials written, while msieve's `num_polys` counts valid collisions before stage 2's \|c3\| filter. That is now documented, and the per-unit line prints both. **GPU:** blocking sync is set after `cudaSetDevice`, so it applies to the chosen device; a failure shows on the device line instead of stopping the run. The filter's dynamic shared memory leaves room for its static arrays. Dead state is removed. Per-coefficient times use the wall clock, and `arith.h`'s modsub and modinv are `trans.h`'s. **Rerun passed** in the clean environment (`make check-clean-env GPU=1 GATE=stage1`, 12.6 min): `make test` (11 programs), `check-standalone`, `make test-gpu` (3), `make test-crash` (the driver's 74 trials and stage 1's 33, none failed), and `make gate-stage1` with every hit set identical and the same replays. One a_d = 420 run took 68.9 s wall with 11.7 s user, so blocking sync is in effect |

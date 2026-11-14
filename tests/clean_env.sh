@@ -9,6 +9,8 @@
 #   GPU=1 sh tests/clean_env.sh      also make test-gpu (checks the GPU is idle first)
 #   GATE=driver sh tests/clean_env.sh   also the M4 gate (make gate-driver, RUNS as there), with
 #                                    fixtures/large mounted read-only into the copy
+#   GATE=stage1 sh tests/clean_env.sh   also the M5 gate (make test-crash, make gate-stage1)
+#   GATE="driver stage1"             both
 set -e
 root=$(cd "$(dirname "$0")/.." && pwd)
 work="$root/build/clean-env"
@@ -18,10 +20,12 @@ mkdir -p "$work"
 tar -C "$root" --exclude=./build --exclude=./fixtures/large --exclude=./.git -cf - . |
     tar -C "$work" -xf -
 
-case ${GATE:-} in
-    '' | driver) ;;
-    *) echo "clean-env: GATE must be driver"; exit 2 ;;
-esac
+for g in ${GATE:-}; do
+    case $g in
+        driver | stage1) ;;
+        *) echo "clean-env: GATE must be driver, stage1 or both"; exit 2 ;;
+    esac
+done
 unshare -rm sh -s "$work" "${GPU:-0}" "$root" "${GATE:-}" "${RUNS:-}" <<'EOF'
 set -e
 work=$1 gpu=$2 root=$3 gate=$4 runs=$5
@@ -29,7 +33,9 @@ work=$1 gpu=$2 root=$3 gate=$4 runs=$5
 mount -t tmpfs none /mnt
 mkdir /mnt/work
 mount --bind "$work" /mnt/work
-if [ "$gate" = driver ]; then
+case " $gate " in *" driver "*) driver=1 ;; *) driver=0 ;; esac
+case " $gate " in *" stage1 "*) stage1=1 ;; *) stage1=0 ;; esac
+if [ "$driver" = 1 ]; then
     mkdir -p /mnt/work/fixtures/large
     mount --bind "$root/fixtures/large" /mnt/work/fixtures/large
     mount -o remount,bind,ro /mnt/work/fixtures/large
@@ -48,6 +54,8 @@ make check-standalone
 # Run the program itself, so runtime dependencies (a dlopen, an rpath) would show.
 ./build/polyselect --help > /dev/null
 if [ "$gpu" = 1 ]; then make test-gpu; ./build/polyselect version; fi
-if [ "$gate" = driver ]; then make test-crash; make gate-driver RUNS="$runs"; fi
+if [ "$driver" = 1 ] || [ "$stage1" = 1 ]; then make test-crash; fi
+if [ "$driver" = 1 ]; then make gate-driver RUNS="$runs"; fi
+if [ "$stage1" = 1 ]; then make gate-stage1; fi
 echo "clean-env: ok"
 EOF

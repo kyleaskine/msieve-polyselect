@@ -12,8 +12,8 @@
 #   sh tests/gate_ropt.sh [STEP...]        (default: replay breadth depth murphy)
 #
 # RUNS (default "c188 c194") picks the runs, SEEDS=N only the first N seeds of each step.
-# ROPT_PATH=gpu (the default) checks before each step that the GPU is idle
-# (tests/gpu_idle.sh), and after it that every job ran on the GPU (its sieve, refinement
+# ROPT_PATH=gpu (the default) checks before each step that the GPU is free
+# (tests/gpu_free.sh), and after it that every job ran on the GPU (its sieve, refinement
 # and MurphyE stage: the CPU gives the same breadth, depth and replay results, so
 # identical files alone don't show it); ROPT_PATH=cpu runs everything with -cpu, which gives the same
 # breadth and depth results but takes hours per search, and different murphy results
@@ -63,7 +63,7 @@ for run in $runs; do
     W=$build/gate_ropt_$path/$run
     for step in $steps; do
         start=$(date +%s)
-        if [ "$path" = gpu ]; then sh tests/gpu_idle.sh || { fail=1; break 2; }; fi
+        if [ "$path" = gpu ]; then sh tests/gpu_free.sh || { fail=1; break 2; }; fi
         if [ "$path" = cpu ] && [ "$step" = murphy ]; then
             echo "gate_ropt: $run murphy: skipped on the CPU (MurphyE differs from the GPU's in the last bits)"
             continue

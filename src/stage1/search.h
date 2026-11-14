@@ -1,0 +1,119 @@
+/* Stage 1 for one leading coefficient: msieve's sieve_lattice_gpu_core, sieve_specialq,
+ * handle_special_q_batch's batch shape and check_found_array, on the host, with the
+ * collision search itself behind CollisionBackend (the GPU's in stage1_gpu.cu, or the
+ * exact host reference here). Host code.
+ *
+ * The hits of a coefficient are a function of the search parameters alone. One of them
+ * is the batch capacity (msieve's max_sort_entries, 50M 32-bit or 35M 64-bit entries
+ * on any card above about 3 GB with one GPU thread), because a batch too small to fill
+ * the card makes each progression contribute several offsets; it is a fixed setting
+ * here, not taken from the card. */
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/mpz.h"
+#include "stage1/coeff.h"
+#include "stage1/trans.h"
+
+namespace ps { namespace s1 {
+
+const uint32_t kMinKeyBits = 20; /* COLLISION_ENGINE_MIN_KEY_BITS */
+
+/* the bytes per entry of a batch's root (key) array. msieve uses 8 only when key_bits >
+   32, but its pp64 kernel always writes 8-byte roots: with p_max exactly 65536 and one
+   offset per progression key_bits is 32, and msieve's engine would read those roots as
+   4-byte keys. The port uses 8 whenever p is 64-bit; every other batch is msieve's. */
+inline uint32_t batch_root_bytes(bool pp_is_64, uint32_t key_bits)
+{
+    return pp_is_64 || key_bits > 32 ? 8 : 4;
+}
+
+/* one group of progressions with the same number of roots per p: p[i] and its roots at
+   start_roots[i * num_roots ...] */
+struct PGroup {
+    uint32_t num_roots = 0;
+    std::vector<uint32_t> p;
+    std::vector<uint64_t> start_roots;
+};
+
+/* one batch of special-q: everything the backend needs */
+struct Batch {
+    const SpecialQ *q = nullptr;
+    uint32_t num_specialq = 0;
+    uint32_t num_q = 0; /* distinct q values among them */
+    uint32_t shift = 0, key_bits = 0, num_aprog_vals = 1;
+};
+
+/* what a backend counted for one batch (the engine's statistics, and capacity events:
+   every one is a replay, never a drop) */
+struct BatchStats {
+    uint64_t candidates = 0, dedup = 0, matched = 0;
+    uint32_t bucket_max = 0;
+    uint32_t bucket_grows = 0, candidate_grows = 0, value_grows = 0, found_grows = 0;
+    uint32_t hash_caps = 0, arena_fallbacks = 0;
+    double engine_ms = 0;
+};
+
+class CollisionBackend {
+  public:
+    virtual ~CollisionBackend() = default;
+    /* the coefficient's progressions; groups are the active ones in msieve's order
+       (fewer than 50 entries in a group: not searched), pp_is_64 when p_max >= 2^16 */
+    virtual void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64,
+                                   uint32_t num_entries) = 0;
+    /* every collision of the batch, appended to out (no capacity limit: a backend that
+       runs out of room replays the batch with more) */
+    virtual void run_batch(const Batch &b, std::vector<Found> &out, BatchStats &stats) = 0;
+    virtual const char *name() const = 0;
+};
+
+/* the exact host reference: the same transform, then every pair of equal nonzero keys
+   with the same special-q and coprime p. For tests and small searches. */
+std::unique_ptr<CollisionBackend> make_host_backend();
+
+struct SearchOptions {
+    double stage1_norm = 0;                 /* the configured norm (msieve's stage1_norm) */
+    uint64_t max_entries32 = 50000000;      /* the batch capacity: see above */
+    uint64_t max_entries64 = 35000000;
+    uint32_t qmin = 1, qmax = 0xffffffffu;  /* msieve-s's stage1_qmin/stage1_qmax */
+    uint32_t aprog = 0;                     /* stage1_aprog: offsets per progression, 0 auto */
+};
+
+/* a coefficient's outcome */
+struct CoeffResult {
+    std::vector<std::string> records; /* record_text of each polynomial, as found */
+    uint32_t special_q_min = 0, special_q_max = 0, p_min = 0, p_max = 0;
+    bool skipped = false;     /* the q window misses this coefficient's range */
+    bool empty_p = false;     /* no active progression group */
+    uint64_t qroots_total = 0, qroots_done = 0;
+    uint64_t batches = 0, found = 0, found_peak = 0;
+    uint64_t admitted = 0, valid = 0;   /* coeff <= coeff_max; and handle_collision passed */
+    uint64_t not_coprime = 0, crap = 0; /* handle_collision failures */
+    uint64_t filtered = 0, expand_failed = 0; /* pol_expand: |c3| over the norm; failed */
+    BatchStats engine;                  /* summed */
+    double seconds = 0;
+};
+
+/* a coefficient's search ranges: special-q in [1, special_q_max] (cut to [q_lo, q_hi]
+   by the audit window; empty if q_lo > q_hi), progressions p in [p_min, p_max] */
+struct CoeffRanges {
+    uint32_t special_q_max = 0, q_lo = 0, q_hi = 0, p_min = 0, p_max = 0;
+};
+CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
+
+/* Search one coefficient (c from coeff_bounds). logfile gets msieve's coefficient line.
+   stop: checked between batches; when set the search ends early and returns false (the
+   result is incomplete). */
+bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
+                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop = nullptr);
+
+/* stage1_audit_batch_limit: fixed progressions may need 64-bit keys with 32-bit p^2 */
+uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64);
+
+}} // namespace ps::s1

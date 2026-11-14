@@ -63,7 +63,7 @@ for run in $runs; do
         fail=$((fail + 1))
         continue
     fi
-    if ! FORCE_GPU=${FORCE_GPU:-} sh tests/gpu_idle.sh; then
+    if ! FORCE_GPU=${FORCE_GPU:-} sh tests/gpu_free.sh; then
         echo "gate_driver: $run: the GPU is busy; stopped"
         exit 1
     fi

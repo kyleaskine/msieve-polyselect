@@ -178,6 +178,20 @@ On the production path:
 Leave behind: `stage1_sieve_cpu.c`, `cub/sort_engine.cu` (the parity reference),
 msieve stage 2 (`optimize*.c`, `root_sieve*.c`), and everything outside `gnfs/poly`.
 
+Ported in M5 (2026-11-13) to `src/stage1/`:
+- `common/prime_sieve.c` is `prime_sieve.h`; `gnfs/ffpoly.c`'s `poly_get_zeros` (and the
+  four `mp_*_1` helpers, `mp_modsqrt_1`, `mp_legendre_1`) are `ffroots.h` and `arith.h`.
+- `stage1_roots.c` is `factory.h`; `stage1.c`, `poly_param.c`'s degree 5 norm and
+  `stage2.c`'s `pol_expand` are `coeff.h`; `stage1_sieve_gpu.c`'s
+  `sieve_lattice_gpu_core`, `sieve_specialq`, `handle_special_q_batch` and
+  `check_found_array` are `search.h` and `stage1_gpu.cu`.
+- `stage1_core.cu`'s three transform kernels and `cuda_intrinsics.h` are `trans.h`;
+  `cub/collision_engine.cu` is in `stage1_gpu.cu`, with the capacity handling of the
+  plan's M5. The final kernels of the sort path are not ported.
+- `poly_skew.c`'s argument handling is `polyselect stage1`'s options
+  (`src/driver/stage1_cmd.cpp`); the audit controls `stage1_qmin=`, `stage1_qmax=` and
+  `stage1_aprog=` are `--qmin`, `--qmax` and `--aprog`.
+
 Kernel history worth reading before touching stage 1:
 - `POLYSELECT_OPTIMIZATION_NOTES.md`: the kernel table at coeff 420 (trans 37%,
   scatter_roots and filter next).
@@ -203,5 +217,6 @@ byte-identical to the current msieve-s build outputs.
 | C180 run | `fixtures/large/c180/` | `stage23_gpu/runs/20261106_new_jobs/c180/` (fallback poly 1040095) | M2 |
 | sopt fallback polys | `fixtures/sopt_fallback/` | C188 deduped input indices 423956, 816790 and 829261; C180 index 1040095, 0-based in s23_sopt's input order (`total` starts at 0). Each has its raw record and its e0 output pair; the freeze checks the echoed input against the record. | M2 |
 | stage 1 coeff 420 (C157 test number, deg 5) | `fixtures/stage1/`, raw run in `fixtures/large/stage1_c157_420/` | Regenerated 2026-11-09 with current msieve-s: 12,739 records (11,805 distinct), md5 `ef7d7676615235c41caa228698940511`, **identical to the May fingerprint**. Canonical form: blank-line-separated records sorted bytewise, each followed by one newline. N from `git show 3e8ee4e:worktodo.ini` (2026-05-26, the Gerbicz engine commit) = `1644061684274690124286767583350561442368249170888538754522083737301227220933982770673388315052923055029604368272393930492824942994791875344456870684687976039`. To rerun: put N in `worktodo.ini` in the work directory, because `-nps` takes a following command-line N as its own argument string. | M5 |
+| stage 1 C194 slices, a_d = 60060 | `fixtures/stage1/c194_60060_q1e8.*` and `c194_60060_q1e6_aprog2.*`, raw runs in `fixtures/large/stage1_c194_*` | Made 2026-11-13 by `tools/stage1_golden.sh` with the same msieve-s build as the coeff 420 golden, bounded by its audit controls: special-q 1e8–1.1e8 (631 records, md5 `1b844cba5d106fcd868cdfeceab47690`), and 1e6–3e6 with `stage1_aprog=2` (314 records, md5 `feffb0c33d251a85fe3ab7f517a4689e`). N is the C194 run's | M5 |
 | exact alpha/exp_E/MurphyE dump | `fixtures/numeric/`, made by `tools/reference/` | `ref_dump`, CADO-linked and outside the build and test path, prints `%a` hex doubles: per polynomial, skews, lognorms, alpha (f, g, projective at B = 2000 and 100, affine), `expected_growth`, `expected_alpha`, rotation gain, exp_E and CADO `MurphyE` at K = 1000/4000/16000/256000; plus `dickman_rho` and `expected_alpha` grids. Samples: 1,001 C188 e0 pairs (every 1563rd, with their printed stats lines), the four fallback polys, and the C188 and C194 final-validation rows at their declared skews. `verify_dumps.py` ties the dumps to the goldens: all 1,001 stats lines (`%.3f` skew, `%.2f` lognorm/exp_E/alpha/proj, real roots) and all 691 final rows' `MurphyE` (`%.6e`, K = 256000, against `scores/final.tsv`) reproduce exactly | M1 |
 | test sieve results | (not copied) | `stage23_bench/data/*/testsieve_*`, `stage23_bench/tools/pair_testsieve.py` | M7 quality checks |

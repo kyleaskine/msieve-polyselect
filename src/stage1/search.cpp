@@ -1,0 +1,378 @@
+#include "stage1/search.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numeric>
+#include <stdexcept>
+
+#include "driver/rundir.h"
+#include "stage1/arith.h"
+#include "stage1/factory.h"
+
+namespace ps { namespace s1 {
+
+namespace {
+
+const uint32_t kMaxSpecialQ = 0xffffffffu; /* MAX_SPECIAL_Q */
+const uint32_t kMaxOther = 1u << 27;       /* MAX_OTHER */
+const double kPScale = 2.4;                /* P_SCALE */
+
+/* the wall clock (steady_clock runs fast under WSL2) */
+double now_seconds()
+{
+    return wall_now();
+}
+
+/* ---- the exact host reference --------------------------------------------------- */
+
+class HostBackend : public CollisionBackend {
+  public:
+    void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
+    {
+        groups_ = groups;
+        pp_is_64_ = pp_is_64;
+        num_entries_ = num_entries;
+        /* the 32-bit kernels read 32-bit roots */
+        roots32_.assign(groups.size(), {});
+        if (!pp_is_64)
+            for (size_t i = 0; i < groups.size(); i++)
+                roots32_[i].assign(groups[i]->start_roots.begin(), groups[i]->start_roots.end());
+    }
+
+    void run_batch(const Batch &b, std::vector<Found> &out, BatchStats &stats) override
+    {
+        const uint32_t root_bytes = batch_root_bytes(pp_is_64_, b.key_bits);
+        const size_t total = (size_t)b.num_specialq * num_entries_ * b.num_aprog_vals;
+        std::vector<uint32_t> p_arr(total, 0);
+        std::vector<uint64_t> roots64(root_bytes == 8 ? total : 0, 0);
+        std::vector<uint32_t> roots32(root_bytes == 4 ? total : 0, 0);
+
+        /* one tile covering the batch: the values don't depend on the tiling (each is
+           a canonical residue) */
+        uint32_t base = 0;
+        for (size_t gi = 0; gi < groups_.size(); gi++) {
+            const PGroup *g = groups_[gi];
+            const uint32_t num_p = (uint32_t)g->p.size();
+            for (uint32_t x = 0; x < num_p; x++) {
+                if (pp_is_64_) {
+                    trans_pp64_r64(x, 0, g->p.data(), num_p, g->start_roots.data(), g->num_roots, p_arr.data() + base,
+                                   (int64_t *)roots64.data() + base, b.q, b.num_specialq, b.num_specialq, num_entries_,
+                                   b.shift, b.num_aprog_vals);
+                } else if (root_bytes == 8) {
+                    trans_pp32_r64(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
+                                   p_arr.data() + base, roots64.data() + base, b.q, b.num_specialq, b.num_specialq,
+                                   num_entries_, b.shift, b.num_aprog_vals);
+                } else {
+                    trans_pp32_r32(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
+                                   p_arr.data() + base, roots32.data() + base, b.q, b.num_specialq, b.num_specialq,
+                                   num_entries_, b.shift, b.num_aprog_vals);
+                }
+            }
+            base += num_p * g->num_roots;
+        }
+
+        /* the engine's semantics: entries with equal nonzero keys (as the engine reads
+           them: 32-bit roots zero-extended) */
+        std::vector<std::pair<uint64_t, uint32_t>> kv;
+        kv.reserve(total / 4);
+        for (size_t i = 0; i < total; i++) {
+            const uint64_t k = root_bytes == 4 ? (uint64_t)roots32[i] : roots64[i];
+            if (k)
+                kv.emplace_back(k, p_arr[i]);
+        }
+        std::sort(kv.begin(), kv.end());
+        const uint32_t mask = (1u << b.shift) - 1u;
+        for (size_t lo = 0; lo < kv.size();) {
+            size_t hi = lo + 1;
+            while (hi < kv.size() && kv[hi].first == kv[lo].first)
+                hi++;
+            if (hi - lo >= 2) {
+                stats.dedup++;
+                stats.matched += hi - lo;
+                const uint64_t k = kv[lo].first;
+                const int64_t root = root_bytes == 4 ? (int64_t)(int32_t)(uint32_t)k : (int64_t)k;
+                for (size_t i = lo; i + 1 < hi; i++) {
+                    for (size_t j = i + 1; j < hi; j++) {
+                        const uint32_t v1 = kv[i].second, v2 = kv[j].second;
+                        const uint32_t q1 = v1 >> b.shift, q2 = v2 >> b.shift;
+                        const uint32_t p1 = v1 & mask, p2 = v2 & mask;
+                        if (q1 == q2 && std::gcd(p1, p2) == 1u) {
+                            const SpecialQ &q = b.q[q1];
+                            out.push_back(Found{p1, p2, q.p, 0, q.root, root});
+                        }
+                    }
+                }
+            }
+            lo = hi;
+        }
+    }
+
+    const char *name() const override { return "host"; }
+
+  private:
+    std::vector<const PGroup *> groups_;
+    std::vector<std::vector<uint32_t>> roots32_; /* per group, this coefficient's */
+    bool pp_is_64_ = false;
+    uint32_t num_entries_ = 0;
+};
+
+} // namespace
+
+std::unique_ptr<CollisionBackend> make_host_backend()
+{
+    return std::make_unique<HostBackend>();
+}
+
+uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64)
+{
+    if (pmax >= 65536)
+        return limit64 / aprog;
+    const uint64_t maxroot = (uint64_t)pmax * pmax * ((aprog + 1) / 2) * (aprog > 1 ? 2 : 1);
+    const uint32_t capacity = maxroot > ((uint64_t)1 << 32) ? limit64 : limit32;
+    return capacity / aprog;
+}
+
+CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
+{
+    /* sieve_lattice_gpu_core: P = p1 p2 q with p1, p2 from a fixed candidate set and the
+       special-q q arbitrary but coprime; the correction to m0 is below max(p1, p2)^2.
+       msieve's MIN and MAX compare in double and convert back. */
+    CoeffRanges r;
+    const double target = c.coeff_max / c.m0;
+    double t = sqrt(c.p_size_max);
+    uint32_t p_max = to_u32((double)kMaxOther < t ? (double)kMaxOther : t);
+    t = sqrt(0.5 / target);
+    p_max = to_u32((double)p_max < t ? (double)p_max : t);
+    t = c.p_size_max / p_max / p_max;
+    r.special_q_max = to_u32((double)kMaxSpecialQ < t ? (double)kMaxSpecialQ : t);
+    if (r.special_q_max < 1)
+        r.special_q_max = 1;
+    p_max *= 64;
+    t = p_max / kPScale;
+    r.p_min = to_u32(1 < t ? t : 1);
+    r.p_max = p_max;
+    /* msieve's randomization of the special-q range needs more than 51 pieces of at most
+       50, so never happens; then the audit window */
+    r.q_lo = 1 > o.qmin ? 1 : o.qmin;
+    r.q_hi = r.special_q_max < o.qmax ? r.special_q_max : o.qmax;
+    return r;
+}
+
+bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
+                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop)
+{
+    const double start = now_seconds();
+    out = CoeffResult();
+    const unsigned degree = c.degree;
+
+    const CoeffRanges r = coefficient_ranges(c, o);
+    const uint32_t max_aprog_vals = (uint32_t)ceil(2 * kPScale);
+    const uint32_t special_q_max = r.special_q_max, p_min = r.p_min, p_max = r.p_max;
+    const uint32_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
+    out.special_q_min = special_q_min2;
+    out.special_q_max = special_q_max2;
+    out.p_min = p_min;
+    out.p_max = p_max;
+    if (special_q_min2 > special_q_max2) {
+        if (logfile)
+            fprintf(logfile, "coeff %s: the q window misses this coefficient's special-q range (1 - %u)\n",
+                    c.high_coeff.str().c_str(), special_q_max);
+        out.skipped = true;
+        out.seconds = now_seconds() - start;
+        return true;
+    }
+
+    /* the factories: special-q from small factors (fb_only), progressions p from p_i in
+       [100, 5000] and large primes */
+    AprogFactory q_fb, p_fb;
+    const uint32_t special_q_fb_max = special_q_max < 200000 ? special_q_max : 200000;
+    q_fb.init(c, 2, special_q_fb_max, 1, degree, true);
+    p_fb.init(c, 100, 5000, 1, degree, false);
+    if (logfile) {
+        fprintf(logfile, "coeff %s norm %.2e specialq %u - %u other %u - %u\n", c.high_coeff.str().c_str(),
+                c.norm_max_effective, special_q_min2, special_q_max2, p_min, p_max);
+        fflush(logfile);
+    }
+
+    /* sieve_specialq: every progression, grouped by its number of roots */
+    const bool pp_is_64 = p_max >= 65536;
+    PGroup groups[3];
+    groups[0].num_roots = 1;
+    groups[1].num_roots = 5;
+    groups[2].num_roots = 25;
+    p_fb.reset(p_min, p_max, 1, groups[2].num_roots);
+    while (p_fb.next(c, [&](uint32_t p, uint32_t num_roots, const uint64_t *roots) {
+        for (PGroup &g : groups) {
+            if (g.num_roots != num_roots)
+                continue;
+            g.p.push_back(p);
+            g.start_roots.insert(g.start_roots.end(), roots, roots + num_roots);
+            return;
+        }
+    }) != kSearchDone) {
+    }
+    std::vector<const PGroup *> active;
+    uint32_t num_entries = 0;
+    for (PGroup &g : groups) {
+        const uint32_t num_p = (uint32_t)g.p.size();
+        if ((uint64_t)num_p * g.num_roots < 50)
+            continue;
+        /* root-major, as the kernels read them */
+        std::vector<uint64_t> soa(g.start_roots.size());
+        for (uint32_t k = 0; k < num_p; k++)
+            for (uint32_t m = 0; m < g.num_roots; m++)
+                soa[(size_t)m * num_p + k] = g.start_roots[(size_t)k * g.num_roots + m];
+        g.start_roots.swap(soa);
+        active.push_back(&g);
+        num_entries += num_p * g.num_roots;
+    }
+    if (active.empty()) {
+        out.empty_p = true;
+        out.seconds = now_seconds() - start;
+        return true;
+    }
+    backend.begin_coefficient(active, pp_is_64, num_entries);
+
+    uint32_t unused_bits = 1;
+    while (!(p_max & (1u << (31 - unused_bits))))
+        unused_bits++;
+    const uint32_t max_batch_specialq32 = (uint32_t)(o.max_entries32 / num_entries);
+    const uint32_t max_batch_specialq64 = (uint32_t)(o.max_entries64 / num_entries);
+
+    std::vector<SpecialQ> q_array;
+    auto store_specialq = [&](uint32_t q, uint32_t num_roots, const uint64_t *roots) {
+        const uint64_t q2 = (uint64_t)q * q;
+        for (uint32_t i = 0; i < num_roots; i++)
+            q_array.push_back(SpecialQ{q, 0, q2, roots[i]});
+    };
+    if (special_q_min2 == 1) {
+        const uint64_t trivial = 0;
+        store_specialq(1, 1, &trivial);
+    }
+    out.qroots_total = q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + q_array.size();
+    q_fb.reset(special_q_min2, special_q_max2, degree, kMaxRoots);
+
+    std::vector<Found> found;
+    bool all_q_done = false;
+    while (!all_q_done) {
+        if (stop && stop->load(std::memory_order_relaxed)) {
+            out.seconds = now_seconds() - start;
+            return false;
+        }
+        uint32_t max_batch_size = pp_is_64 ? max_batch_specialq64 : max_batch_specialq32;
+        if (max_batch_size > (1u << unused_bits))
+            max_batch_size = 1u << unused_bits;
+        if (o.aprog) {
+            const uint32_t lim = audit_batch_limit(p_max, o.aprog, max_batch_specialq32, max_batch_specialq64);
+            if (max_batch_size > lim)
+                max_batch_size = lim;
+        }
+        if (max_batch_size == 0)
+            throw std::runtime_error("stage 1: no special-q fits a batch (max_batch_size == 0)");
+
+        while (q_array.size() < max_batch_size) {
+            if (q_fb.next(c, store_specialq) == kSearchDone) {
+                all_q_done = true;
+                break;
+            }
+        }
+        if (q_array.empty())
+            continue;
+        const uint32_t batch_size = (uint32_t)std::min<size_t>(max_batch_size, q_array.size());
+
+        uint32_t num_aprog_vals = 1, key_bits;
+        if (o.aprog) {
+            num_aprog_vals = o.aprog;
+        } else if (batch_size < max_batch_size / 3) {
+            /* too few special-q to fill the card: each (p, q) pair contributes several
+               offsets, centred on 0 */
+            num_aprog_vals = max_batch_size / batch_size;
+            if (num_aprog_vals > max_aprog_vals)
+                num_aprog_vals = max_aprog_vals;
+            key_bits = to_u32(1 + ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
+            /* 64-bit keys: respect the 64-bit limit */
+            if (key_bits > 32)
+                num_aprog_vals = std::min(max_batch_size, max_batch_specialq64) / batch_size;
+        }
+        if (num_aprog_vals == 0)
+            throw std::runtime_error("stage 1: a batch would get no offsets (num_aprog_vals == 0)");
+        key_bits = to_u32(ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
+        if (num_aprog_vals > 1)
+            key_bits++;
+        if (key_bits < kMinKeyBits)
+            throw std::runtime_error("stage 1: the collision engine needs at least 20 key bits; this "
+                                     "input is too small");
+
+        Batch b;
+        b.q = q_array.data();
+        b.num_specialq = batch_size;
+        for (uint32_t i = 0, curr = 0; i < batch_size; i++) {
+            if (q_array[i].p != curr) {
+                b.num_q++;
+                curr = q_array[i].p;
+            }
+        }
+        b.shift = 32 - unused_bits;
+        b.key_bits = key_bits;
+        b.num_aprog_vals = num_aprog_vals;
+
+        found.clear();
+        BatchStats bs;
+        backend.run_batch(b, found, bs);
+        out.batches++;
+        out.engine.candidates += bs.candidates;
+        out.engine.dedup += bs.dedup;
+        out.engine.matched += bs.matched;
+        out.engine.bucket_max = std::max(out.engine.bucket_max, bs.bucket_max);
+        out.engine.bucket_grows += bs.bucket_grows;
+        out.engine.candidate_grows += bs.candidate_grows;
+        out.engine.value_grows += bs.value_grows;
+        out.engine.found_grows += bs.found_grows;
+        out.engine.hash_caps += bs.hash_caps;
+        out.engine.arena_fallbacks += bs.arena_fallbacks;
+        out.engine.engine_ms += bs.engine_ms;
+        out.found += found.size();
+        out.found_peak = std::max<uint64_t>(out.found_peak, found.size());
+
+        /* check_found_array */
+        for (const Found &f : found) {
+            /* (p1, p2) in a fixed order: the GPU's pair order is a race, and the product
+               below rounds differently in the other order */
+            const uint32_t p1 = std::min(f.p1, f.p2), p2 = std::max(f.p1, f.p2);
+            const double dp = (double)f.q * p1 * p2;
+            /* gcc fused this (stage1_sieve_gpu.o, check_found_array) */
+            const double coeff = c.m0 * fabs(fma((double)f.offset * f.q, (double)f.q, (double)f.qroot)) / (dp * dp);
+            if (!(coeff <= c.coeff_max))
+                continue;
+            out.admitted++;
+            Mpz P, m;
+            if (!handle_collision(c, (uint64_t)p1 * p2, f.q, f.qroot, f.offset, P, m)) {
+                Mpz g;
+                mpz_set_ui(P.get(), (uint64_t)p1 * p2);
+                mpz_gcd_ui(g.get(), P.get(), f.q);
+                if (mpz_cmp_ui(g.get(), 1))
+                    out.not_coprime++;
+                else
+                    out.crap++;
+                continue;
+            }
+            out.valid++;
+            StagePoly poly;
+            const int status = pol_expand(poly, n, c.high_coeff, P, m, o.stage1_norm);
+            if (status == 2)
+                out.records.push_back(record_text(poly));
+            else if (status == 1)
+                out.filtered++;
+            else
+                out.expand_failed++;
+        }
+
+        q_array.erase(q_array.begin(), q_array.begin() + batch_size);
+        out.qroots_done += batch_size;
+    }
+    out.seconds = now_seconds() - start;
+    return true;
+}
+
+}} // namespace ps::s1

@@ -12,7 +12,7 @@
 #
 # SOPT_PATH=gpu runs every step on the GPU path (test_sopt_gpu for c146, `polyselect
 # sopt -gpu` for the others), checking before each step that the GPU is idle
-# (tests/gpu_idle.sh) and failing if the program fell back to the CPU port. The default,
+# (tests/gpu_free.sh) and failing if the program fell back to the CPU port. The default,
 # SOPT_PATH=cpu, runs c146 on both host paths and the others on the CPU port (-cpu).
 #
 # The first line of each output names its implementation ("# s23_sopt: effort 50, GPU,
@@ -33,7 +33,7 @@ esac
 # on the GPU path: the GPU must be idle, and the output must say it ran there
 gpu_ready() {
     [ "$sopt_path" = gpu ] || return 0
-    sh tests/gpu_idle.sh
+    sh tests/gpu_free.sh
 }
 ran_on_gpu() {
     [ "$sopt_path" = gpu ] || return 0

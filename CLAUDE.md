@@ -66,8 +66,8 @@ Read these first:
 ## This tree
 
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
-  `make test-crash` (the driver's crash tests, CPU, a few minutes), `make
-  check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1] [GATE=driver]`.
+  `make test-crash` (the driver's and stage 1's crash tests, CPU, a few minutes), `make
+  check-standalone`, `make check-fixtures`, `make check-clean-env [GPU=1] [GATE=driver|stage1|"driver stage1"]`.
 - Parity gates that need `fixtures/large` run outside `make test`: `make gate-scores
   [ROWS=N]`, `make gate-sopt [STEPS=...] [E0_ROWS=N] [SOPT_PATH=gpu]`, `make
   gate-ropt [STEPS=...] [RUNS=...] [SEEDS=N] [ROPT_PATH=cpu]` and `make gate-driver
@@ -75,7 +75,9 @@ Read these first:
   fails if the run fell back to the CPU; gate-ropt and gate-driver run on the GPU and
   check the same way. gate-driver (import and ropt of the C188 and C194 inputs, about
   1.3 h of GPU each) keeps its run directories in `build/gate_driver`, so a rerun
-  resumes them.
+  resumes them. `make gate-stage1 [STEPS="golden caps reference"]` runs stage 1 on the
+  GPU against the msieve-s goldens in `fixtures/stage1/` (made by
+  `tools/stage1_golden.sh`), with tiny capacities, and against the CPU reference.
 - Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O,
   glibc's log for the device), `src/score` (alpha, norms, stats, rho, MurphyE, the
   cado_murphy scorer), `src/sopt` (size optimization: the exact GMP path
@@ -88,7 +90,11 @@ Read these first:
   (legacy-v1 text rules), `src/driver` (subcommands; `polyselect import` and `polyselect
   ropt`, the reference driver's two halves; the run directory and its step checkpoints,
   `rundir.h`; JSON with Python's dict order and `json.dumps` bytes, `json.h`; the
-  reference driver's readers and row rules, `pyformats.h`).
+  reference driver's readers and row rules, `pyformats.h`; `polyselect stage1`,
+  `stage1_cmd.cpp`), `src/stage1` (GPU stage 1, ported from msieve and msieve-s: the
+  prime sieve, root finder and progression factory, the a_d sequence, the
+  per-coefficient search with its collision backend, the transform kernels
+  and Gerbicz engine in `stage1_gpu.cu`, the exact host reference, and `hitlog.h`).
 - The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
   not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
   limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten
@@ -116,8 +122,11 @@ Read these first:
 - `/usr/local/cuda` points at CUDA 13.5 (since about 2026-11-11). CUDA 13.4 built the
   msieve-s reference tools and `stage1_core.ptx`, and is no longer installed. CUDA 12.8
   is also installed. GMP 6.3.0 is in `/usr/local`.
-- **Check that the GPU is free in the same command as every GPU run:**
-  `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader`.
+- **Check that the GPU is free in the same command as every GPU run,** and make the
+  check stop the run: `sh tests/gpu_free.sh && <command>`. It refuses while CUDA linear
+  algebra runs (msieve `-nc2`/`-nc3`, CADO bwc), then applies `tests/gpu_idle.sh`'s
+  limits on utilization and memory. Printing `nvidia-smi` and running anyway is not a
+  check.
   The user's `ecm_client.py` runs `ecm -gpu` unannounced. They may also have a live
   polyselect running (`pgrep -af msieve`) or sievers.
 - Bound kernel launches. The existing tools do it two ways:

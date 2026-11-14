@@ -1,0 +1,26 @@
+{
+  "fixture": "stage1/c194_60060_q1e6_aprog2.canonical.ms.gz",
+  "what": "GPU stage 1 hit set (Gerbicz engine) for a_d = 60060, msieve-s with: min_coeff=60060 max_coeff=60060 collengine=gerbicz collstats=1 colllib=/home/kylea/msieve-s/cub/collision_engine.so stage1_qmin=1000000 stage1_qmax=3000000 stage1_aprog=2",
+  "n": "24321198506805777656893236782405238420796988789824908247489454134256664916641407141188421270114680207950937505084829133632982504635177836170943166874028631046043053628308795103246961660401417497",
+  "canonical_form": "as fixtures/stage1/c157_420.json (tools/stage1_canonical.py)",
+  "records": 314,
+  "unique_records": 309,
+  "md5_canonical": "feffb0c33d251a85fe3ab7f517a4689e",
+  "sha256_canonical": "0457e64e45df1b327af737f82168ec66f3dd4daa515baa2297b828f8e0718c53",
+  "generated": "2026-11-13T18:58:28-05:00",
+  "command": "cd /home/kylea/msieve-polyselect/fixtures/large/stage1_c194_60060_q1e6_aprog2 && /home/kylea/msieve-s/msieve -np1 \"min_coeff=60060 max_coeff=60060 collengine=gerbicz collstats=1 colllib=/home/kylea/msieve-s/cub/collision_engine.so stage1_qmin=1000000 stage1_qmax=3000000 stage1_aprog=2\" -nps   # N from worktodo.ini",
+  "reference": {
+    "msieve_s_head": "376cddbd981904dcdc5f3d76687d51accb0994a3",
+    "msieve_sha256": "2b307dedb6777cb544940d277055cae59d631ec004c6a5dfda74fc308c519ef4",
+    "stage1_core_ptx_sha256": "5517a4f0270ee1258bae09a3243f8b442a175ca8d7751a9c4fbb24aa47a747d3",
+    "collision_engine_so_sha256": "0b49cb06884eee1d8f086b5ad022666c03869f8210142cde423e45b5339d204a"
+  },
+  "run": {
+    "wall": "0:25.16",
+    "gpu": "gpu before: 4 %, 2682 MiB",
+    "collision_stats": "collision stats: batches 4388 engine 15.772s max_bucket 2338 candidates 5230260 dedup 2206021 matched 4987788 grows 0 hash_caps 0 arena_attempts 4388 arena_fallbacks 4 arena_capacity_skips 0",
+    "found_array": "found_array stats: batches 4388 peak 3 saturated 0 total 314 cap 1000"
+  },
+  "raw_run_dir": "fixtures/large/stage1_c194_60060_q1e6_aprog2",
+  "use": "M5 gate (tests/gate_stage1.sh): the port's canonical hit set for this slice must equal this file"
+}
