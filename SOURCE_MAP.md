@@ -197,6 +197,14 @@ Ported in M5 (2026-11-13) to `src/stage1/`:
 - `poly_skew.c`'s argument handling is `polyselect stage1`'s options
   (`src/driver/stage1_cmd.cpp`); the audit controls `stage1_qmin=`, `stage1_qmax=` and
   `stage1_aprog=` are `--qmin`, `--qmax` and `--aprog`.
+- Changed in M7 (2026-11-14), the hits unchanged: msieve runs one batch at a time and
+  reads the engine's counts back one wait at a time. Here a coefficient's batches run on
+  lanes (two by default; batch i on lane i mod lanes), each with its own stream,
+  buffers and thread, while the coefficient's thread makes the next batches and checks
+  the hits in batch order (`search_coefficient`). The engine's last three waits (the
+  found count, the end event, the hits) are one, which also carries the arena path's
+  match count: the arena hits are emitted before the host has seen it, the emit kernel
+  stopping on the device if the arena overflowed, and the scan path then emits them.
 
 Kernel history worth reading before touching stage 1:
 - `POLYSELECT_OPTIMIZATION_NOTES.md`: the kernel table at coeff 420 (trans 37%,

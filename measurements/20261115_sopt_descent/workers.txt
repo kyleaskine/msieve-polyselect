@@ -1,0 +1,7 @@
+# polyselect sopt -sopteffort 0 [-scratch F] build/m7/sopt/e0_20k.ms (20,000 C188 e0 inputs,
+# 193,295 candidates), this tree's build (255 registers, occupancy 8 blocks of 32 per SM);
+# 2026-11-15 ~00:50, load 7.4-7.7; outputs identical to the golden
+scratch 0.1: 2944 workers (0.66 GB scratch); descent 23.08 s; wall 28.25 s
+scratch 0.2: 5920 workers (1.32 GB scratch); descent 13.55 s; wall 17.48 s
+default 0.5: 12288 workers (2.74 GB scratch; the occupancy limit); descent 10.60-10.76 s (minb 1, runs_minb.txt)
+minb 12/16/24: 14784 workers (3.30 GB; the scratch limit); descent 10.52-10.90 s (runs_minb.txt)

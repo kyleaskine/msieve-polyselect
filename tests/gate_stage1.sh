@@ -9,15 +9,18 @@
 #   reference  the GPU against the exact CPU reference on small slices that cover the
 #              three transform kernels (pp32_r32, pp32_r64, pp64_r64) and several
 #              offsets per progression: hits.ms byte for byte
+#   lanes      the C157 golden on one lane with blocking waits (as M6 waited, but with
+#              the folded readback) and on three polling (the other steps run the
+#              default: two lanes, polling; STANDALONE_PLAN.md, M7)
 #
-#   sh tests/gate_stage1.sh [STEP...]       default: golden caps reference
+#   sh tests/gate_stage1.sh [STEP...]       default: golden caps reference lanes
 #
 # Each GPU run first checks the GPU is free (tests/gpu_free.sh: never alongside CUDA
 # linear algebra). BIN selects the build; WORK (default build/gate_stage1) holds the runs.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
 work=${WORK:-build/gate_stage1}
-steps=${*:-golden caps reference}
+steps=${*:-golden caps reference lanes}
 mkdir -p "$work"
 fail=0
 
@@ -94,6 +97,14 @@ for step in $steps; do
         echo "gate_stage1: c157_420_caps: replays (bucket candidate value found), hash caps, arena fallbacks: $r"
         for c in $r; do
             [ "$c" -gt 0 ] || { echo "gate_stage1: c157_420_caps: a capacity path never ran"; fail=$((fail + 1)); break; }
+        done ;;
+    lanes)
+        for spec in 1:block:blocking 3:poll:polling; do
+            k=${spec%%:*} w=${spec#*:} w=${w%%:*} say=${spec##*:}
+            check_golden fixtures/stage1/c157_420.json "c157_420_lanes$k" --lanes "$k" --gpu-wait "$w"
+            grep -q "GPU: .*, $k lanes*, $say waits" "$work/c157_420_lanes$k/logs/stage1.log" || {
+                echo "gate_stage1: c157_420_lanes$k: the run didn't get $k lanes and $say waits"
+                fail=$((fail + 1)); }
         done ;;
     reference)
         c157=$(json_field fixtures/stage1/c157_420.json n)

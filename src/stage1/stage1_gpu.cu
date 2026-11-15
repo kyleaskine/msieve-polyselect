@@ -8,8 +8,13 @@
 #include <cuda_runtime.h>
 #include <cub/cub.cuh>
 
+#include <sys/prctl.h>
+#include <time.h>
+
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -459,13 +464,17 @@ __global__ void emit_found_kernel(const uint64 *__restrict__ X, const uint32 *__
     }
 }
 
+/* runs before the host has read the flags: after an overflow some arena slots were
+   never written this pass (stale or uninitialized, and their q index can pass the
+   batch), so it emits nothing and leaves the batch to the scan path or the replay */
 __global__ void emit_found_arena_kernel(const uint64 *__restrict__ X, const uint32 *__restrict__ matched_values,
-                                        const uint32 *__restrict__ value_counts, uint32 dedup_count, uint32 pshift,
-                                        uint32 root_bytes, const SpecialQ *__restrict__ q_batch,
+                                        const uint32 *__restrict__ value_counts,
+                                        const uint32 *__restrict__ value_overflow, uint32 dedup_count,
+                                        uint32 pshift, uint32 root_bytes, const SpecialQ *__restrict__ q_batch,
                                         Found *__restrict__ found_array, uint32 found_size, uint32 arena_width)
 {
     const uint32 slot = blockIdx.x * blockDim.x + threadIdx.x;
-    if (slot >= dedup_count)
+    if (slot >= dedup_count || *value_overflow)
         return;
     uint32 cnt = value_counts[slot];
     if (cnt > arena_width)
@@ -542,10 +551,58 @@ struct Engine {
     size_t cub_max_bytes = 0, cub_sort_bytes = 0, cub_scan_D_bytes = 0, cub_scan_values_bytes = 0;
     uint32 *h = nullptr; /* pinned: [0] max bucket, [1..6] the flags */
     cudaEvent_t ev_start = nullptr, ev_end = nullptr;
+    bool poll_waits = true; /* Stage1GpuOptions::poll_waits */
+
+    /* the host waits for the stream's work so far: by the context's blocking sync, or
+       by polling with 20 us sleeps, which run_batch puts on a 1 us timer slack (with the
+       default 50 us slack the sleeps were uneven and some runs 24% slower;
+       measurements/20261114_stage1_gaps/) */
+    void wait(cudaStream_t stream)
+    {
+        if (!poll_waits) {
+            S1_CHECK(cudaStreamSynchronize(stream));
+            return;
+        }
+        const timespec ts{0, 20000};
+        for (;;) {
+            const cudaError_t e = cudaStreamQuery(stream);
+            if (e == cudaSuccess)
+                return;
+            if (e != cudaErrorNotReady)
+                S1_CHECK(e);
+            nanosleep(&ts, nullptr);
+        }
+    }
 
     enum { F_BUCKET_OVERFLOW, F_CAND_CNT, F_CAND_OVERFLOW, F_DEDUP_CNT, F_MATCH_TOTAL, F_VALUE_OVERFLOW, F_NUM };
 
-    explicit Engine(const EngineCaps &c) : caps(c), cand_cap(c.candidates), value_cap(c.values)
+    Engine(const EngineCaps &c, bool poll) : caps(c), cand_cap(c.candidates), value_cap(c.values), poll_waits(poll)
+    {
+        try {
+            init();
+        } catch (...) {
+            /* a lane that doesn't fit is an expected failure (GpuBackend); the buffers
+               are members, and free themselves */
+            release();
+            throw;
+        }
+    }
+    ~Engine() { release(); }
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+
+    void release()
+    {
+        if (h)
+            cudaFreeHost(h);
+        if (ev_start)
+            cudaEventDestroy(ev_start);
+        if (ev_end)
+            cudaEventDestroy(ev_end);
+        h = nullptr;
+        ev_start = ev_end = nullptr;
+    }
+    void init()
     {
         S1_CHECK(cudaMallocHost((void **)&h, 8 * sizeof(uint32)));
         S1_CHECK(cudaEventCreateWithFlags(&ev_start, cudaEventBlockingSync));
@@ -559,6 +616,11 @@ struct Engine {
         cudaFuncAttributes fa;
         S1_CHECK(cudaFuncGetAttributes(&fa, filter_per_bucket_kernel));
         max_optin_smem -= (int)fa.sharedSizeBytes;
+        /* the limit once, at the most any pass asks for: a function's attribute is the
+           process's, and lanes launch the filter at once with different sizes */
+        if (max_optin_smem > 0)
+            S1_CHECK(cudaFuncSetAttribute(filter_per_bucket_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
+                                          max_optin_smem));
         alloc_candidates();
         alloc_values();
         D.reserve(kMaxDSize);
@@ -570,12 +632,6 @@ struct Engine {
         cub_max.reserve(cub_max_bytes);
         cub::DeviceScan::ExclusiveSum(nullptr, cub_scan_D_bytes, D.p, D_scan.p, (int)kMaxDSize);
         cub_scan_D.reserve(cub_scan_D_bytes);
-    }
-    ~Engine()
-    {
-        cudaFreeHost(h);
-        cudaEventDestroy(ev_start);
-        cudaEventDestroy(ev_end);
     }
 
     void alloc_candidates()
@@ -597,6 +653,16 @@ struct Engine {
     }
     void alloc_values() { matched_values.reserve(value_cap); }
 
+    /* msieve's first per-bucket capacity for n entries: the mean and six sigma */
+    static uint32 bucket_estimate(uint32 n)
+    {
+        const uint32 mean_per_bucket = (n + kNumBuckets - 1u) / kNumBuckets;
+        const uint32 sigma = (uint32)sqrt((double)mean_per_bucket + 1.0);
+        return mean_per_bucket + 6u * sigma + 32u;
+    }
+    /* the bucket arrays' bytes for n entries at that capacity */
+    static size_t bucket_bytes(uint32 n) { return 2 * (size_t)kNumBuckets * bucket_estimate(n) * sizeof(uint64); }
+
     void ensure_buckets(uint32 n, uint32 key_bits, uint32 min_per_bucket)
     {
         if (n <= max_n && key_bits <= max_key_bits && min_per_bucket <= max_per_bucket)
@@ -604,9 +670,7 @@ struct Engine {
         max_n = n > max_n ? n : max_n;
         max_key_bits = key_bits > max_key_bits ? key_bits : max_key_bits;
         uint32 min_bucket = min_per_bucket > max_per_bucket ? min_per_bucket : max_per_bucket;
-        const uint32 mean_per_bucket = (max_n + kNumBuckets - 1u) / kNumBuckets;
-        const uint32 sigma = (uint32)sqrt((double)mean_per_bucket + 1.0);
-        uint32 est = mean_per_bucket + 6u * sigma + 32u;
+        uint32 est = bucket_estimate(max_n);
         if (caps.bucket_start && min_bucket == 0)
             est = caps.bucket_start;
         max_per_bucket = est > min_bucket ? est : min_bucket;
@@ -615,11 +679,23 @@ struct Engine {
         arr_b.reserve(words);
     }
 
+    /* the end of a pass: the end event, then the found array's counter slot and first
+       stage_n hits (into stage, pinned) and the flags, read back in one wait */
+    void read_back(const Found *found, Found *stage, uint32 stage_n, cudaStream_t stream)
+    {
+        S1_CHECK(cudaEventRecord(ev_end, stream));
+        S1_CHECK(cudaMemcpyAsync(stage, found, (1u + stage_n) * sizeof(Found), cudaMemcpyDeviceToHost, stream));
+        S1_CHECK(cudaMemcpyAsync(h + 1, flags.p, F_NUM * sizeof(uint32), cudaMemcpyDeviceToHost, stream));
+        wait(stream);
+    }
+
     /* one pass over the batch's n entries (keys_in: 32- or 64-bit roots, data_in: the
-       (q << shift | p) values); hits go to found (found_size slots, counter included) */
+       (q << shift | p) values); hits go to found (found_size slots, counter included,
+       which the caller cleared). On Ok, read_back has run: stage[0].p1 is the hit count
+       and stage[1..] the first min(count, stage_n) hits, and ev_end is complete. */
     EngineStatus run(const void *keys_in, const uint32 *data_in, uint32 n, uint32 key_bits, uint32 root_bytes,
-                     uint32 shift, const SpecialQ *q_batch, Found *found, uint32 found_size, cudaStream_t stream,
-                     BatchStats &st)
+                     uint32 shift, const SpecialQ *q_batch, Found *found, uint32 found_size, Found *stage,
+                     uint32 stage_n, cudaStream_t stream, BatchStats &st)
     {
         const dim3 block256(256);
         const dim3 scatter_grid((n + 255u) / 256u);
@@ -637,7 +713,7 @@ struct Engine {
                                             (int)kNumBuckets, stream));
             S1_CHECK(cudaMemcpyAsync(h, max_bucket.p, sizeof(uint32), cudaMemcpyDeviceToHost, stream));
             S1_CHECK(cudaMemcpyAsync(h + 1, fl, sizeof(uint32), cudaMemcpyDeviceToHost, stream));
-            S1_CHECK(cudaStreamSynchronize(stream));
+            wait(stream);
             if (!h[1] && h[0] <= max_per_bucket)
                 break;
             uint32 observed = h[0];
@@ -667,14 +743,12 @@ struct Engine {
             }
         }
         const size_t hash_bytes = 3u * max_tsize_words * sizeof(uint32);
-        S1_CHECK(cudaFuncSetAttribute(filter_per_bucket_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
-                                      (int)hash_bytes));
         filter_per_bucket_kernel<<<kNumBuckets, kBlockThreads, hash_bytes, stream>>>(
             bucket_count.p, max_per_bucket, arr_a.p, arr_b.p, candidate_keys.p, fl + F_CAND_CNT,
             fl + F_CAND_OVERFLOW, cand_cap, key_bits, max_tsize_words);
         S1_CHECK(cudaGetLastError());
         S1_CHECK(cudaMemcpyAsync(h + 1, fl, F_NUM * sizeof(uint32), cudaMemcpyDeviceToHost, stream));
-        S1_CHECK(cudaStreamSynchronize(stream));
+        wait(stream);
         const uint32 cand_cnt = h[1 + F_CAND_CNT];
         st.candidates = cand_cnt;
         if (h[1 + F_CAND_OVERFLOW] || cand_cnt > cand_cap) {
@@ -683,8 +757,10 @@ struct Engine {
             st.candidate_grows++;
             return EngineStatus::NeedCandidates;
         }
-        if (cand_cnt == 0)
+        if (cand_cnt == 0) {
+            read_back(found, stage, stage_n, stream);
             return EngineStatus::Ok;
+        }
 
         S1_CHECK(cub::DeviceRadixSort::SortKeys(cub_sort.p, cub_sort_bytes, candidate_keys.p, sorted_keys.p,
                                                 (int)cand_cnt, 0, (int)(sizeof(uint64) * 8), stream));
@@ -693,11 +769,13 @@ struct Engine {
         S1_CHECK(cudaGetLastError());
         S1_CHECK(cudaMemcpyAsync(h + 1 + F_DEDUP_CNT, fl + F_DEDUP_CNT, sizeof(uint32), cudaMemcpyDeviceToHost,
                                  stream));
-        S1_CHECK(cudaStreamSynchronize(stream));
+        wait(stream);
         const uint32 dedup_cnt = h[1 + F_DEDUP_CNT];
         st.dedup = dedup_cnt;
-        if (dedup_cnt == 0)
+        if (dedup_cnt == 0) {
+            read_back(found, stage, stage_n, stream);
             return EngineStatus::Ok;
+        }
 
         uint32 c_ilog2 = host_ilog2(dedup_cnt + 1u);
         if (c_ilog2 > kMaxCIlog2)
@@ -720,38 +798,52 @@ struct Engine {
         const dim3 scan_grid((n + 255u) / 256u);
         const bool use_arena = dedup_cnt <= value_cap / caps.arena_width;
         if (use_arena) {
+            /* the arena's hits are emitted before the host has seen the match count, and
+               read back with it; when the arena overflowed the emit kernel stops (it reads
+               the flag), and the scan path below emits them all (or the pass is redone
+               with more room) */
             count_and_store_matched_values_kernel<<<scan_grid, block256, 0, stream>>>(
                 keys_in, data_in, root_bytes, n, hash_value, S.p, D_scan.p, X.p, dedup_cnt, value_counts.p,
                 fl + F_MATCH_TOTAL, fl + F_VALUE_OVERFLOW, matched_values.p, value_cap, caps.arena_width);
+            S1_CHECK(cudaGetLastError());
+            emit_found_arena_kernel<<<dcount_grid, block256, 0, stream>>>(
+                X.p, matched_values.p, value_counts.p, fl + F_VALUE_OVERFLOW, dedup_cnt, shift, root_bytes, q_batch,
+                found, found_size, caps.arena_width);
+            S1_CHECK(cudaGetLastError());
+            read_back(found, stage, stage_n, stream);
+            const uint32 match_total = h[1 + F_MATCH_TOTAL];
+            st.matched = match_total;
+            if (match_total > value_cap) {
+                value_cap = match_total + match_total / 4 + 1024;
+                alloc_values();
+                st.value_grows++;
+                return EngineStatus::NeedValues;
+            }
+            if (!h[1 + F_VALUE_OVERFLOW])
+                return EngineStatus::Ok;
+            st.arena_fallbacks++;
+            S1_CHECK(cudaMemsetAsync(found, 0, sizeof(Found), stream));
         } else {
             count_matched_values_kernel<<<scan_grid, block256, 0, stream>>>(
                 keys_in, root_bytes, n, hash_value, S.p, D_scan.p, X.p, dedup_cnt, value_counts.p,
                 fl + F_MATCH_TOTAL, fl + F_VALUE_OVERFLOW, value_cap);
-        }
-        S1_CHECK(cudaGetLastError());
-        S1_CHECK(cudaMemcpyAsync(h + 1 + F_MATCH_TOTAL, fl + F_MATCH_TOTAL, 2 * sizeof(uint32),
-                                 cudaMemcpyDeviceToHost, stream));
-        S1_CHECK(cudaStreamSynchronize(stream));
-        const uint32 match_total = h[1 + F_MATCH_TOTAL];
-        const bool value_overflow = h[1 + F_VALUE_OVERFLOW] != 0;
-        st.matched = match_total;
-        if ((!use_arena && value_overflow) || match_total > value_cap) {
-            value_cap = match_total + match_total / 4 + 1024;
-            alloc_values();
-            st.value_grows++;
-            return EngineStatus::NeedValues;
-        }
-        if (match_total == 0)
-            return EngineStatus::Ok;
-        if (use_arena && !value_overflow) {
-            emit_found_arena_kernel<<<dcount_grid, block256, 0, stream>>>(X.p, matched_values.p, value_counts.p,
-                                                                           dedup_cnt, shift, root_bytes, q_batch,
-                                                                           found, found_size, caps.arena_width);
             S1_CHECK(cudaGetLastError());
-            return EngineStatus::Ok;
+            S1_CHECK(cudaMemcpyAsync(h + 1 + F_MATCH_TOTAL, fl + F_MATCH_TOTAL, 2 * sizeof(uint32),
+                                     cudaMemcpyDeviceToHost, stream));
+            wait(stream);
+            const uint32 match_total = h[1 + F_MATCH_TOTAL];
+            st.matched = match_total;
+            if (h[1 + F_VALUE_OVERFLOW] || match_total > value_cap) {
+                value_cap = match_total + match_total / 4 + 1024;
+                alloc_values();
+                st.value_grows++;
+                return EngineStatus::NeedValues;
+            }
+            if (match_total == 0) {
+                read_back(found, stage, stage_n, stream);
+                return EngineStatus::Ok;
+            }
         }
-        if (use_arena)
-            st.arena_fallbacks++;
         S1_CHECK(cub::DeviceScan::ExclusiveSum(cub_scan_values.p, cub_scan_values_bytes, value_counts.p,
                                                value_offsets.p, (int)(dedup_cnt + 1u), stream));
         S1_CHECK(cudaMemcpyAsync(value_cursor.p, value_offsets.p, dedup_cnt * sizeof(uint32),
@@ -764,17 +856,85 @@ struct Engine {
         emit_found_kernel<<<dcount_grid, block256, 0, stream>>>(X.p, matched_values.p, value_offsets.p, dedup_cnt,
                                                                  shift, root_bytes, q_batch, found, found_size);
         S1_CHECK(cudaGetLastError());
+        read_back(found, stage, stage_n, stream);
         return EngineStatus::Ok;
     }
 };
 
 /* ---- the backend --------------------------------------------------------------------- */
 
+/* hits read back with the found counter, in the batch's last wait; more take another */
+const uint32_t kStageHits = 63;
+
+/* the batch capacity's entries, and its roots' bytes (32- or 64-bit) */
+uint64_t lane_entries(const Stage1GpuOptions &o) { return std::max(o.max_entries32, o.max_entries64); }
+uint64_t lane_root_bytes(const Stage1GpuOptions &o) { return std::max(o.max_entries32 * 4, o.max_entries64 * 8); }
+
+/* for its scope the thread's timer slack is 1 us (polling waits), and then what it was */
+class PollSlack {
+  public:
+    explicit PollSlack(bool on) : old_(on ? prctl(PR_GET_TIMERSLACK, 0ul, 0ul, 0ul, 0ul) : -1)
+    {
+        if (old_ > 0)
+            prctl(PR_SET_TIMERSLACK, 1000ul, 0ul, 0ul, 0ul);
+    }
+    ~PollSlack()
+    {
+        if (old_ > 0)
+            prctl(PR_SET_TIMERSLACK, (unsigned long)old_, 0ul, 0ul, 0ul);
+    }
+    PollSlack(const PollSlack &) = delete;
+    PollSlack &operator=(const PollSlack &) = delete;
+
+  private:
+    const long old_;
+};
+
+/* one lane: a stream, the transform's output and an engine of its own */
+struct Lane {
+    Engine engine;
+    cudaStream_t stream = nullptr;
+    DevBuf<uint32_t> p_array;
+    DevBuf<unsigned char> root_array;
+    DevBuf<SpecialQ> q;
+    DevBuf<Found> found;
+    uint32_t found_size;
+    Found *stage = nullptr; /* pinned: the found array's counter slot and first kStageHits hits */
+
+    explicit Lane(const Stage1GpuOptions &o) : engine(o.caps, o.poll_waits), found_size(o.caps.found)
+    {
+        try {
+            S1_CHECK(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
+            p_array.reserve(lane_entries(o));
+            root_array.reserve(lane_root_bytes(o));
+            found.reserve(found_size);
+            S1_CHECK(cudaMallocHost((void **)&stage, (1 + kStageHits) * sizeof(Found)));
+        } catch (...) {
+            release();
+            throw;
+        }
+    }
+    ~Lane() { release(); }
+    void release()
+    {
+        if (stream) {
+            cudaStreamSynchronize(stream);
+            cudaStreamDestroy(stream);
+            stream = nullptr;
+        }
+        if (stage) {
+            cudaFreeHost(stage);
+            stage = nullptr;
+        }
+    }
+    Lane(const Lane &) = delete;
+    Lane &operator=(const Lane &) = delete;
+};
+
 class GpuBackend : public CollisionBackend {
   public:
-    explicit GpuBackend(const Stage1GpuOptions &o) : engine_(o.caps), found_size_(o.caps.found)
+    explicit GpuBackend(const Stage1GpuOptions &o) : dev_(o.dev)
     {
-        S1_CHECK(cudaStreamCreateWithFlags(&stream_, cudaStreamNonBlocking));
         cudaDeviceProp prop;
         S1_CHECK(cudaGetDeviceProperties(&prop, o.dev));
         warp_size_ = (uint32_t)prop.warpSize;
@@ -785,22 +945,42 @@ class GpuBackend : public CollisionBackend {
         tpb_[1] = (uint32_t)fa.maxThreadsPerBlock;
         S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64));
         tpb_[2] = (uint32_t)fa.maxThreadsPerBlock;
-        const uint64_t emax = o.max_entries32 > o.max_entries64 ? o.max_entries32 : o.max_entries64;
-        p_array_.reserve(emax);
-        const uint64_t rbytes = o.max_entries32 * 4 > o.max_entries64 * 8 ? o.max_entries32 * 4 : o.max_entries64 * 8;
-        root_array_.reserve(rbytes);
-        found_.reserve(found_size_);
-        S1_CHECK(cudaMallocHost((void **)&found_count_, sizeof(uint32_t)));
+
+        /* the first lane, as before lanes; more while the free memory holds each one's
+           fixed buffers (measured from the first, and at least its transform output, in
+           case another process freed memory in between) and its bucket arrays at
+           msieve's estimate for the largest batch, leaving a sixteenth of the card. The
+           sixteenth is also what a lane can grow into: at the default capacities the
+           C194 and C157 goldens grow nothing (a batch's candidates and matches are under
+           1/700 of the 2^22 caps). */
+        size_t free0 = 0, free1 = 0, total = 0;
+        S1_CHECK(cudaMemGetInfo(&free0, &total));
+        lanes_.push_back(std::make_unique<Lane>(o));
+        S1_CHECK(cudaMemGetInfo(&free1, &total));
+        const size_t buckets = Engine::bucket_bytes((uint32)lane_entries(o));
+        const size_t fixed = std::max<size_t>(free0 > free1 ? free0 - free1 : 0,
+                                              lane_entries(o) * sizeof(uint32_t) + lane_root_bytes(o));
+        const size_t per_lane = fixed + buckets;
+        size_t avail = free1 > buckets + total / 16 ? free1 - buckets - total / 16 : 0;
+        while (lanes_.size() < (o.lanes ? o.lanes : 1) && avail >= per_lane) {
+            try {
+                lanes_.push_back(std::make_unique<Lane>(o));
+            } catch (const std::exception &) {
+                cudaGetLastError(); /* an allocation failed: no more lanes */
+                break;
+            }
+            avail -= per_lane;
+        }
+        lane_mb_ = per_lane >> 20;
     }
-    ~GpuBackend() override
-    {
-        cudaStreamSynchronize(stream_);
-        cudaFreeHost(found_count_);
-        cudaStreamDestroy(stream_);
-    }
+    ~GpuBackend() override = default;
+
+    unsigned lanes() const override { return (unsigned)lanes_.size(); }
+    size_t lane_mb() const { return lane_mb_; }
 
     void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
     {
+        cudaStream_t stream = lanes_[0]->stream;
         pp_is_64_ = pp_is_64;
         num_entries_ = num_entries;
         dev_groups_.resize(groups.size());
@@ -810,32 +990,37 @@ class GpuBackend : public CollisionBackend {
             d.num_p = (uint32_t)g.p.size();
             d.num_roots = g.num_roots;
             d.p.reserve(d.num_p);
-            S1_CHECK(cudaMemcpyAsync(d.p.p, g.p.data(), d.num_p * sizeof(uint32_t), cudaMemcpyHostToDevice, stream_));
+            S1_CHECK(cudaMemcpyAsync(d.p.p, g.p.data(), d.num_p * sizeof(uint32_t), cudaMemcpyHostToDevice, stream));
             const size_t nr = g.start_roots.size();
             if (pp_is_64) {
                 d.roots.reserve(nr * 8);
-                S1_CHECK(cudaMemcpyAsync(d.roots.p, g.start_roots.data(), nr * 8, cudaMemcpyHostToDevice, stream_));
+                S1_CHECK(cudaMemcpyAsync(d.roots.p, g.start_roots.data(), nr * 8, cudaMemcpyHostToDevice, stream));
             } else {
                 d.host32.resize(nr);
                 for (size_t k = 0; k < nr; k++)
                     d.host32[k] = (uint32_t)g.start_roots[k];
                 d.roots.reserve(nr * 4);
-                S1_CHECK(cudaMemcpyAsync(d.roots.p, d.host32.data(), nr * 4, cudaMemcpyHostToDevice, stream_));
+                S1_CHECK(cudaMemcpyAsync(d.roots.p, d.host32.data(), nr * 4, cudaMemcpyHostToDevice, stream));
             }
         }
-        S1_CHECK(cudaStreamSynchronize(stream_));
+        /* every lane reads them: done before any batch is launched */
+        S1_CHECK(cudaStreamSynchronize(stream));
     }
 
-    void run_batch(const Batch &b, std::vector<Found> &out, BatchStats &st) override
+    void run_batch(unsigned lane, const Batch &b, std::vector<Found> &out, BatchStats &st) override
     {
+        S1_CHECK(cudaSetDevice(dev_)); /* the lane's thread */
+        Lane &L = *lanes_.at(lane);
+        const PollSlack slack(L.engine.poll_waits);
+        cudaStream_t stream = L.stream;
         const uint32_t root_bytes = batch_root_bytes(pp_is_64_, b.key_bits);
         const uint32_t n = b.num_specialq * num_entries_ * b.num_aprog_vals;
-        q_.reserve(b.num_specialq);
-        S1_CHECK(cudaMemcpyAsync(q_.p, b.q, b.num_specialq * sizeof(SpecialQ), cudaMemcpyHostToDevice, stream_));
+        L.q.reserve(b.num_specialq);
+        S1_CHECK(cudaMemcpyAsync(L.q.p, b.q, b.num_specialq * sizeof(SpecialQ), cudaMemcpyHostToDevice, stream));
         /* the transform fills plane 0 when there is one offset per progression; the
            other planes skip zero-product slots, so they start cleared */
         if (b.num_aprog_vals > 1)
-            S1_CHECK(cudaMemsetAsync(root_array_.p, 0, (size_t)n * root_bytes, stream_));
+            S1_CHECK(cudaMemsetAsync(L.root_array.p, 0, (size_t)n * root_bytes, stream));
 
         uint32_t j = 0;
         for (DevGroup &g : dev_groups_) {
@@ -858,32 +1043,34 @@ class GpuBackend : public CollisionBackend {
                 size_x -= warp_size_;
             }
             const dim3 grid(blocks_x, blocks_y), block(size_x);
-            uint32_t *p_out = (uint32_t *)p_array_.p + j;
+            uint32_t *p_out = L.p_array.p + j;
             if (variant == 2)
-                k_trans_pp64_r64<<<grid, block, 0, stream_>>>(g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots,
-                                                              p_out, (int64_t *)root_array_.p + j, q_.p,
-                                                              b.num_specialq, size_y, num_entries_, b.shift,
-                                                              b.num_aprog_vals);
+                k_trans_pp64_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots,
+                                                             p_out, (int64_t *)L.root_array.p + j, L.q.p,
+                                                             b.num_specialq, size_y, num_entries_, b.shift,
+                                                             b.num_aprog_vals);
             else if (variant == 1)
-                k_trans_pp32_r64<<<grid, block, 0, stream_>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                              p_out, (uint64_t *)root_array_.p + j, q_.p,
-                                                              b.num_specialq, size_y, num_entries_, b.shift,
-                                                              b.num_aprog_vals);
+                k_trans_pp32_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
+                                                             p_out, (uint64_t *)L.root_array.p + j, L.q.p,
+                                                             b.num_specialq, size_y, num_entries_, b.shift,
+                                                             b.num_aprog_vals);
             else
-                k_trans_pp32_r32<<<grid, block, 0, stream_>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                              p_out, (uint32_t *)root_array_.p + j, q_.p,
-                                                              b.num_specialq, size_y, num_entries_, b.shift,
-                                                              b.num_aprog_vals);
+                k_trans_pp32_r32<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
+                                                             p_out, (uint32_t *)L.root_array.p + j, L.q.p,
+                                                             b.num_specialq, size_y, num_entries_, b.shift,
+                                                             b.num_aprog_vals);
             S1_CHECK(cudaGetLastError());
             j += g.num_p * g.num_roots;
         }
 
-        S1_CHECK(cudaEventRecord(engine_.ev_start, stream_));
+        Engine &engine = L.engine;
+        S1_CHECK(cudaEventRecord(engine.ev_start, stream));
         for (;;) {
-            S1_CHECK(cudaMemsetAsync(found_.p, 0, sizeof(Found), stream_));
+            S1_CHECK(cudaMemsetAsync(L.found.p, 0, sizeof(Found), stream));
             BatchStats pass;
-            const EngineStatus s = engine_.run(root_array_.p, (const uint32_t *)p_array_.p, n, b.key_bits, root_bytes,
-                                               b.shift, q_.p, found_.p, found_size_, stream_, pass);
+            const uint32_t stage_n = std::min(kStageHits, L.found_size - 1);
+            const EngineStatus s = engine.run(L.root_array.p, L.p_array.p, n, b.key_bits, root_bytes, b.shift, L.q.p,
+                                              L.found.p, L.found_size, L.stage, stage_n, stream, pass);
             st.bucket_grows += pass.bucket_grows;
             st.candidate_grows += pass.candidate_grows;
             st.value_grows += pass.value_grows;
@@ -895,25 +1082,27 @@ class GpuBackend : public CollisionBackend {
             st.bucket_max = pass.bucket_max;
             if (s != EngineStatus::Ok)
                 continue;
-            S1_CHECK(cudaMemcpyAsync(found_count_, found_.p, sizeof(uint32_t), cudaMemcpyDeviceToHost, stream_));
-            S1_CHECK(cudaStreamSynchronize(stream_));
-            const uint32_t count = *found_count_;
-            if (count > found_size_ - 1) {
+            const uint32_t count = L.stage[0].p1;
+            if (count > L.found_size - 1) {
                 /* the counter kept counting: redo the batch with room for all */
-                found_size_ = count + 1 + count / 4;
-                found_.reserve(found_size_);
+                L.found_size = count + 1 + count / 4;
+                L.found.reserve(L.found_size);
                 st.found_grows++;
                 continue;
             }
-            S1_CHECK(cudaEventRecord(engine_.ev_end, stream_));
-            S1_CHECK(cudaEventSynchronize(engine_.ev_end));
             float ms = 0;
-            S1_CHECK(cudaEventElapsedTime(&ms, engine_.ev_start, engine_.ev_end));
+            S1_CHECK(cudaEventElapsedTime(&ms, engine.ev_start, engine.ev_end));
             st.engine_ms = ms;
             if (count) {
                 const size_t at = out.size();
-                out.resize(at + count);
-                S1_CHECK(cudaMemcpy(out.data() + at, found_.p + 1, count * sizeof(Found), cudaMemcpyDeviceToHost));
+                const uint32_t staged = std::min(count, stage_n);
+                out.insert(out.end(), L.stage + 1, L.stage + 1 + staged);
+                if (count > staged) {
+                    out.resize(at + count);
+                    S1_CHECK(cudaMemcpyAsync(out.data() + at + staged, L.found.p + 1 + staged,
+                                             (count - staged) * sizeof(Found), cudaMemcpyDeviceToHost, stream));
+                    engine.wait(stream);
+                }
             }
             return;
         }
@@ -928,18 +1117,13 @@ class GpuBackend : public CollisionBackend {
         DevBuf<unsigned char> roots;
         std::vector<uint32_t> host32;
     };
-    Engine engine_;
-    cudaStream_t stream_ = nullptr;
+    const int dev_;
     uint32_t warp_size_ = 32, tpb_[3] = {256, 256, 256};
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
-    std::vector<DevGroup> dev_groups_;
-    DevBuf<uint32_t> p_array_;
-    DevBuf<unsigned char> root_array_;
-    DevBuf<SpecialQ> q_;
-    DevBuf<Found> found_;
-    uint32_t found_size_;
-    uint32_t *found_count_ = nullptr;
+    std::vector<DevGroup> dev_groups_; /* the coefficient's progressions, read by every lane */
+    std::vector<std::unique_ptr<Lane>> lanes_;
+    size_t lane_mb_ = 0;
 };
 
 } // namespace
@@ -984,7 +1168,10 @@ Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o)
         return r;
     }
     try {
-        r.backend = std::make_unique<GpuBackend>(o);
+        auto b = std::make_unique<GpuBackend>(o);
+        r.lanes = b->lanes();
+        r.lane_mb = b->lane_mb();
+        r.backend = std::move(b);
     } catch (const std::exception &e) {
         r.why = e.what();
         r.backend.reset();

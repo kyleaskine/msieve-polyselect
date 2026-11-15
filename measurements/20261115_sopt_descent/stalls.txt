@@ -1,0 +1,23 @@
+# ncu --set basic, source-correlated (-lineinfo build), the 4th descent launch of polyselect sopt -sopteffort 0
+# on e0_20k.ms (phase_kernel<3>: 384 blocks of 32, 255 registers, 803 ms); warp stall samples by source file
+src/core/dpoly.h              89.0%
+src/sopt/mpint.h               8.0%
+src/score/norms.h              1.7%
+src/sopt/sopt.h                0.4%
+src/core/host_log.h            0.3%
+src/sopt/alpha_proj.h          0.3%
+src/sopt/sopt_lll.h            0.1%
+src/sopt/norms_int.h           0.1%
+total samples 53391904
+# stall reasons (all samples)
+short_scoreboard        78.2%
+wait                     8.8%
+long_scoreboard          8.6%
+selected                 4.0%
+lg_throttle              0.1%
+# other metrics
+gpu__compute_memory_throughput.avg.pct_of_peak_sustained_elapsed 10.79
+sm__pipe_fp64_cycles_active.avg.pct_of_peak_sustained_elapsed 7.39
+sm__pipe_fp64_cycles_active.max.pct_of_peak_sustained_elapsed 60.63
+sm__throughput.avg.pct_of_peak_sustained_elapsed 7.39
+sm__warps_active.avg.pct_of_peak_sustained_active 15.54

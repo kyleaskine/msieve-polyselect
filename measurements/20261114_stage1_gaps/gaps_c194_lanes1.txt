@@ -1,0 +1,29 @@
+window 8.048 s: device busy 7.124 s, idle 0.924 s (11.5%), 47036 gaps
+
+device time by operation (overlaps counted twice):
+     2769.3 ms   34.4%  scatter_roots_kernel
+     2071.1 ms   25.7%  k_trans_pp64_r64
+     1498.9 ms   18.6%  filter_per_bucket_kernel
+      730.1 ms    9.1%  count_and_store_matched_values_kernel
+       20.9 ms    0.3%  DeviceRadixSortSingleTileKernel
+        7.5 ms    0.1%  emit_found_arena_kernel
+        7.3 ms    0.1%  memcpy DtoH
+        4.5 ms    0.1%  DeviceScanKernel
+        4.0 ms    0.1%  memset
+        1.7 ms    0.0%  DeviceReduceKernel
+        1.6 ms    0.0%  dedup_kernel
+        1.6 ms    0.0%  scatter_secondary_kernel
+
+idle gaps by (operation before -> operation after):
+      184.7 ms    1621 x   114.0 us  memcpy DtoH -> memcpy HtoD
+      144.8 ms    1622 x    89.3 us  memcpy DtoH -> filter_per_bucket_kernel
+      142.4 ms    1622 x    87.8 us  memcpy DtoH -> DeviceRadixSortSingleTileKernel
+       87.9 ms    1622 x    54.2 us  memcpy DtoH -> memset
+       46.7 ms    4866 x     9.6 us  memset -> memset
+       41.2 ms    1622 x    25.4 us  count_secondary_kernel -> DeviceScanInitKernel
+       35.2 ms    1621 x    21.7 us  memcpy HtoD -> k_trans_pp64_r64
+       28.5 ms    1622 x    17.6 us  DeviceScanKernel -> memcpy DtoD
+       27.2 ms    1622 x    16.8 us  dedup_kernel -> memcpy DtoH
+       26.3 ms    1622 x    16.2 us  memset -> count_secondary_kernel
+       25.2 ms    1622 x    15.5 us  memcpy DtoD -> scatter_secondary_kernel
+       25.1 ms    1622 x    15.5 us  DeviceScanInitKernel -> DeviceScanKernel

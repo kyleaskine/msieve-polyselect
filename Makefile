@@ -20,8 +20,10 @@
 #   make gate-driver         M4 gate: import and ropt of the C188 and C194 inputs on the GPU, results and
 #                            every step's outputs against the reference (needs fixtures/large; RUNS="c188")
 #   make gate-stage1         M5 gate: GPU stage 1 against the msieve-s goldens in fixtures/stage1, with
-#                            tiny capacities (every replay path), and against the CPU reference on
-#                            slices covering the three transform kernels (STEPS="golden caps reference")
+#                            tiny capacities (every replay path), against the CPU reference on slices
+#                            covering the three transform kernels, and on 1 lane (blocking
+#                            waits) and 3 (polling) (M7)
+#                            (STEPS="golden caps reference lanes")
 #   make gate-run            M6 gate: polyselect run --stream on a bounded C194 search on the GPU,
 #                            against the batch path (stage1, import --policy canonical-v1, ropt) and
 #                            the default run (the e0 after stage 1), and killed in stage 1, the e0

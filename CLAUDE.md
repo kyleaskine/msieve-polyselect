@@ -77,9 +77,10 @@ Read these first:
   fails if the run fell back to the CPU; gate-ropt and gate-driver run on the GPU and
   check the same way. gate-driver (import and ropt of the C188 and C194 inputs, about
   1.3 h of GPU each) keeps its run directories in `build/gate_driver`, so a rerun
-  resumes them. `make gate-stage1 [STEPS="golden caps reference"]` runs stage 1 on the
-  GPU against the msieve-s goldens in `fixtures/stage1/` (made by
-  `tools/stage1_golden.sh`), with tiny capacities, and against the CPU reference. `make
+  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes"]` runs stage 1 on
+  the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
+  `tools/stage1_golden.sh`), with tiny capacities, against the CPU reference, and on one
+  and three lanes. `make
   gate-run [STEPS="stream batch nostream kills"]` runs `polyselect run --stream` on a
   bounded C194 search against the batch path and the default `polyselect run` (the e0
   after stage 1; streaming didn't pay, `measurements/20261114_run/`), and kills it
@@ -104,12 +105,18 @@ Read these first:
   prime sieve, root finder and progression factory, the a_d sequence, the
   per-coefficient search with its collision backend, the transform kernels
   and Gerbicz engine in `stage1_gpu.cu`, the exact host reference, and `hitlog.h`).
+  A coefficient's batches run on lanes (`--lanes`, default 2): each lane has its own
+  stream, buffers and thread, so one lane's syncs leave the GPU to the other. Under
+  WSL2 a blocking sync spins a core in system time and leaves the GPU idle about 60 µs
+  (`measurements/20261114_stage1_gaps/`).
 - The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
   not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
   limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten
   wide arithmetic on the device should be size-aware. The one wide `Int<L>` user left is
   the descent's alpha discriminant (`alpha_proj.h`, `Int<128>`), ported unchanged from
-  msieve-s; descent is now most of the GPU time, so converting it is an M7 candidate.
+  msieve-s. It is only 0.3% of the descent, which is 89% CADO's FP64 skewness root
+  finder (`dpoly.h`), and more warps don't speed the descent up
+  (`measurements/20261115_sopt_descent/`).
 - Code that runs on the device lives in `ps::dev` or is `PS_HD`, and calls
   `matched_log::log`, which is the host's own log on the host and the verified glibc
   port on the device. The port's variant is set per .cu file (no `-rdc`): every .cu
@@ -135,7 +142,9 @@ Read these first:
   check stop the run: `sh tests/gpu_free.sh && <command>`. It refuses while CUDA linear
   algebra runs (msieve `-nc2`/`-nc3`, CADO bwc), then applies `tests/gpu_idle.sh`'s
   limits on utilization and memory. Printing `nvidia-smi` and running anyway is not a
-  check.
+  check. `GPU_FREE_IGNORE_PIDS="pid"` leaves a process out of the linear-algebra check,
+  only when the user has said that process won't reach the GPU (2026-11-15: an msieve
+  `-nc2 ... all_matbuild=1` that builds matrices and stops).
   The user's `ecm_client.py` runs `ecm -gpu` unannounced. They may also have a live
   polyselect running (`pgrep -af msieve`) or sievers.
 - Bound kernel launches. The existing tools do it two ways:

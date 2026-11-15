@@ -157,23 +157,6 @@ else
     fail=$((fail + 1))
 fi
 
-# Ctrl-C (injected) during the e0 after stage 1, with a round per unit, and during the
-# round that has them all (seen after the rank step): exit 3, then the same files
-for take in 1 200000; do
-    trials=$((trials + 1))
-    rm -rf "$run"
-    : > "$log"
-    POLYSELECT_INTERRUPT_AT=e0:after-done POLYSELECT_CRASH_UNIT=2 prun --no-stream --stream-take "$take"
-    status=$?
-    if [ "$take" = 1 ]; then want_line='^interrupted after 2 e0 units'; else want_line='^interrupted after the rank step'; fi
-    if [ "$status" -ne 3 ] || ! grep -q "$want_line" "$log"; then
-        echo "crash_run: Ctrl-C in the e0 (--stream-take $take): status $status, not 3 with '$want_line'; see $log"
-        fail=$((fail + 1))
-        continue
-    fi
-    resume_and_compare "Ctrl-C in the e0 (--stream-take $take)" "$work/want"
-done
-
 # rounds of several units, and units split from the rest of a round at the take limit
 for take in 1 3 7; do
     trials=$((trials + 1))
@@ -227,6 +210,23 @@ crash_trial() {
     fi
     resume_and_compare "$at at unit $unit${*:+ ($*)}" "$want" "$what"
 }
+
+# Ctrl-C (injected) during the e0 after stage 1, with a round per unit, and during the
+# round that has them all (seen after the rank step): exit 3, then the same files
+for take in 1 200000; do
+    trials=$((trials + 1))
+    rm -rf "$run"
+    : > "$log"
+    POLYSELECT_INTERRUPT_AT=e0:after-done POLYSELECT_CRASH_UNIT=2 prun --no-stream --stream-take "$take"
+    status=$?
+    if [ "$take" = 1 ]; then want_line='^interrupted after 2 e0 units'; else want_line='^interrupted after the rank step'; fi
+    if [ "$status" -ne 3 ] || ! grep -q "$want_line" "$log"; then
+        echo "crash_run: Ctrl-C in the e0 (--stream-take $take): status $status, not 3 with '$want_line'; see $log"
+        fail=$((fail + 1))
+        continue
+    fi
+    resume_and_compare "Ctrl-C in the e0 (--stream-take $take)" "$work/want"
+done
 
 for point in torn before-done before-fsync after-done; do
     for unit in 1 4; do

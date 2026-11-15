@@ -5,12 +5,16 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <mutex>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -365,6 +369,115 @@ void check_host_backend_reuse()
            cur.high_coeff.str().c_str(), prev.high_coeff.str().c_str(), r_fresh.records.size());
 }
 
+/* the host reference behind a backend that fails, or sets the stop, at its n-th batch,
+   and records each lane's batches (each one's first special-q) */
+class TestBackend : public CollisionBackend {
+  public:
+    TestBackend(unsigned lanes, int fail_at, int stop_at, std::atomic<bool> *stop)
+        : inner_(make_host_backend(lanes)), fail_at_(fail_at), stop_at_(stop_at), stop_(stop), seen_(lanes)
+    {
+    }
+    void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
+    {
+        inner_->begin_coefficient(groups, pp_is_64, num_entries);
+    }
+    unsigned lanes() const override { return inner_->lanes(); }
+    void run_batch(unsigned lane, const Batch &b, std::vector<Found> &out, BatchStats &stats) override
+    {
+        const int k = ++calls_;
+        if (k == fail_at_)
+            throw std::runtime_error("test backend: batch " + std::to_string(k) + " failed");
+        if (k == stop_at_)
+            *stop_ = true;
+        {
+            std::lock_guard<std::mutex> g(m_);
+            seen_.at(lane).push_back({b.q[0].pp, b.q[0].root});
+        }
+        inner_->run_batch(lane, b, out, stats);
+    }
+    const char *name() const override { return "test"; }
+    int calls() const { return calls_.load(); }
+    using Q = std::pair<uint64_t, uint64_t>; /* (q, root) */
+    const std::vector<std::vector<Q>> &seen() const { return seen_; }
+
+  private:
+    std::unique_ptr<CollisionBackend> inner_;
+    const int fail_at_, stop_at_;
+    std::atomic<bool> *stop_;
+    std::atomic<int> calls_{0};
+    std::mutex m_;
+    std::vector<std::vector<Q>> seen_;
+};
+
+/* the lanes (STANDALONE_PLAN.md, M7), on the C115 of check_host_backend_reuse with
+   batches small enough that there are many: the host reference on three lanes finds
+   lanes 1's hits in lanes 1's order (each batch is checked in the order made) with the
+   same counts, batch i on lane i mod 3; a lane's failure reaches the caller once the
+   lanes have stopped; a stop before the search, or during it, returns false */
+void check_host_lanes()
+{
+    Mpz n;
+    CHECK(n.set_str(std::string(kC157).substr(0, 114) + "1"));
+    Coeff c;
+    mpz_set_ui(c.high_coeff.get(), 756);
+    SearchOptions o;
+    o.stage1_norm = default_stage1_norm(n);
+    o.qmax = 40000;
+    o.aprog = 1;
+    o.max_entries32 = o.max_entries64 = 200000; /* 24 batches */
+    coeff_bounds(c, n, o.stage1_norm);
+    std::unique_ptr<CollisionBackend> one = make_host_backend(1), three = make_host_backend(3);
+    CHECK(one->lanes() == 1 && three->lanes() == 3 && make_host_backend(0)->lanes() == 1);
+    CoeffResult r1, r3;
+    CHECK(search_coefficient(n, c, *one, o, r1, nullptr));
+    CHECK(search_coefficient(n, c, *three, o, r3, nullptr));
+    CHECK(r1.batches >= 20 && !r1.records.empty());
+    CHECK(r1.records == r3.records);
+    CHECK(r1.batches == r3.batches && r1.qroots_done == r3.qroots_done && r1.qroots_total == r3.qroots_total &&
+          r1.qroots_done == r1.qroots_total);
+    CHECK(r1.found == r3.found && r1.found_peak == r3.found_peak && r1.admitted == r3.admitted &&
+          r1.valid == r3.valid && r1.filtered == r3.filtered && r1.expand_failed == r3.expand_failed);
+    CHECK(r1.engine.dedup == r3.engine.dedup && r1.engine.matched == r3.engine.matched);
+
+    TestBackend order1(1, 0, 0, nullptr), order3(3, 0, 0, nullptr);
+    CoeffResult ro1, ro3;
+    CHECK(search_coefficient(n, c, order1, o, ro1, nullptr) && search_coefficient(n, c, order3, o, ro3, nullptr));
+    const std::vector<TestBackend::Q> &made = order1.seen()[0];
+    CHECK(made.size() == r1.batches && std::set<TestBackend::Q>(made.begin(), made.end()).size() == made.size());
+    for (unsigned k = 0; k < 3; k++) {
+        std::vector<TestBackend::Q> want;
+        for (size_t i = k; i < made.size(); i += 3)
+            want.push_back(made[i]);
+        CHECK(order3.seen()[k] == want);
+    }
+
+    std::atomic<bool> stop{true};
+    CoeffResult rs;
+    CHECK(!search_coefficient(n, c, *three, o, rs, nullptr, &stop) && rs.batches == 0 && rs.records.empty());
+
+    bool threw = false;
+    {
+        TestBackend failing(3, 4, 0, nullptr);
+        CoeffResult rf;
+        try {
+            search_coefficient(n, c, failing, o, rf, nullptr);
+        } catch (const std::runtime_error &e) {
+            threw = std::string(e.what()) == "test backend: batch 4 failed";
+        }
+        CHECK(failing.calls() < (int)r1.batches);
+    }
+    CHECK(threw);
+
+    stop = false;
+    TestBackend stopping(3, 0, 3, &stop);
+    CoeffResult rm;
+    CHECK(!search_coefficient(n, c, stopping, o, rm, nullptr, &stop));
+    CHECK(rm.batches < r1.batches && stopping.calls() < (int)r1.batches);
+    printf("lanes: the host reference on 3 lanes equals 1 lane (%llu batches, %zu polynomials; batch i on lane "
+           "i mod 3); a lane's failure and a stop come back\n",
+           (unsigned long long)r1.batches, r1.records.size());
+}
+
 } // namespace
 
 int main(int, char **argv)
@@ -380,5 +493,6 @@ int main(int, char **argv)
     check_hitlog();
     check_host_search();
     check_host_backend_reuse();
+    check_host_lanes();
     return check_done("test_stage1");
 }

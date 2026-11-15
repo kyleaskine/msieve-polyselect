@@ -57,6 +57,9 @@ struct BatchStats {
     uint32_t bucket_max = 0;
     uint32_t bucket_grows = 0, candidate_grows = 0, value_grows = 0, found_grows = 0;
     uint32_t hash_caps = 0, arena_fallbacks = 0;
+    /* the GPU's time from the engine's start to its end on the lane's stream; on several
+       lanes the others' work runs in between, so summed over a coefficient's batches it
+       is more than the GPU's busy time and can pass the wall time */
     double engine_ms = 0;
 };
 
@@ -64,18 +67,24 @@ class CollisionBackend {
   public:
     virtual ~CollisionBackend() = default;
     /* the coefficient's progressions; groups are the active ones in msieve's order
-       (fewer than 50 entries in a group: not searched), pp_is_64 when p_max >= 2^16 */
+       (fewer than 50 entries in a group: not searched), pp_is_64 when p_max >= 2^16.
+       No batch is running. */
     virtual void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64,
                                    uint32_t num_entries) = 0;
+    /* how many batches can run at once: search_coefficient runs lane k's on a thread of
+       its own when there is more than one (STANDALONE_PLAN.md, M7: lanes) */
+    virtual unsigned lanes() const { return 1; }
     /* every collision of the batch, appended to out (no capacity limit: a backend that
-       runs out of room replays the batch with more) */
-    virtual void run_batch(const Batch &b, std::vector<Found> &out, BatchStats &stats) = 0;
+       runs out of room replays the batch with more), on lane < lanes(); calls on
+       different lanes may run at once */
+    virtual void run_batch(unsigned lane, const Batch &b, std::vector<Found> &out, BatchStats &stats) = 0;
     virtual const char *name() const = 0;
 };
 
 /* the exact host reference: the same transform, then every pair of equal nonzero keys
-   with the same special-q and coprime p. For tests and small searches. */
-std::unique_ptr<CollisionBackend> make_host_backend();
+   with the same special-q and coprime p. For tests and small searches; lanes > 1 runs
+   that many batches at once, to test the lanes. */
+std::unique_ptr<CollisionBackend> make_host_backend(unsigned lanes = 1);
 
 struct SearchOptions {
     double stage1_norm = 0;                 /* the configured norm (msieve's stage1_norm) */
@@ -109,7 +118,12 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
 
 /* Search one coefficient (c from coeff_bounds). logfile gets msieve's coefficient line.
    stop: checked between batches; when set the search ends early and returns false (the
-   result is incomplete). */
+   result is incomplete). The batches are made in order on this thread, which also
+   checks each one's collisions, in batch order; with several lanes up to two batches
+   per lane are made ahead while the lanes run them, batch i on lane i mod lanes. A
+   coefficient's batches, and so its hits, don't depend on the lanes (out.records' order
+   may: the GPU's within a batch already does); its capacity replays do, since each lane
+   grows its own buffers, but not on the run. */
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
                         CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop = nullptr);
 

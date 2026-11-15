@@ -669,6 +669,159 @@ Passed 2026-11-14 in the clean environment (status log); M6 done.
   top 1000 out of 1.56M, but it changes selection, so it needs a new policy version and
   test sieve evidence.
 
+Rules for every M7 change: results don't change unless a change says so and is
+measured as the ground rules require (stage 1's hit sets: `make gate-stage1`; the
+driver's outputs: the gates of the steps touched); speed is an A/B of at least five
+interleaved pairs on the wall clock, in `measurements/`.
+
+Work plan (2026-11-14), stage 1 first:
+- **What the gaps are** (nsys, `measurements/20261114_stage1_gaps/`). Under WSL2 the
+  CUDA driver's blocking sync doesn't sleep: a waiting thread burns a core in system
+  time, as `cudaDeviceScheduleYield` does, so the 80% system time is waiting, and the
+  live C208's saturated host thread was mostly waiting too. Each sync leaves the GPU
+  idle for about 60 µs before the next launch reaches it. A stage 1 batch has six
+  syncs (the engine reads back its bucket maximum, candidate count, dedup count and
+  match total, then the found count and the hits), and between batches the host makes
+  the next batch's special-q and checks the hits. On a C157 slice the GPU was idle
+  16.4% of the time, on a C194 slice 11.4%.
+- **Lanes**: two batches in flight. The backend gets lanes, each with its own stream,
+  transform and engine buffers, run by its own thread; the batches are still made one
+  after another on the coefficient's thread, which also checks each batch's hits, in
+  batch order. So a batch's shape and its hits don't change, and a coefficient's hits
+  are the same set; `HitLog` sorts them anyway. Batch i runs on lane i mod lanes, so
+  each lane grows its buffers and counts its replays the same way every run. The lane
+  count is not a run setting: `--lanes` (default 2; 1 runs the batches on the
+  coefficient's thread), cut to what the free VRAM holds. The host reference takes
+  lanes too (default 1: each holds a batch's arrays), so the CPU tests cover the
+  threading. The engine's last three waits become one (the found count, the first 63
+  hits and the flags; the arena path's hits are emitted before its match count is
+  read, and the emit kernel stops on the device if the arena overflowed). So a batch
+  on the arena path, nearly all of them, waits four times; the scan path five, and a
+  batch with more than 63 hits once more.
+- **How a lane waits**: `--gpu-wait poll` (the default) polls the stream with 20 µs
+  sleeps on a 1 µs timer slack; `--gpu-wait block` is the context's blocking sync,
+  which under WSL2 burns a core per lane. Not a run setting either.
+- Done 2026-11-14 (status log): two lanes polling are 6.7% faster than M6 on the C194
+  golden's slice (blocking: 7.7%, at four times the CPU), the GPU idle 3.6% of the time
+  instead of 11.4%, every hit set unchanged.
+- **sopt's descent** (`measurements/20261115_sopt_descent/`). Done 2026-11-15, nothing
+  adopted. 89% of the descent is CADO's FP64 skewness root finder (`dp_falseposition`,
+  `dp_eval`). The `Int<128>` alpha discriminant is 0.3%, so converting it isn't worth
+  doing. More warps don't help: throughput levels off at the default 12,288 workers,
+  and launch bounds giving 20% more workers left the descent unchanged. Any further gain
+  means less FP64 work, which changes results. It's a measured item (the user,
+  2026-11-14: relaxing bit-identity is acceptable if quality is measured), valued mainly
+  for streaming (below).
+
+### After M7: stage 1 time, and stopping at a target (2026-11-15)
+
+**The user's direction.** Stage 1 dominates so completely (stage 1 : sopt : ropt is
+often 50:1:1 or more) that sopt and ropt speed matter mainly as room to search harder
+for the final polynomial. Two things matter more:
+1. **Less stage 1 time for the same final polynomial**: the kernels (Option B), and how
+   the search is spent (which leading coefficients, which special-q, how deep each
+   coefficient goes).
+2. **Streaming for what it allows, not for the time it saves**: aiming at a target and
+   stopping when it is reached. Stock msieve can, because it runs every stage as it
+   goes, so it always has a best polynomial so far. It stops on a time budget
+   (`poly_deadline`) and prints an expected-E band from a fit by size (`poly_skew.c`).
+   This pipeline can't: its first final score exists only after stage 1 ends. Many users
+   would take that even at a 10% slowdown. Cheaper sopt (the FP64 work, M7) matters
+   mostly because it makes streaming cheaper.
+
+**What the evidence says so far.**
+- **The ratio.** A C208's stage 1 is about 64 h on the 5070 (open question 5). All of
+  stage 2/3 here is about an hour: C188 e0 about 1,670 s, breadth about 600 s, depth
+  about 800 s (`measurements/20261112_driver/`). In msieve-s, a C204's stage 1 took
+  about 24 h on a rented 5090 against 2 h of CPU post-processing.
+- **Search allocation has been studied in msieve-s, and looks nearly flat.**
+  - Sources: `POLYSELECT_OPTIMIZATION_NOTES.md` (the AS660 C196 corpus: eight
+    coefficients, 1.69M candidates, all scored), and a 14-job tail study of a_d in
+    the msieve-s memory `project_stage1_ad_policy`.
+  - By coefficient: per elapsed hour, the eight coefficients found 559–697
+    candidates at exp_E ≤ 56, and no optimum was established. Per hit, each doubling
+    of a_d costs about 10% of the tail, 3^2 gains 11%, and 5^2 and 7^2 lose. Per hour,
+    the chains tie.
+  - By depth: within a coefficient, quality didn't fall across the traversal, and
+    larger q was slightly better. The C196's CADO winner was found 94.6% of the way
+    through its coefficient.
+  - So searching each coefficient less deeply has no support yet, and coefficient
+    choice looks worth 10–20% at most.
+  - If good hits come at a roughly steady rate per stage 1 hour, the best score so far
+    improves like a record of a steady stream: quickly at first, then slowly. That
+    makes stopping (on a target, or when returns fall off) the larger lever, and makes
+    the time to a target predictable from the run so far.
+- **Streaming's cost scales with the hit rate.**
+  - M6 measured it on a C157 at 175 unique polys/s. The stream's sopt took 0.98 ms of
+    GPU per polynomial and took that time from stage 1 one for one: best.poly came
+    7.2% later.
+  - Estimates, from the measured cost per polynomial times measured hit rates: at a
+    C208's 5.87 hits/s the stream is about 0.6% of the GPU; at a C188's ~25/s, about
+    2.5%. For the large jobs, where a stopping rule matters most, the e0 stream is
+    already well under 10%.
+  - The FP64 work would cut that further (the descent is about three quarters of e0's
+    GPU time: 10.7 s of 14.2 s on a 20k C188 sample), and matters most for mid-size
+    jobs with high hit rates.
+  - The stream's small sessions cost 70% more per polynomial than the import's. At a
+    large job's hit rate, sessions can be much bigger.
+- **The hard part of a stopping rule is the final score, not e0.**
+  - exp_E ranks predict ropt outcomes poorly: a C204's winner was exp_E rank 5, and
+    the c146's ranks barely predicted (msieve-s). So "best so far" needs resopt and
+    ropt of the current leaders as the run goes.
+  - Estimate: over N hits in random order, a hit enters a running top k about
+    k·ln(N/k) times. For a C208's ~1.36M hits:
+    - the top 1,000 for resopt: about 7,200 entries at ~0.05 s each, about 6 min;
+    - the top 20 for breadth ropt: about 220 entries at ~1.9 s each, about 7 min.
+  - Together with the e0 stream that is about 1% of a 64 h stage 1, and about 4% for a
+    C188.
+
+**Proposed** (the order is the user's call):
+- **M8: best so far, and stopping rules.**
+  - Online work: the e0 stream (M6), then resopt and breadth ropt of the leaders as
+    they change.
+  - A best-so-far best.poly at every commit point. It's an anytime result: stopping
+    at any point leaves the best so far.
+  - Stop rules, checked at commit points as `num_polys` is today, so kill and resume
+    stay byte-identical: a MurphyE target, a time budget, and later a
+    diminishing-returns rule fitted to the run's own record (stop when another hour of
+    stage 1 is expected to gain less than it costs). It also reports an estimated time
+    to the target.
+  - At the stop, the full stage 2/3 runs on the pool as now, with the online results
+    kept in it, so the final best.poly is at least the online best.
+  - Gate:
+    - deterministic, with kill and resume byte-identical;
+    - the final result no worse than the batch run's on the same hits;
+    - the cost measured on a C188-class run (A/B).
+  - Open:
+    - The target's scale. msieve's fit, 10^-(0.0635·digits + 1.608) × 1.15 under
+      CUDA, is msieve's MurphyE with msieve's parameters, but this pipeline scores
+      with CADO's MurphyE and the job's parameters. So a target needs calibrating, or
+      the user gives it.
+    - Whether online depth ropt is needed, or a breadth score predicts the final well
+      enough. This is measurable on the C188 and C194 run directories.
+- **M9: stage 1 time.**
+  - **Option B: bound it first** (days, not msieve-s's estimate of 2–4 weeks for the
+    rewrite):
+    - Use throwaway kernel variants on the C194 slice.
+    - Measure what the root array costs: the transform's stores, the scatter's loads,
+      and the match count's scan of all n entries (9% of device time).
+    - Measure what Option B adds: 12-byte bucket slots for the scatter, which is
+      L2-throughput-bound at 34% of device time, so 50% more bytes a slot may cost more
+      than the root array saves. Also, the transform uses the root array as scratch for
+      the qq_prod walkback.
+    - Build it only if the bound shows at least 10% of stage 1. In msieve-s, Option A
+      (fusing the scatter into the transform) lost 25% (registers 56 → 72).
+  - **Search allocation.** The AS660 corpus and the tail study are the data. Not yet
+    tested:
+    - the norm and geometry sweep, which changes the p range and the q bounds;
+    - special-q selection, by joining final scores to the saved q bins.
+
+    With M8's online scores, the allocation could also adapt during a run: more time
+    on the coefficients giving the best tails, decided at commit points so it stays
+    deterministic.
+- **sopt and ropt speed** is valued as funnel width (more seeds, more depth), judged
+  by test sieving. In msieve-s the depth pilots gave +7–11% yield (C179, C192, C196).
+
 ## Risks
 
 - **Bit-exactness of alpha, exp_E and MurphyE, and the quantization around them.** A
@@ -718,8 +871,11 @@ Passed 2026-11-14 in the clean environment (status log); M6 done.
    - M6 (2026-11-14): on a C157 stage 1, sopt e0 streamed beside it took the GPU from
      stage 1 nearly one for one (+37 s of stage 1 for 36.7 s of sopt). So whatever idle
      time there is, the stream's launches don't fill it.
-
-   Still open: an nsys timeline of a short dedicated run, to see what fills the gaps.
+   - *Answered 2026-11-14* (M7, `measurements/20261114_stage1_gaps/`): nsys on a C194
+     slice shows the same 11.4% idle, almost all at the host's waits: seven per batch,
+     each leaving the GPU idle 50–120 µs. The saturated host thread was waiting, not
+     working: under WSL2 blocking sync doesn't sleep but burns a core in system time.
+     Two lanes leave 3.6% idle and stage 1 6.7–7.7% faster.
 7. **Licence: LGPL-2.1 or GPL?** *Resolved 2026-11-09: stay LGPL-2.1.* CADO's
    `utils/lll.c` (and so msieve-s's `lll_exact.h`, a port of it) is GPL by its header.
    With exact parity no longer required, the user chose to keep LGPL, so
@@ -761,3 +917,6 @@ Passed 2026-11-14 in the clean environment (status log); M6 done.
 | 2026-11-14 | M6 | **Gate passed; M6 done.** `polyselect run` (`src/driver/run_cmd.cpp`; work plan in M6 above) takes N, the job parameters and stage 1's bounds to best.poly in one command and one run directory, under `canonical-v1`. Its steps are stage 1 (M5); the e0, deduplicated and size-optimized per published unit, committed in order to the framed `stream/e0.log`, with the top extract kept online (`stream_e0.h`); `rank`; then the ropt pipeline unchanged. The frame code is shared with `hits.log` (`framelog.h`), the pipeline and stage 1 are libraries (`pipeline.h`, `stage1_run.h`), and `polyselect import` and `stage1` take `--policy`. `canonical-v1` breaks e0 exp_E ties by the raw polynomial's text, so a result depends only on the set of published polynomials. `make check-clean-env GPU=1 GATE=run` passed in 37 min (source `62c2067a`), with home hidden and Python masked: `make test` (11 programs), `check-standalone`, `make test-gpu` (3) and `make test-crash`. That last ran the driver's 74 trials, stage 1's 33 and `polyselect run`'s 55: kills at every e0 and rank commit point, at stage 1's and the pipeline's, with units in reverse order, at the target count's stop, by Ctrl-C once and twice, and at 7 fixed times (7 of 7 hit). Some resumes switched between streamed and not, and other settings and a damaged e0.log were refused. Then `make gate-run`, on a bounded C194 (a_d 60060, 120120 and 138600, special-q 1e8–1.1e8, 1,353 unique polynomials, best.poly in 255 s). The streamed run, the batch path (stage1, import --policy canonical-v1, ropt), the default run, and kills during stage 1, at the stream's second commit and during breadth all left the same top_input.ms, resopt output, best.poly, finalists.poly and summary.json. The import's e0.txt equals e0.log's E blocks joined. Legacy-v1 is unchanged: on the CPU the M5 binary and this one give the same outputs and checkpoints for import and ropt. gate-driver (legacy-v1 on the GPU, about 2.6 h) wasn't rerun |
 | 2026-11-14 | M6 | **Streaming measured; it stays optional** (`measurements/20261114_run/`: C157 at a_d 420, 480 and 540, whole special-q range, 60,384 unique polynomials, cut-down ropt, five interleaved rounds, the same best.poly in all 30 runs). On the GPU, streaming sopt e0 beside stage 1 took the GPU from stage 1 nearly one for one: stage 1 was +37.0 ± 0.8 s of 344, for 36.7 s of sopt. Its small sessions (a quarter of the free VRAM, batches of 2048, 0.25 s launches) also cost 0.98 ms of GPU per polynomial against the import's 0.57 ms. Time to best.poly against stage1, import and ropt run in turn: +33.4 ± 1.0 s (7.2%). The CPU stream (`--stream-cpu`, 2 threads) didn't slow stage 1 beyond noise (+4.0 ± 2.3 s), but couldn't keep up with this C157's 175 unique polynomials/s: +147.6 ± 2.2 s. So `polyselect run` now runs the e0 after stage 1 by default; `--stream` and `--stream-cpu` turn streaming on, and the last of those and `--no-stream` counts. The default had the stream's weakness: CADO's expected stats (about 1.5 ms of CPU per polynomial) were made on 2 threads after each round's sopt. Now each device batch's text is made while the next batch runs, as `polyselect sopt`'s printer does, and the sequential e0 has `--sopt-threads` (8). Second measurement: the default ties the three commands (+0.4 ± 0.9 s of 477 s), and the GPU stream's tail halved (20.8 s, from 35.1), but it still loses, by +19.3 ± 0.5 s (4.0%). At the import's efficiency it would only tie. In process the non-sopt category is dedupe and ranking (24–41 s and 17–35 s on the C188, against the reference's 134 and 175 s), with the stats hidden behind the GPU |
 | 2026-11-14 | M6 | A code review found 15 issues; 13 fixed and 2 declined, then the gate rerun. **Settings:** `polyselect run` checks stage 1's settings before it saves the search settings. Stage1Job checks in its constructor and writes in `open()`, so a first run refused for a stage 1 setting saves nothing. **Ctrl-C:** `Stage1Job::run` reset SIGINT to the default when it returned, so a Ctrl-C during the default e0 ended the process (130). A scoped handler (`Stage1Interrupts`, which restores the one before) now covers stage 1, the e0 and the rank step. An interrupted e0 sets status "e0 interrupted", and a Ctrl-C during rank exits 3 after it. **Failure:** a failed e0 stream sets the hard stop, so stage 1 stops at its next batch instead of finishing its coefficient (hours on a C208). **Export:** a rerun keeps `stage1/hits.ms` when `summary.json` has the same published units and the file's sha256 matches. **Frames:** `FramedLog::commit` is now the one commit sequence for `hits.log` and `e0.log` (data frame, done frame, fsync, crash points). It returns the payload offset, so stage 1's copy of the header size is gone. `split_words`, `parse_u64` and `crash_at_unit` are shared. **Memory:** an e0 block's payload is built once and the pool reads it in place. The dedupe set holds 32-byte digests (`DigestHash`, now in `core/sha256.h` and shared with the import). **Cleanups:** `check_run_config` returns the run's policy (`run_policy` removed). The unused members and accessors are gone. The streamed pipeline no longer repeats `pipeline_settings`, and `--stream-take` refuses negatives. `gate_run.sh`'s stream step removes its old snapshot. `ab.sh` checks the GPU before each command of the commands arm, which both measurements hadn't done for the import and ropt (noted in the README). **New crash trials** (59 in all): the refused first run, a finished run's rerun keeping `hits.ms` (same inode), and an injected Ctrl-C (`POLYSELECT_INTERRUPT_AT`) during the e0, per unit and in a round seen after rank. **Declined:** text only for ties in canonical index_e0. exp_E prints to two decimals, so 60,328 of the C157's 60,384 e0 values tie with another (and `polyselect run` keeps only the top extract). Also declined: reusing sopt_run's Printer, which writes to a FILE and stops at its first error, where the stream keeps its text for the commit. **Rerun passed** in the clean environment (`make check-clean-env GPU=1 GATE=run`, 43 min, source `014f530b`): `make test` (11), `check-standalone`, `make test-gpu` (3), `make test-crash` (74, 33 and 59 trials, none failed) and `make gate-run` (0 failures; streamed best.poly in 278 s) |
+| 2026-11-14 | M7 | **Stage 1 lanes** (`measurements/20261114_stage1_gaps/`). nsys: on a C194 golden slice the GPU was idle 11.4% of the time (the live C208's figure; 16.4% on a C157 slice), almost all at the host's seven waits per batch (the engine's bucket maximum, candidate, dedup and match counts, then the found count, the end event and the hits) and the step between batches; each wait leaves the GPU idle 50–120 µs. Under WSL2 blocking sync doesn't sleep: a waiting thread burns a core in system time (`synctest.cu`), so the saturated host thread of open question 5 was waiting. Now a coefficient's batches run on lanes (`--lanes`, default 2: a stream, buffers, engine and thread each), made and checked in order on the coefficient's thread, so hits and counts are unchanged; the engine's last three waits are one (the arena path emits before its match count is read), and lanes wait by polling with 20 µs sleeps on a 1 µs timer slack (`--gpu-wait poll`, the default; `block` is blocking sync; polling on the default 50 µs slack made some runs 24% slower). A/B on the C194 slice, five rotating rounds at load 3–4, hits.log identical in all 40 runs: M6 40.21 s; two lanes blocking −7.7% at 1.96 cores; polling −6.7% at 0.50 cores (M6: 1.0); two lanes leave 3.6% idle. A third lane didn't pay. Gates: `make test` (11, with a lanes test on the host reference: 3 lanes equal 1, a lane's failure and a stop come back), check-standalone, `make gate-stage1` (every golden at two lanes, the tiny-capacity run, the CPU reference slices, and a new `lanes` step at 1 and 3), `make test-crash` (74/33/59), and `make check-clean-env GPU=1 GATE=run` (gate_run's C194 stage 1 80.2 s against M6's 89.9 s; best.poly in 250 s against 278 s). Found on the way: `tests/crash_run.sh`'s two Ctrl-C-in-the-e0 trials (M6) called `resume_and_compare` before it was defined, so they never checked the resumed run; moved after it, they run and pass (59 trials, 0 failed) |
+| 2026-11-14 | M7 | **Lanes: review fixes** (`/code-review xhigh` of the lanes, 12 findings). The arena's emit kernel, now launched before the host reads the flags, read arena slots left unwritten when the match total passed the value cap (stale or never-written values whose q index could pass the batch: an out-of-bounds read); it now reads the overflow flag on the device and emits nothing. The host reference runs one lane unless `--lanes` says otherwise (two had doubled its memory, 1–2 GB a batch). Batches go to lane i mod lanes instead of a shared queue, so a lane's buffer growth and replay counts don't depend on which thread was free. A job is queued before it is submitted (a throw in between freed a job a lane was running). The Engine frees its pinned flags and events when its constructor throws (an extra lane that doesn't fit is now an expected failure). A lane's size is at least its transform output, in case another process freed memory between the two `cudaMemGetInfo` calls. The 1 µs timer slack is set for a batch and put back after it, not left on the thread (with `--lanes 1` that was the main thread, through the e0 and ropt). The coefficient line's engine time says when it is summed over overlapping lanes (the C194 slice: 48.8 s of engine in 37.2 s). `gate-stage1`'s lanes step runs one lane with `--gpu-wait block` (no gate covered blocking waits) and three polling. Not changed: lanes made per coefficient (a production coefficient is thousands of batches, so the boundary costs about one batch of overlap), and capacities shared across lanes (no golden grows any at the default capacities). Gates: `make test` (11; the lanes test also checks batch i on lane i mod 3), check-standalone, `make test-crash` (74/33/59), `make gate-stage1` (0 failures; its lanes step now runs one lane blocking and three polling). A third A/B on the C194 slice (`runs_c194_3.tsv`) ran under a load of 3–18 from the user's jobs: two lanes still beat M6 on average (blocking −5.7%, polling −3.2%), but the pairs spread over 6–10 s, so it can't say whether the review changes cost anything; a quiet rerun is still to do. hits.log was identical in all 15 runs. `tests/gpu_free.sh` gained `GPU_FREE_IGNORE_PIDS`, which leaves out of its linear-algebra check a process the user has said won't reach the GPU (their msieve `-nc2 ... all_matbuild=1`, which builds matrices and stops) |
+| 2026-11-15 | M7 | **sopt descent: no bit-identical lever** (`measurements/20261115_sopt_descent/`). ncu on a descent launch: 89% of stall samples in CADO's FP64 skewness root finder (`dpoly.h`), 8% `mpint.h`, 0.3% the `Int<128>` alpha discriminant; 255 registers, 16.7% occupancy, 78% short-scoreboard stalls. Launch bounds for 168, 128 and 80 registers (five rotating rounds, 20k C188 e0 polys) gave 14,784 workers instead of 12,288 (the scratch memory caps them), and the descent stayed at 10.65–10.78 s against 10.68 s. Fewer workers (one run each): 2,944 took 23.1 s, 5,920 took 13.6 s, so throughput levels off by the default. All outputs identical to CADO's. Not adopted; the source is unchanged. The descent's lever is now less FP64 work, which changes results |

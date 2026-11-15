@@ -3,8 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <condition_variable>
+#include <deque>
+#include <exception>
+#include <mutex>
 #include <numeric>
 #include <stdexcept>
+#include <thread>
 
 #include "driver/rundir.h"
 #include "stage1/arith.h"
@@ -28,6 +33,8 @@ double now_seconds()
 
 class HostBackend : public CollisionBackend {
   public:
+    explicit HostBackend(unsigned lanes) : lanes_(lanes ? lanes : 1) {}
+
     void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
     {
         groups_ = groups;
@@ -40,7 +47,10 @@ class HostBackend : public CollisionBackend {
                 roots32_[i].assign(groups[i]->start_roots.begin(), groups[i]->start_roots.end());
     }
 
-    void run_batch(const Batch &b, std::vector<Found> &out, BatchStats &stats) override
+    unsigned lanes() const override { return lanes_; }
+
+    /* reads only the coefficient's state, so lanes need nothing of their own */
+    void run_batch(unsigned, const Batch &b, std::vector<Found> &out, BatchStats &stats) override
     {
         const uint32_t root_bytes = batch_root_bytes(pp_is_64_, b.key_bits);
         const size_t total = (size_t)b.num_specialq * num_entries_ * b.num_aprog_vals;
@@ -111,17 +121,112 @@ class HostBackend : public CollisionBackend {
     const char *name() const override { return "host"; }
 
   private:
+    const unsigned lanes_;
     std::vector<const PGroup *> groups_;
     std::vector<std::vector<uint32_t>> roots32_; /* per group, this coefficient's */
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
 };
 
+/* ---- the lanes ------------------------------------------------------------------ */
+
+/* one batch: its special-q (a copy, since the queue moves on), what the backend found */
+struct Job {
+    std::vector<SpecialQ> q;
+    Batch b;
+    std::vector<Found> found;
+    BatchStats stats;
+    std::exception_ptr error;
+    bool done = false;
+};
+
+/* a thread per lane, each taking the oldest batch not yet started. The destructor lets
+   the batches running finish (a GPU batch can't be abandoned midway), drops the rest
+   and joins. */
+class Lanes {
+  public:
+    Lanes(CollisionBackend &backend, unsigned lanes) : backend_(backend), todo_(lanes)
+    {
+        try {
+            for (unsigned k = 0; k < lanes; k++)
+                threads_.emplace_back([this, k] { work(k); });
+        } catch (...) {
+            stop();
+            throw;
+        }
+    }
+    ~Lanes() { stop(); }
+    Lanes(const Lanes &) = delete;
+    Lanes &operator=(const Lanes &) = delete;
+
+    /* lane's next batch: each lane runs its own in the order given */
+    void submit(unsigned lane, Job *j)
+    {
+        {
+            std::lock_guard<std::mutex> g(m_);
+            todo_[lane].push_back(j);
+        }
+        work_cv_.notify_all();
+    }
+    void wait(Job *j)
+    {
+        std::unique_lock<std::mutex> g(m_);
+        done_cv_.wait(g, [&] { return j->done; });
+    }
+
+  private:
+    void work(unsigned lane)
+    {
+        for (;;) {
+            Job *j;
+            {
+                std::unique_lock<std::mutex> g(m_);
+                std::deque<Job *> &todo = todo_[lane];
+                work_cv_.wait(g, [&] { return quit_ || !todo.empty(); });
+                if (quit_)
+                    return;
+                j = todo.front();
+                todo.pop_front();
+            }
+            try {
+                backend_.run_batch(lane, j->b, j->found, j->stats);
+            } catch (...) {
+                j->error = std::current_exception();
+            }
+            {
+                std::lock_guard<std::mutex> g(m_);
+                j->done = true;
+            }
+            done_cv_.notify_all();
+        }
+    }
+    void stop()
+    {
+        {
+            std::lock_guard<std::mutex> g(m_);
+            quit_ = true;
+            for (std::deque<Job *> &todo : todo_)
+                todo.clear();
+        }
+        work_cv_.notify_all();
+        for (std::thread &t : threads_)
+            t.join();
+        threads_.clear();
+    }
+
+    CollisionBackend &backend_;
+    std::mutex m_;
+    std::condition_variable work_cv_, done_cv_;
+    std::vector<std::deque<Job *>> todo_; /* per lane */
+    bool quit_ = false;
+    std::vector<std::thread> threads_;
+};
+
 } // namespace
 
-std::unique_ptr<CollisionBackend> make_host_backend()
+std::unique_ptr<CollisionBackend> make_host_backend(unsigned lanes)
 {
-    return std::make_unique<HostBackend>();
+    return std::make_unique<HostBackend>(lanes);
 }
 
 uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64)
@@ -253,73 +358,81 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     out.qroots_total = q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + q_array.size();
     q_fb.reset(special_q_min2, special_q_max2, degree, kMaxRoots);
 
-    std::vector<Found> found;
+    /* the next batch, made from the queue's front (false when the queue is done) */
     bool all_q_done = false;
-    while (!all_q_done) {
-        if (stop && stop->load(std::memory_order_relaxed)) {
-            out.seconds = now_seconds() - start;
-            return false;
-        }
-        uint32_t max_batch_size = pp_is_64 ? max_batch_specialq64 : max_batch_specialq32;
-        if (max_batch_size > (1u << unused_bits))
-            max_batch_size = 1u << unused_bits;
-        if (o.aprog) {
-            const uint32_t lim = audit_batch_limit(p_max, o.aprog, max_batch_specialq32, max_batch_specialq64);
-            if (max_batch_size > lim)
-                max_batch_size = lim;
-        }
-        if (max_batch_size == 0)
-            throw std::runtime_error("stage 1: no special-q fits a batch (max_batch_size == 0)");
-
-        while (q_array.size() < max_batch_size) {
-            if (q_fb.next(c, store_specialq) == kSearchDone) {
-                all_q_done = true;
-                break;
+    auto make_batch = [&](Job &j) -> bool {
+        for (;;) {
+            if (all_q_done && q_array.empty())
+                return false;
+            uint32_t max_batch_size = pp_is_64 ? max_batch_specialq64 : max_batch_specialq32;
+            if (max_batch_size > (1u << unused_bits))
+                max_batch_size = 1u << unused_bits;
+            if (o.aprog) {
+                const uint32_t lim = audit_batch_limit(p_max, o.aprog, max_batch_specialq32, max_batch_specialq64);
+                if (max_batch_size > lim)
+                    max_batch_size = lim;
             }
-        }
-        if (q_array.empty())
-            continue;
-        const uint32_t batch_size = (uint32_t)std::min<size_t>(max_batch_size, q_array.size());
+            if (max_batch_size == 0)
+                throw std::runtime_error("stage 1: no special-q fits a batch (max_batch_size == 0)");
 
-        uint32_t num_aprog_vals = 1, key_bits;
-        if (o.aprog) {
-            num_aprog_vals = o.aprog;
-        } else if (batch_size < max_batch_size / 3) {
-            /* too few special-q to fill the card: each (p, q) pair contributes several
-               offsets, centred on 0 */
-            num_aprog_vals = max_batch_size / batch_size;
-            if (num_aprog_vals > max_aprog_vals)
-                num_aprog_vals = max_aprog_vals;
-            key_bits = to_u32(1 + ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
-            /* 64-bit keys: respect the 64-bit limit */
-            if (key_bits > 32)
-                num_aprog_vals = std::min(max_batch_size, max_batch_specialq64) / batch_size;
-        }
-        if (num_aprog_vals == 0)
-            throw std::runtime_error("stage 1: a batch would get no offsets (num_aprog_vals == 0)");
-        key_bits = to_u32(ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
-        if (num_aprog_vals > 1)
-            key_bits++;
-        if (key_bits < kMinKeyBits)
-            throw std::runtime_error("stage 1: the collision engine needs at least 20 key bits; this "
-                                     "input is too small");
-
-        Batch b;
-        b.q = q_array.data();
-        b.num_specialq = batch_size;
-        for (uint32_t i = 0, curr = 0; i < batch_size; i++) {
-            if (q_array[i].p != curr) {
-                b.num_q++;
-                curr = q_array[i].p;
+            while (!all_q_done && q_array.size() < max_batch_size) {
+                if (q_fb.next(c, store_specialq) == kSearchDone)
+                    all_q_done = true;
             }
-        }
-        b.shift = 32 - unused_bits;
-        b.key_bits = key_bits;
-        b.num_aprog_vals = num_aprog_vals;
+            if (q_array.empty())
+                continue;
+            const uint32_t batch_size = (uint32_t)std::min<size_t>(max_batch_size, q_array.size());
 
-        found.clear();
-        BatchStats bs;
-        backend.run_batch(b, found, bs);
+            uint32_t num_aprog_vals = 1, key_bits;
+            if (o.aprog) {
+                num_aprog_vals = o.aprog;
+            } else if (batch_size < max_batch_size / 3) {
+                /* too few special-q to fill the card: each (p, q) pair contributes several
+                   offsets, centred on 0 */
+                num_aprog_vals = max_batch_size / batch_size;
+                if (num_aprog_vals > max_aprog_vals)
+                    num_aprog_vals = max_aprog_vals;
+                key_bits = to_u32(1 + ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
+                /* 64-bit keys: respect the 64-bit limit */
+                if (key_bits > 32)
+                    num_aprog_vals = std::min(max_batch_size, max_batch_specialq64) / batch_size;
+            }
+            if (num_aprog_vals == 0)
+                throw std::runtime_error("stage 1: a batch would get no offsets (num_aprog_vals == 0)");
+            key_bits = to_u32(ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
+            if (num_aprog_vals > 1)
+                key_bits++;
+            if (key_bits < kMinKeyBits)
+                throw std::runtime_error("stage 1: the collision engine needs at least 20 key bits; this "
+                                         "input is too small");
+
+            j.q.assign(q_array.begin(), q_array.begin() + batch_size);
+            q_array.erase(q_array.begin(), q_array.begin() + batch_size);
+            Batch &b = j.b;
+            b = Batch();
+            b.q = j.q.data();
+            b.num_specialq = batch_size;
+            for (uint32_t i = 0, curr = 0; i < batch_size; i++) {
+                if (j.q[i].p != curr) {
+                    b.num_q++;
+                    curr = j.q[i].p;
+                }
+            }
+            b.shift = 32 - unused_bits;
+            b.key_bits = key_bits;
+            b.num_aprog_vals = num_aprog_vals;
+            j.found.clear();
+            j.stats = BatchStats();
+            j.error = nullptr;
+            j.done = false;
+            return true;
+        }
+    };
+
+    /* a batch the backend has run: its counts, then check_found_array */
+    auto check_batch = [&](const Job &j) {
+        const BatchStats &bs = j.stats;
+        const std::vector<Found> &found = j.found;
         out.batches++;
         out.engine.candidates += bs.candidates;
         out.engine.dedup += bs.dedup;
@@ -335,7 +448,6 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         out.found += found.size();
         out.found_peak = std::max<uint64_t>(out.found_peak, found.size());
 
-        /* check_found_array */
         for (const Found &f : found) {
             /* (p1, p2) in a fixed order: the GPU's pair order is a race, and the product
                below rounds differently in the other order */
@@ -367,9 +479,68 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             else
                 out.expand_failed++;
         }
+        out.qroots_done += j.b.num_specialq;
+    };
+    /* the stop is checked before each batch is made, but not once the queue is done:
+       a coefficient whose last batch is made is finished */
+    auto stopped = [&] {
+        return !(all_q_done && q_array.empty()) && stop && stop->load(std::memory_order_relaxed);
+    };
 
-        q_array.erase(q_array.begin(), q_array.begin() + batch_size);
-        out.qroots_done += batch_size;
+    const unsigned lanes = backend.lanes();
+    if (lanes <= 1) {
+        Job j;
+        for (;;) {
+            if (stopped()) {
+                out.seconds = now_seconds() - start;
+                return false;
+            }
+            if (!make_batch(j))
+                break;
+            backend.run_batch(0, j.b, j.found, j.stats);
+            check_batch(j);
+        }
+    } else {
+        /* up to two batches per lane made ahead, so a lane that finishes finds the next
+           one ready; checked in the order made. Batch i runs on lane i mod lanes, so
+           each lane's sequence of batches, and with it every capacity it grows and each
+           replay counted, is the same from run to run. pending outlives the lanes, which
+           may still be running some of its batches when they stop. */
+        std::deque<std::unique_ptr<Job>> pending, spare;
+        Lanes run(backend, lanes);
+        bool more = true;
+        uint64_t made = 0;
+        for (;;) {
+            while (more && pending.size() < 2 * (size_t)lanes) {
+                if (stopped()) {
+                    out.seconds = now_seconds() - start;
+                    return false;
+                }
+                std::unique_ptr<Job> j;
+                if (!spare.empty()) {
+                    j = std::move(spare.front());
+                    spare.pop_front();
+                } else {
+                    j = std::make_unique<Job>();
+                }
+                if (!make_batch(*j)) {
+                    more = false;
+                    break;
+                }
+                /* queued before it can run: pending owns it while a lane has it */
+                pending.push_back(std::move(j));
+                run.submit((unsigned)(made++ % lanes), pending.back().get());
+            }
+            if (pending.empty())
+                break;
+            Job &front = *pending.front();
+            run.wait(&front);
+            if (front.error)
+                std::rethrow_exception(front.error);
+            check_batch(front);
+            spare.push_back(std::move(pending.front()));
+            pending.pop_front();
+        }
     }
     out.seconds = now_seconds() - start;
     return true;

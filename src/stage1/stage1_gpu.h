@@ -32,12 +32,21 @@ struct Stage1GpuOptions {
     int dev = 0;
     uint64_t max_entries32 = 50000000, max_entries64 = 35000000; /* the batch capacity */
     EngineCaps caps;
+    /* batches in flight (STANDALONE_PLAN.md, M7: lanes), each lane with a stream and
+       buffers of its own; fewer if the free memory doesn't hold them */
+    unsigned lanes = 2;
+    /* how a lane's thread waits for the GPU: polling with short sleeps, or the context's
+       blocking sync, which under WSL2 burns a core while it waits (the default polls:
+       1% slower at two lanes, a quarter of the CPU) */
+    bool poll_waits = true;
 };
 
 struct Stage1GpuOpen {
     std::unique_ptr<CollisionBackend> backend; /* null if the GPU can't be used */
     std::string why;                           /* why not */
     std::string device;                        /* name, compute capability, memory */
+    unsigned lanes = 0;                        /* the backend's lanes */
+    size_t lane_mb = 0;                        /* the memory estimated for each, MiB */
 };
 
 Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o);

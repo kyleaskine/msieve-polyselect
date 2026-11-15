@@ -64,7 +64,7 @@ std::atomic<bool> g_stage1_hard_stop{false};
 
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
-    "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N]\n";
+    "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N] [--lanes K] [--gpu-wait poll|block]\n";
 
 namespace {
 
@@ -251,7 +251,15 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
     else if (s == "--dev" && has)
         a.dev = atoi(argv[++i]);
-    else if (cpu_flag && s == cpu_flag)
+    else if (s == "--lanes" && has) {
+        long long k;
+        ok = num(k) && k >= 1 && k <= 8;
+        a.lanes = (unsigned)k; /* not a run setting: the hits don't depend on it */
+    } else if (s == "--gpu-wait" && has) {
+        const std::string w = argv[++i];
+        ok = w == "poll" || w == "block";
+        a.gpu_wait = w == "poll" ? 1 : 0; /* nor this */
+    } else if (cpu_flag && s == cpu_flag)
         a.cpu = true;
     else if (s == "--test-caps")
         a.test_caps = true; /* tiny engine capacities: every replay path runs */
@@ -374,11 +382,17 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
     std::unique_ptr<s1::CollisionBackend> backend;
     if (!todo.empty()) {
         if (a_.cpu) {
-            backend = s1::make_host_backend();
-            printf("stage 1 on the CPU (the exact host reference)\n");
+            /* one lane unless asked: each holds a batch's arrays, a gigabyte or two */
+            const unsigned lanes = a_.lanes ? a_.lanes : 1;
+            backend = s1::make_host_backend(lanes);
+            printf("stage 1 on the CPU (the exact host reference, %u lane%s)\n", lanes, lanes == 1 ? "" : "s");
         } else {
             s1::Stage1GpuOptions go;
             go.dev = a_.dev;
+            if (a_.lanes)
+                go.lanes = a_.lanes;
+            if (a_.gpu_wait >= 0)
+                go.poll_waits = a_.gpu_wait == 1;
             go.max_entries32 = so_.max_entries32;
             go.max_entries64 = so_.max_entries64;
             if (a_.test_caps) {
@@ -393,8 +407,16 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             if (!opened.backend)
                 throw std::runtime_error("stage 1 needs the GPU: " + opened.why);
             backend = std::move(opened.backend);
-            printf("stage 1 on %s\n", opened.device.c_str());
-            fprintf(log_.get(), "GPU: %s%s\n", opened.device.c_str(), a_.test_caps ? " (test capacities)" : "");
+            char lanes[160];
+            if (opened.lanes < go.lanes)
+                snprintf(lanes, sizeof lanes, "%u lane%s of %u: the free memory holds no more at about %zu MiB each",
+                         opened.lanes, opened.lanes == 1 ? "" : "s", go.lanes, opened.lane_mb);
+            else
+                snprintf(lanes, sizeof lanes, "%u lane%s", opened.lanes, opened.lanes == 1 ? "" : "s");
+            strncat(lanes, go.poll_waits ? ", polling waits" : ", blocking waits", sizeof lanes - strlen(lanes) - 1);
+            printf("stage 1 on %s, %s\n", opened.device.c_str(), lanes);
+            fprintf(log_.get(), "GPU: %s, %s%s\n", opened.device.c_str(), lanes,
+                    a_.test_caps ? " (test capacities)" : "");
         }
         fflush(stdout);
     }
@@ -434,7 +456,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         fprintf(log_.get(),
                 "coeff %s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
-                "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s, "
+                "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s%s, "
                 "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
                 "candidate, %u value, %u found; hash caps %u, arena fallbacks %u\n",
                 ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
@@ -442,6 +464,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
                 (unsigned long long)res.valid, (unsigned long long)res.not_coprime, (unsigned long long)res.crap,
                 (unsigned long long)res.filtered, (unsigned long long)res.expand_failed, res.engine.engine_ms / 1000.0,
+                backend->lanes() > 1 ? " (each batch's, summed: the lanes overlap)" : "",
                 (unsigned long long)res.engine.candidates, (unsigned long long)res.engine.dedup,
                 (unsigned long long)res.engine.matched, res.engine.bucket_max, res.engine.bucket_grows,
                 res.engine.candidate_grows, res.engine.value_grows, res.engine.found_grows, res.engine.hash_caps,

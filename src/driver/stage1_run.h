@@ -24,6 +24,9 @@ struct Stage1Args {
     long long num_polys = -1;
     long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
     int dev = 0;
+    unsigned lanes = 0;  /* batches in flight (STANDALONE_PLAN.md, M7); 0: the GPU's default
+                            (Stage1GpuOptions::lanes), one for the CPU reference */
+    int gpu_wait = -1;   /* --gpu-wait: 1 poll, 0 block, -1 the default (Stage1GpuOptions) */
     bool cpu = false, test_caps = false;
     int test_reverse = 0;
 };
@@ -74,8 +77,9 @@ class Stage1Job {
     const std::vector<std::string> &ads() const { return ads_; }
     const s1::HitLog &hits() const { return *hits_; }
 
-    /* Runs the units still to do, in sequence order (one GPU worker; the GPU is opened
-     * only if a unit is left, and released before this returns). After each unit commits
+    /* Runs the units still to do, in sequence order (one coefficient at a time, its
+     * batches on Stage1Args::lanes lanes; the GPU is opened only if a unit is left, and
+     * released before this returns). After each unit commits
      * and the target count's stop is decided, on_publish (if given) runs on this thread.
      * 0 when the sequence is done or stopped; 3 if Ctrl-C interrupted it, or if
      * g_stage1_hard_stop was set without one (a caller stopping it, which says why).
