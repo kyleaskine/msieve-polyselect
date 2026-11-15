@@ -166,6 +166,13 @@ Read these first:
 - Never `find /`. Search inside the project, or use pkg-config or `dpkg -L`.
 - Try new settings one run at a time, never with `xargs -P`. Nine parallel s23_ropt runs
   once OOM-crashed WSL. Keep long-run data in the project, not /tmp.
+- Disk: clean up after yourself (the user, 2026-11-15).
+  - Run directories meant to last go in `runs/` (git-ignored; `make clean` removes
+    `build/`).
+  - Work directories in `build/` (A/B runs, gate outputs, tries, profiles) are deleted
+    once their measurement is written up, and large outputs that can be regenerated
+    are trimmed, with what was deleted and how to rebuild it noted in the README.
+  - End a measurement with `du -sh build runs`.
 - Under WSL2, `steady_clock`/`CLOCK_MONOTONIC` runs 3–5% fast, so time benchmarks with
   the wall clock (`date`, `/usr/bin/time`). The first CUDA context can take 10+ s, so
   time kernels after it exists. A/B timing means at least five interleaved pairs.

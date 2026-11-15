@@ -157,7 +157,11 @@ These are designed before M4, which sets the format, even though stage 1 arrives
 - **Work unit.** One leading coefficient a_d. The config fixes the sequence (range and
   multiplier, or coeff list) and so gives every a_d a fixed position. IDs are therefore
   stable across resumes. A unit may later be split into special-q sub-ranges, with IDs
-  (a_d, range) ordered within their a_d.
+  (a_d, range) ordered within their a_d. On real jobs a unit is hours: the C207 backup's
+  hits came from 6 coefficients, about 7.5 h each at its live hit rate. Publication, the
+  e0 stream, `num_polys` and M8's commit points act only at unit ends, and a hard stop
+  redoes the unit. So the split is a prerequisite for M8 ("After M7",
+  `measurements/20261115_funnel/`).
 - **Hit log** (`hits.log`, append-only). Records are framed as magic, length, payload and
   CRC32.
   - The hits of a finished unit are canonically sorted and appended as **one block**,
@@ -777,8 +781,56 @@ for the final polynomial. Two things matter more:
     - the top 20 for breadth ropt: about 220 entries at ~1.9 s each, about 7 min.
   - Together with the e0 stream that is about 1% of a 64 h stage 1, and about 4% for a
     C188.
+- **Six real jobs (2026-11-15, `measurements/20261115_funnel/`).** These come from the
+  run directories of `measurements/20261115_backups/` (C156 to C210), after a review by
+  another model session; its figures were checked.
+  - **e0 filters well, but orders the top weakly.**
+    - Every winner was within the e0 best 150 of 0.36–2.0M hits, and five of six within
+      the best 6. The C170's was e0 rank 145, seed rank 156.
+    - Resopt barely reorders: 4–7 of the 300 seeds come from e0 ranks 501–1000.
+    - Only the e0 best 1,000 are ever root-optimized, so whether a hit beyond them could
+      win is untested.
+    - So the top 20 in the estimate above is too narrow for breadth ropt online.
+  - **Depth makes winners, and is rationed.**
+    - On the C170 and C210 the winning family was breadth rank 11 and 6, lifted 9.4% and
+      8.5% by depth and murphy. Breadth's leader would have been 4.7% and 0.65% worse.
+    - 11 of the 96 deepened families gained 1% or more, up to 11.6%.
+    - The 17th family, never deepened, is within 0.1–0.4% of the 16th by breadth score.
+    - The cell caps truncate most searches on the larger jobs: breadth reached the full
+      `--budget 3` in 8–21% of searches on the C188 to C210, depth in 2–3 of 16 on the
+      C170 to C210.
+  - **Stage 1's norm on large jobs is the 2^32 special-q cap, not the norm table.**
+    - With msieve's default norm, `coeff_bounds`' cap (1637.8 m0^0.7) binds every
+      coefficient of the C207 and C210, at 0.45–0.78 of the default. It binds none on
+      the C156 to C188.
+    - There the e0 best 1,000 sit like all hits by raw |c3| (47–55% below the median).
+      On the capped two they lean small (67–69%).
 
 **Proposed** (the order is the user's call):
+- **Next, from the six real jobs** (`measurements/20261115_funnel/`). The order
+  suggested, with the review's:
+  1. **Test sieve** the C170's winner against its breadth leader's best (4.7% apart by
+     the window), and the C210's winner against the CPU pipeline's best (0.73%; the
+     CPU's best comes from the hit of that job's breadth leader, 0.07% below
+     polyselect's best rotation of it). This checks the window estimate and the depth
+     lever together. The C170's gap is the one a test sieve can resolve. It needs the
+     GPU, so it waits for the user's Lanczos. The polynomials are in
+     `measurements/20261115_funnel/c170_top.poly` and
+     `measurements/20261115_backups/c210_top.poly`.
+  2. **Funnel width on the six imports**, with no stage 1 and no code (the settings are
+     all options): more depth families (`--depth-seeds`), cell caps scaled to the job
+     (`--maxcells`, `--depth-maxcells`), and more seeds (`--extract`, `--seeds`). The
+     default funnel's ropt took 17–29 min a job; wider ones take longer. The question is
+     how far the window estimate moves, and
+     whether a seed from beyond the e0 best 1,000 ever wins. A test sieve judges the
+     result.
+  3. **Special-q sub-range work units** (see "Run directory and crash recovery"):
+     needed before M8 can act more often than every few hours on a large job.
+  4. **The norm and geometry sweep** (M9's search allocation), measured as hits under
+     an exp_E threshold per GPU hour, not hits per second. On jobs of about 200 digits
+     and up, a looser norm first needs special-q above 2^32 in the engine.
+  5. **M8**, built on 3 and sized by 2.
+  6. **More scatter kernel work** last: likely less return than 2 and 4.
 - **M8: best so far, and stopping rules.**
   - Online work: the e0 stream (M6), then resopt and breadth ropt of the leaders as
     they change.
@@ -801,7 +853,11 @@ for the final polynomial. Two things matter more:
       with CADO's MurphyE and the job's parameters. So a target needs calibrating, or
       the user gives it.
     - Whether online depth ropt is needed, or a breadth score predicts the final well
-      enough. This is measurable on the C188 and C194 run directories.
+      enough. *Leaning yes, 2026-11-15:* on two of six real jobs breadth's leader lost
+      to a family that depth lifted. A breadth-only best so far would have been 4.7%
+      short on the C170 (`measurements/20261115_funnel/`).
+    - Needs special-q sub-range units first (step 3 above), or its commit points come
+      hours apart on a large job.
 - **M9: stage 1 time.**
   - **Option B: bound it first** (days, not msieve-s's estimate of 2–4 weeks for the
     rewrite):
@@ -840,6 +896,8 @@ for the final polynomial. Two things matter more:
     tested:
     - the norm and geometry sweep, which changes the p range and the q bounds;
     - special-q selection, by joining final scores to the saved q bins.
+    - On jobs of about 200 digits and up the norm is already set by the 2^32 special-q
+      cap (above), so only a tighter norm can be tried there without engine work.
 
     With M8's online scores, the allocation could also adapt during a run: more time
     on the coefficients giving the best tails, decided at commit points so it stays
@@ -864,6 +922,20 @@ for the final polynomial. Two things matter more:
   covers that case, and the M0 manifest records glibc.
 - **Streaming may not pay.** It didn't (M6, 2026-11-14), so it stays optional. See Why
   and M6.
+- **Tuned on WSL2 only.**
+  - Every timing comes from this WSL2 machine, and so do the lanes and the polling
+    waits. Here a blocking sync spins a core and leaves the GPU idle about 60 µs
+    (`measurements/20261114_stage1_gaps/`).
+  - Stage 1 often runs on rented native-Linux 5090s.
+  - Re-measure lanes and polling there before trusting these defaults.
+- **Disk.** `make clean` is `rm -rf build`.
+  - *Addressed 2026-11-15.* Run directories meant to last are kept in `runs/`
+    (git-ignored): `runs/backups`, trimmed to about 1 GB.
+  - `build/` holds only build products, plus caches and scratch that its gates and
+    measurement scripts recreate, such as `build/gate_driver`. Scratch is deleted once
+    its measurement is written up. That cleared about 10.7 GB from earlier sessions.
+  - The user wants the disk kept clear: trim or delete large outputs that can be
+    regenerated.
 
 ## Open questions
 
@@ -948,3 +1020,5 @@ for the final polynomial. Two things matter more:
 | 2026-11-15 | M7 | **Lanes: quiet retest** (`measurements/20261114_stage1_gaps/`, fourth A/B, load 1.8–2.8, after the user's LA). With the review fixes, two lanes polling are 5.2% faster than M6 (37.78 s against 39.87 s) and blocking 6.2%. Pairs within 0.4 s; hits.log identical in all 15 runs. Against the second A/B (load 2.7–4.1) the gain is 1.5 points smaller (M6 0.34 s faster, the lanes about 0.28 s slower). Two sessions apart, that can't be told from the machine; if it's real, the round-robin assignment is the likely cause. Left open: at most 0.8% of the slice |
 | 2026-11-15 | M9 | **Option B as packed slots: stage 1 14.8% faster, hits unchanged** (`measurements/20261115_option_b/`). msieve-s's Option B includes Option A's failed fusion (+25%), so the bound measured a packed-slot design: throwaway builds on the C194 golden's slice, five rotating rounds at load 1.9–2.7. Bound: 14.8% without the transform's value array, 10.3% with it (nsys: the match count, dedup and secondary hash were 10.8% of device time, the value store 15% of the transform, one wait less per batch). Over the user's 10% rule, so built in the tree. The bucket is the top 14 bits of h = key × mix mod 2^key_bits; the slot holds h's low bits and the entry's index; the filter hashes those bits and writes each survivor's (bucket, bits) and index; a stable pair sort, then `emit_collisions_kernel` pairs equal keys (reloaded from the root array, so the hash bits can be cut when the index needs room; nothing falls back), taking q and p from the entry's position through a per-coefficient p table. The transform writes no values (`trans.h`'s `kValues`; the host reference still does). The dedup, the secondary hash, the rescan of all n entries, the match arena and the value buffer are gone, with their replays and the log line's value and arena fields; three waits a batch remain. Real build against base: 32.10 s against 37.66 s (−14.8%, pairs −5.52 to −5.62 s), equal to the bound; hits.log identical in all 10 runs; the emit is 12 ms of device time over 1,622 batches. msieve's dedup and matched counters equal msieve-s's on every golden (C194 q1e8 4,256,212 / 9,619,347); the filter's candidates are 0.04–1.4% fewer, since it hashes h's bits. Each lane's buffers after the filter are about 110 MB smaller at the default capacities (counted from their sizes, not measured). Gates: `make gate-stage1` (0 failures: three goldens, `--test-caps` with 2 bucket, 2 candidate and 5 found replays and the hash cap in every batch, five CPU-reference slices byte for byte, one lane blocking and three polling) and `make check-clean-env GPU=1 GATE=run` (`make test` 11, check-standalone, `make test-gpu` 3, `make test-crash` 74/33/59, `make gate-run` 0 failures: its C194 stage 1 68.7 s against M7's 80.2 s, best.poly in 240 s against 250 s) |
 | 2026-11-15 | M9 | **Packed slots: review fixes** (`/code-review xhigh`, no correctness bug, 11 lower-severity items: 9 fixed, 2 declined). The GPU transforms take no `p_out` or `shift`; without values, pp32_r64 keeps its running products in the root array's first-root slots, as pp32_r32 and pp64_r64 do (the host reference keeps msieve's code, so the CPU-reference slices check the device against it). So the GPU lanes reserve no value array (200 MB each at the default capacities), and the lane-count estimate drops it. A batch whose slot hash bits are cut is counted (`hash cuts` on the coefficient line). `--test-caps` also caps a slot at 24 hash bits, so the emit gets runs of unequal keys: on the C157 the candidates rose from 68.3M to 131.7M with the hits and dedup/matched unchanged (17,344,960 / 35,196,261), which the gate's caps step now checks against the golden step's run. `key_root` is one PS_HD helper in `trans.h`, used by the emit and the host reference. Comments fixed: the file header (the reference's kernels end at the filter), the lane-memory note, `key_root`'s, and CLAUDE.md's note on the layout (three places encode it: `entry_q_p`, the p table, `run_batch`'s group bases). Declined: loading a run's keys once (the emit is 12 ms of 6 s on the C194 slice, runs about two entries), and moving the new kernels into `ps::dev` (the file's kernels sit in its anonymous namespace; the rule is about the log, which they don't take). Found on the way: `make check-clean-env GATE="stage1 run"` split the unquoted list in the Makefile and failed; now quoted. Gates: `make check-clean-env GPU=1 GATE="stage1 run"` (`make test` 11, check-standalone, `make test-gpu` 3, `make test-crash` 74/33/59, `make gate-stage1` 0 failures, `make gate-run` 0 failures: C194 stage 1 69.3 s, best.poly in 252 s) |
+| 2026-11-15 | after M7 | **Six real jobs against the CPU pipeline** (`measurements/20261115_backups/`; the user's `~/msieve-s/backup_*`, made on this machine with its CADO, whose stage 2/3 ran only on msieve-s's `full_optimization_pipeline.sh`). `polyselect import` then `polyselect ropt` with the user's job parameters (I passed through as msieve-s's production runs use it: `job:32,33,15` with lattice `15,16384`, `16.5` with `17,32768`; 7 q points over the user's q range). Import: the deduplication (`cmp_polys.py`) and every e0 pair against the backup's `cado_sopt_unsorted.txt` (`cmp_sopt.py --skip-raw-stats`: CADO's sopt prints the raw polynomial's statistics, import doesn't) agree on all six, 6,585,774 pairs; 10 were redone on the exact path, as flagged. Quality, all scored by one scorer under the job's bounds and window, the CPU side's 32 best (of CADO ropt's 150, msieve -npr's best 5,000, and the C210's deep runs) given the same skew proposals as polyselect's final: polyselect against the CPU's best C156 −0.007%, C207 +0.002%, C166 +0.012%, C170 +0.009%, C188 0.000% (CADO ropt's best is polyselect's winner), each time the same stage 1 hit; C210 +0.731%, from a hit whose best CPU rotation (deep runs included) is 5.5% below polyselect's, since the CPU tools rank by MurphyE under CADO's default bounds. CPU-only hits among each job's 10 best are 3.6% or more below the best. Stage 2/3 25–52 min a job on the GPU. No test sieving (the user: the window estimate has worked well enough) |
+| 2026-11-15 | after M7 | **The funnel on six real jobs** (`measurements/20261115_funnel/`). A review by another model session, pasted in by the user, read the six run directories; `funnel.py` and `geometry.py` check its figures and all reproduce. Winners came from e0 ranks 2–145 of 0.36–2.0M hits (seed ranks 1–156 of 300). Resopt barely reorders: 4–7 seeds from e0 ranks 501–1000. On the C170 and C210 the winner's family was breadth rank 11 and 6, lifted 9.4% and 8.5% by depth and murphy; picking by breadth alone would have been 4.7% and 0.65% worse (the review's "breadth under-calls by 5–8%" mixed these two measures). 11 of 96 deepened families gained ≥1%, up to 11.6%. The 17th family is 0.1–0.4% behind the 16th. The cell caps keep breadth at the full budget in 8–21% of searches on the C188 to C210, depth in 2–3 of 16 on the C170 to C210. With msieve's default norm, the 2^32 special-q cap sets the norm for every coefficient of the C207 and C210 (0.45–0.78 of the default) and none below. There the e0 best 1,000 lean to small raw \|c3\| (67–69% below the median, against 47–55% on the C156 to C188). Plan: "Next, from the six real jobs" under "After M7" (test sieve the C170 and C210 first, then funnel width on the imports, special-q sub-range units as an M8 prerequisite, the norm sweep with a tail-rate metric); the work-unit note; two risks (WSL2-only tuning, `make clean` and run directories). Window estimates only; nothing test sieved |

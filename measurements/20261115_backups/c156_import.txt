@@ -1,0 +1,2 @@
+dedupe: differs: ours 360232, the backup's 360232 polynomials
+sopt e0: pairs compared 360232; inputs differing 360232; optimized differing 0; left over: mine 0, theirs 0 

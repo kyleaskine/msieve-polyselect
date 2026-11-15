@@ -1,0 +1,2 @@
+dedupe: records compared 928022; differing 0; left over: mine 0, theirs 0 
+sopt e0: pairs compared 928022; inputs differing 0; optimized differing 0; left over: mine 0, theirs 0 
