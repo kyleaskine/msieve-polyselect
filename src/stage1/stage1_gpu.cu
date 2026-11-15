@@ -1,8 +1,9 @@
 /* Stage 1 on the GPU: msieve's transform kernels (stage1_core.cu, as src/stage1/trans.h)
- * and the Gerbicz collision engine of msieve-s (cub/collision_engine.cu, written for
- * msieve-s by its owner), with the capacity handling described in stage1_gpu.h. The
- * engine's kernels are the reference's, less its debug output and its sort-path
- * remnants; its statistics histogram is left out. */
+ * and a collision engine, with the capacity handling described in stage1_gpu.h. Through
+ * its filter the engine is msieve-s's Gerbicz engine (cub/collision_engine.cu, written
+ * for msieve-s by its owner), less its debug output, its sort-path remnants and its
+ * statistics histogram. After the filter it is this project's packed slots (below): from
+ * there on no kernel corresponds to the reference's. */
 #include "stage1/stage1_gpu.h"
 
 #include <cuda_runtime.h>
@@ -36,64 +37,83 @@ typedef int64_t int64;
 
 /* ---- msieve's transform kernels ---------------------------------------------------- */
 
+/* without the entries' values (so with no p_out and no shift): the engine takes the
+   special-q index and p from an entry's position */
 __global__ void k_trans_pp32_r32(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
-                                 uint32_t num_roots, uint32_t *p_out, uint32_t *roots_out, const SpecialQ *q_batch,
+                                 uint32_t num_roots, uint32_t *roots_out, const SpecialQ *q_batch,
                                  uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t shift, uint32_t num_aprog_vals)
+                                 uint32_t num_aprog_vals)
 {
-    trans_pp32_r32(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots, p_out,
-                   roots_out, q_batch, num_specialq, specialq_block, num_entries, shift, num_aprog_vals);
+    trans_pp32_r32<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
+                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
 }
 
 __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
-                                 uint32_t num_roots, uint32_t *p_out, uint64_t *roots_out, const SpecialQ *q_batch,
+                                 uint32_t num_roots, uint64_t *roots_out, const SpecialQ *q_batch,
                                  uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t shift, uint32_t num_aprog_vals)
+                                 uint32_t num_aprog_vals)
 {
-    trans_pp32_r64(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots, p_out,
-                   roots_out, q_batch, num_specialq, specialq_block, num_entries, shift, num_aprog_vals);
+    trans_pp32_r64<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
+                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
 }
 
 __global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
-                                 uint32_t num_roots, uint32_t *p_out, int64_t *roots_out, const SpecialQ *q_batch,
+                                 uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                  uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t shift, uint32_t num_aprog_vals)
+                                 uint32_t num_aprog_vals)
 {
-    trans_pp64_r64(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots, p_out,
-                   roots_out, q_batch, num_specialq, specialq_block, num_entries, shift, num_aprog_vals);
+    trans_pp64_r64<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
+                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
 }
 
-/* ---- the Gerbicz collision engine ---------------------------------------------------- */
+/* ---- the collision engine -------------------------------------------------------------- */
 
+/* msieve-s's Gerbicz engine (cub/collision_engine.cu) through its filter; after the filter,
+   this project's packed slots (STANDALONE_PLAN.md, M9; measurements/20261115_option_b/).
+   A batch's entries go into 2^14 buckets, and per bucket the filter keeps only those that
+   share their hashes with another. In msieve-s a slot held the key: the surviving keys
+   were deduplicated, hashed again, and matched against a rescan of all n entries to find
+   their values. Here the bucket is the top 14 bits of h = key * kBucketHashMix mod
+   2^key_bits, a bijection on key_bits-bit keys, so a slot needn't hold them. It holds h's
+   low hash_bits bits, which the filter hashes, and the entry's index above them. The
+   survivors, sorted by (bucket, those bits), give their entries directly: the special-q
+   index and p from the entry's position (trans.h), the key from the root array.
+   hash_bits is key_bits - 14, or less when the index needs the room; then two keys can
+   share a bucket and those bits, so the emit compares the keys themselves. */
 const uint32 kLog2NumBuckets = 14;
 const uint32 kNumBuckets = 1u << kLog2NumBuckets;
 const uint64 kBucketHashMix = 0x9E3779B97F4A7C15ULL;
 const int kMaxFilterIters = 20;
 const uint32 kBlockThreads = 128;
-const uint32 kMaxCIlog2 = 20;
-const uint32 kMaxDSize = (1u << kMaxCIlog2) + 64u;
-const uint32 kMaxSSize = ((1u << kMaxCIlog2) >> 5) + 64u;
 
-__host__ __device__ inline uint32 compute_bucket(uint64 key)
+/* h: the bucket and the hash bits (key_bits <= 64) */
+__device__ inline uint64 key_hash(uint64 k, uint32 key_bits)
 {
-    return (uint32)((key * kBucketHashMix) >> (64 - kLog2NumBuckets));
+    const uint64 mask = key_bits >= 64u ? ~0ull : (1ull << key_bits) - 1ull;
+    return ((k & mask) * kBucketHashMix) & mask;
 }
 
-__device__ inline uint32 compute_ilog2(uint32 cnt, uint32 key_bits)
+__device__ inline uint64 load_key(const void *roots, uint32 root_bytes, uint32 tid)
+{
+    if (root_bytes == sizeof(uint32))
+        return ((const uint32 *)roots)[tid];
+    return ((const uint64 *)roots)[tid];
+}
+
+__device__ inline uint32 compute_ilog2(uint32 cnt, uint32 hash_bits)
 {
     if (cnt == 0)
         return 5;
     const uint32 lg = 31u - __clz(cnt);
     uint32 il = max(5u, lg + 5u);
-    const uint32 hash_bits_available = key_bits - kLog2NumBuckets;
-    if (il > hash_bits_available)
-        il = hash_bits_available;
+    if (il > hash_bits)
+        il = hash_bits;
     return il;
 }
 
-__device__ inline uint32 compute_capped_ilog2(uint32 cnt, uint32 key_bits, uint32 max_tsize_words)
+__device__ inline uint32 compute_capped_ilog2(uint32 cnt, uint32 hash_bits, uint32 max_tsize_words)
 {
-    uint32 il = compute_ilog2(cnt, key_bits);
+    uint32 il = compute_ilog2(cnt, hash_bits);
     uint32 max_il = 5u;
     if (max_tsize_words > 1u)
         max_il += 31u - __clz(max_tsize_words);
@@ -134,20 +154,17 @@ __device__ void store_hit_collision(Found *found_array, uint32 found_array_size,
 }
 
 __global__ void scatter_roots_kernel(const void *__restrict__ roots, uint32 root_bytes, uint32 N, uint32 max_per_bucket,
-                                     uint32 *__restrict__ bucket_count, uint32 *__restrict__ overflow_flag,
-                                     uint64 *__restrict__ bucket_storage)
+                                     uint32 key_bits, uint32 hash_bits, uint32 *__restrict__ bucket_count,
+                                     uint32 *__restrict__ overflow_flag, uint64 *__restrict__ bucket_storage)
 {
     const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= N)
         return;
-    uint64 k;
-    if (root_bytes == sizeof(uint32))
-        k = ((const uint32 *)roots)[tid];
-    else
-        k = ((const uint64 *)roots)[tid];
+    const uint64 k = load_key(roots, root_bytes, tid);
     if (k == 0)
         return;
-    const uint32 bucket = compute_bucket(k);
+    const uint64 h = key_hash(k, key_bits);
+    const uint32 bucket = (uint32)(h >> (key_bits - kLog2NumBuckets));
     /* warp-aggregated slots; the threads that returned above have exited, which the
        full-mask intrinsics allow (the reference's form) */
     const uint32 lane = threadIdx.x & 31u;
@@ -164,19 +181,22 @@ __global__ void scatter_roots_kernel(const void *__restrict__ roots, uint32 root
         atomicOr(overflow_flag, 1u);
         return;
     }
-    bucket_storage[(size_t)bucket * max_per_bucket + slot] = k;
+    const uint64 hash = h & ((1ull << hash_bits) - 1ull);
+    bucket_storage[(size_t)bucket * max_per_bucket + slot] = hash | ((uint64)tid << hash_bits);
 }
 
 extern __shared__ uint32 s_hash[];
 
-/* Per bucket, keep only the keys that share a hash with another key, under a new hash
-   each round, until the survivors stop shrinking: equal keys always survive together,
-   so no collision is lost. */
+/* Per bucket, keep only the slots whose hash bits share a hash with another slot's, under
+   a new hash each round, until the survivors stop shrinking: equal keys have equal hash
+   bits, so they always survive together and no collision is lost. The hashes are windows
+   of the hash bits, never of the index above them. Each survivor goes out as its group
+   key (bucket << hash_bits | its hash bits) and its entry's index. */
 __global__ void filter_per_bucket_kernel(const uint32 *__restrict__ bucket_count_in, uint32 max_per_bucket,
                                          uint64 *__restrict__ arr_a, uint64 *__restrict__ arr_b,
-                                         uint64 *__restrict__ candidate_keys, uint32 *__restrict__ candidate_cnt,
-                                         uint32 *__restrict__ candidate_overflow, uint32 candidate_cap,
-                                         uint32 key_bits, uint32 max_tsize_words)
+                                         uint64 *__restrict__ candidate_keys, uint32 *__restrict__ candidate_tids,
+                                         uint32 *__restrict__ candidate_cnt, uint32 *__restrict__ candidate_overflow,
+                                         uint32 candidate_cap, uint32 hash_bits, uint32 max_tsize_words)
 {
     const uint32 bucket = blockIdx.x;
     uint32 cnt = bucket_count_in[bucket];
@@ -192,10 +212,10 @@ __global__ void filter_per_bucket_kernel(const uint32 *__restrict__ bucket_count
     uint32 *T2 = s_hash + max_tsize_words;
     uint32 *T3 = s_hash + 2u * max_tsize_words;
 
-    uint32 ilog2 = compute_capped_ilog2(cnt, key_bits, max_tsize_words);
+    uint32 ilog2 = compute_capped_ilog2(cnt, hash_bits, max_tsize_words);
     uint32 tsize = 1u << (ilog2 - 5u);
     uint32 hash_value2 = (ilog2 >= 32u) ? 0xFFFFFFFFu : ((1u << ilog2) - 1u);
-    uint32 my_shift2 = kLog2NumBuckets;
+    uint32 my_shift2 = 0;
 
     clear_table_parallel(T, tsize);
     clear_table_parallel(T2, tsize);
@@ -216,7 +236,7 @@ __global__ void filter_per_bucket_kernel(const uint32 *__restrict__ bucket_count
     for (int it = 0; it < kMaxFilterIters; it++) {
         const uint32 my_shift = my_shift2;
         const uint32 hash_value = hash_value2;
-        ilog2 = compute_capped_ilog2(cnt, key_bits, max_tsize_words);
+        ilog2 = compute_capped_ilog2(cnt, hash_bits, max_tsize_words);
         tsize = 1u << (ilog2 - 5u);
         uint32 *U, *U2, *U3;
         if ((it & 1) == 0) {
@@ -229,8 +249,8 @@ __global__ void filter_per_bucket_kernel(const uint32 *__restrict__ bucket_count
             U3 = T;
         }
         my_shift2 = my_shift + 6u;
-        if (my_shift2 + ilog2 > key_bits)
-            my_shift2 = kLog2NumBuckets;
+        if (my_shift2 + ilog2 > hash_bits)
+            my_shift2 = 0;
         hash_value2 = (ilog2 >= 32u) ? 0xFFFFFFFFu : ((1u << ilog2) - 1u);
 
         clear_table_parallel(U2, tsize);
@@ -301,206 +321,71 @@ __global__ void filter_per_bucket_kernel(const uint32 *__restrict__ bucket_count
             atomicOr(candidate_overflow, 1u);
         return;
     }
-    for (uint32 j = threadIdx.x; j < cnt; j += kBlockThreads)
-        candidate_keys[base + j] = arr_in[j];
-}
-
-__global__ void dedup_kernel(const uint64 *__restrict__ sorted_keys, uint32 csize, uint64 *__restrict__ dedup_keys,
-                             uint32 *__restrict__ dedup_cnt)
-{
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= csize)
-        return;
-    const uint64 k = sorted_keys[tid];
-    const bool is_first = tid == 0 || sorted_keys[tid - 1] != k;
-    const bool has_neighbor = tid + 1 < csize && sorted_keys[tid + 1] == k;
-    if (is_first && has_neighbor) {
-        const uint32 pos = atomicAdd(dedup_cnt, 1u);
-        dedup_keys[pos] = k;
+    const uint64 hash_mask = (1ull << hash_bits) - 1ull;
+    for (uint32 j = threadIdx.x; j < cnt; j += kBlockThreads) {
+        const uint64 item = arr_in[j];
+        candidate_keys[base + j] = ((uint64)bucket << hash_bits) | (item & hash_mask);
+        candidate_tids[base + j] = (uint32)(item >> hash_bits);
     }
 }
 
-__global__ void count_secondary_kernel(const uint64 *__restrict__ dedup_keys, uint32 csize, uint32 hash_value,
-                                       uint32 *__restrict__ D, uint32 *__restrict__ S)
+/* entry t's special-q index and p, from its position (trans.h): plane entries per offset
+   plane, num_entries per special-q, and p_of_e[e] the p of a special-q's e-th entry */
+__device__ inline void entry_q_p(uint32 t, uint32 num_entries, uint32 plane, const uint32 *__restrict__ p_of_e,
+                                 uint32 &q, uint32 &p)
 {
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= csize)
-        return;
-    const uint64 k = dedup_keys[tid];
-    const uint32 hv = (uint32)(k & hash_value);
-    atomicAdd(&D[hv], 1u);
-    atomicOr(&S[hv >> 5], 1u << (hv & 31u));
+    const uint32 r = t % plane;
+    q = r / num_entries;
+    p = p_of_e[r - q * num_entries];
 }
 
-__global__ void scatter_secondary_kernel(const uint64 *__restrict__ dedup_keys, uint32 csize, uint32 hash_value,
-                                         uint32 *__restrict__ D_pos, uint64 *__restrict__ X)
+/* The survivors, sorted by group key: each run of equal group keys holds the entries of
+   one key or more (more only when hash_bits was cut, or for unequal keys that share every
+   hash bit), and each pair of entries with equal keys, the same special-q and coprime p
+   is a collision, as in msieve's emit (whose p1, p2 came in the match arena's order; here
+   p1 < p2). One thread per run. It also counts, for msieve's statistics, the keys with
+   two entries or more (dedup) and their entries (matched). */
+__global__ void emit_collisions_kernel(const uint64 *__restrict__ keys, const uint32 *__restrict__ tids, uint32 cnt,
+                                       const void *__restrict__ roots, uint32 root_bytes, uint32 num_entries,
+                                       uint32 plane, const uint32 *__restrict__ p_of_e,
+                                       const SpecialQ *__restrict__ q_batch, Found *__restrict__ found_array,
+                                       uint32 found_size, uint32 *__restrict__ dedup_cnt,
+                                       uint32 *__restrict__ match_total)
 {
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= csize)
+    const uint32 i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= cnt)
         return;
-    const uint64 k = dedup_keys[tid];
-    const uint32 hv = (uint32)(k & hash_value);
-    const uint32 slot = atomicAdd(&D_pos[hv], 1u);
-    X[slot] = k;
-}
-
-__device__ inline int find_candidate_slot(uint64 k, uint32 hash_value, const uint32 *__restrict__ S,
-                                          const uint32 *__restrict__ D, const uint64 *__restrict__ X,
-                                          uint32 *slot_out)
-{
-    const uint32 hv = (uint32)(k & hash_value);
-    if ((S[hv >> 5] & (1u << (hv & 31u))) == 0)
-        return 0;
-    const uint32 lo = D[hv], hi = D[hv + 1u];
-    for (uint32 j = lo; j < hi; j++) {
-        if (X[j] == k) {
-            *slot_out = j;
-            return 1;
+    const uint64 g = keys[i];
+    if (i > 0 && keys[i - 1] == g)
+        return;
+    uint32 end = i + 1;
+    while (end < cnt && keys[end] == g)
+        end++;
+    for (uint32 a = i; a + 1 < end; a++) {
+        const uint32 ta = tids[a];
+        const uint64 ka = load_key(roots, root_bytes, ta);
+        uint32 qa, pa;
+        entry_q_p(ta, num_entries, plane, p_of_e, qa, pa);
+        bool first = true; /* a is its key's first entry in the run */
+        for (uint32 b = i; b < a && first; b++)
+            first = load_key(roots, root_bytes, tids[b]) != ka;
+        uint32 same = 1;
+        for (uint32 b = a + 1; b < end; b++) {
+            const uint32 tb = tids[b];
+            if (load_key(roots, root_bytes, tb) != ka)
+                continue;
+            same++;
+            uint32 qb, pb;
+            entry_q_p(tb, num_entries, plane, p_of_e, qb, pb);
+            if (qa == qb && gcd32_generic(pa, pb) == 1u)
+                store_hit_collision(found_array, found_size, min(pa, pb), max(pa, pb), key_root(ka, root_bytes),
+                                    q_batch + qa);
+        }
+        if (first && same > 1u) {
+            atomicAdd(dedup_cnt, 1u);
+            atomicAdd(match_total, same);
         }
     }
-    return 0;
-}
-
-__device__ inline uint64 load_key(const void *roots, uint32 root_bytes, uint32 tid)
-{
-    if (root_bytes == sizeof(uint32))
-        return ((const uint32 *)roots)[tid];
-    return ((const uint64 *)roots)[tid];
-}
-
-__global__ void count_matched_values_kernel(const void *__restrict__ roots, uint32 root_bytes, uint32 N,
-                                            uint32 hash_value, const uint32 *__restrict__ S,
-                                            const uint32 *__restrict__ D, const uint64 *__restrict__ X,
-                                            uint32 dedup_count, uint32 *__restrict__ value_counts,
-                                            uint32 *__restrict__ match_total, uint32 *__restrict__ value_overflow,
-                                            uint32 value_cap)
-{
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= N)
-        return;
-    const uint64 k = load_key(roots, root_bytes, tid);
-    if (k == 0)
-        return;
-    uint32 slot;
-    if (find_candidate_slot(k, hash_value, S, D, X, &slot) && slot < dedup_count) {
-        const uint32 total_pos = atomicAdd(match_total, 1u);
-        atomicAdd(&value_counts[slot], 1u);
-        if (total_pos >= value_cap)
-            atomicOr(value_overflow, 1u);
-    }
-}
-
-__global__ void scatter_matched_values_kernel(const void *__restrict__ roots, const uint32 *__restrict__ values,
-                                              uint32 root_bytes, uint32 N, uint32 hash_value,
-                                              const uint32 *__restrict__ S, const uint32 *__restrict__ D,
-                                              const uint64 *__restrict__ X, uint32 dedup_count,
-                                              uint32 *__restrict__ value_cursor, uint32 *__restrict__ matched_values,
-                                              uint32 value_cap)
-{
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= N)
-        return;
-    const uint64 k = load_key(roots, root_bytes, tid);
-    if (k == 0)
-        return;
-    uint32 slot;
-    if (find_candidate_slot(k, hash_value, S, D, X, &slot) && slot < dedup_count) {
-        const uint32 pos = atomicAdd(&value_cursor[slot], 1u);
-        if (pos < value_cap)
-            matched_values[pos] = values[tid];
-    }
-}
-
-__global__ void count_and_store_matched_values_kernel(const void *__restrict__ roots, const uint32 *__restrict__ values,
-                                                      uint32 root_bytes, uint32 N, uint32 hash_value,
-                                                      const uint32 *__restrict__ S, const uint32 *__restrict__ D,
-                                                      const uint64 *__restrict__ X, uint32 dedup_count,
-                                                      uint32 *__restrict__ value_counts,
-                                                      uint32 *__restrict__ match_total,
-                                                      uint32 *__restrict__ value_overflow,
-                                                      uint32 *__restrict__ matched_values, uint32 value_cap,
-                                                      uint32 arena_width)
-{
-    const uint32 tid = blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= N)
-        return;
-    const uint64 k = load_key(roots, root_bytes, tid);
-    if (k == 0)
-        return;
-    uint32 slot;
-    if (find_candidate_slot(k, hash_value, S, D, X, &slot) && slot < dedup_count) {
-        const uint32 total_pos = atomicAdd(match_total, 1u);
-        const uint32 pos = atomicAdd(&value_counts[slot], 1u);
-        const size_t arena_pos = (size_t)slot * arena_width + pos;
-        if (total_pos >= value_cap)
-            atomicOr(value_overflow, 1u);
-        else if (pos < arena_width && arena_pos < value_cap)
-            matched_values[arena_pos] = values[tid];
-        else
-            atomicOr(value_overflow, 1u);
-    }
-}
-
-__global__ void emit_found_kernel(const uint64 *__restrict__ X, const uint32 *__restrict__ matched_values,
-                                  const uint32 *__restrict__ value_offsets, uint32 dedup_count, uint32 pshift,
-                                  uint32 root_bytes, const SpecialQ *__restrict__ q_batch,
-                                  Found *__restrict__ found_array, uint32 found_size)
-{
-    const uint32 slot = blockIdx.x * blockDim.x + threadIdx.x;
-    if (slot >= dedup_count)
-        return;
-    const uint32 lo = value_offsets[slot], hi = value_offsets[slot + 1u];
-    const uint32 mask = (1u << pshift) - 1u;
-    const int64 root = root_bytes == sizeof(uint32) ? (int64)(int)((uint32)X[slot]) : (int64)X[slot];
-    for (uint32 i = lo; i + 1u < hi; i++) {
-        const uint32 v1 = matched_values[i];
-        const uint32 q1 = v1 >> pshift, p1 = v1 & mask;
-        for (uint32 j = i + 1u; j < hi; j++) {
-            const uint32 v2 = matched_values[j];
-            const uint32 q2 = v2 >> pshift, p2 = v2 & mask;
-            if (q1 == q2 && gcd32_generic(p1, p2) == 1u)
-                store_hit_collision(found_array, found_size, p1, p2, root, q_batch + q1);
-        }
-    }
-}
-
-/* runs before the host has read the flags: after an overflow some arena slots were
-   never written this pass (stale or uninitialized, and their q index can pass the
-   batch), so it emits nothing and leaves the batch to the scan path or the replay */
-__global__ void emit_found_arena_kernel(const uint64 *__restrict__ X, const uint32 *__restrict__ matched_values,
-                                        const uint32 *__restrict__ value_counts,
-                                        const uint32 *__restrict__ value_overflow, uint32 dedup_count,
-                                        uint32 pshift, uint32 root_bytes, const SpecialQ *__restrict__ q_batch,
-                                        Found *__restrict__ found_array, uint32 found_size, uint32 arena_width)
-{
-    const uint32 slot = blockIdx.x * blockDim.x + threadIdx.x;
-    if (slot >= dedup_count || *value_overflow)
-        return;
-    uint32 cnt = value_counts[slot];
-    if (cnt > arena_width)
-        cnt = arena_width;
-    const size_t base = (size_t)slot * arena_width;
-    const uint32 mask = (1u << pshift) - 1u;
-    const int64 root = root_bytes == sizeof(uint32) ? (int64)(int)((uint32)X[slot]) : (int64)X[slot];
-    for (uint32 i = 0; i + 1u < cnt; i++) {
-        const uint32 v1 = matched_values[base + i];
-        const uint32 q1 = v1 >> pshift, p1 = v1 & mask;
-        for (uint32 j = i + 1u; j < cnt; j++) {
-            const uint32 v2 = matched_values[base + j];
-            const uint32 q2 = v2 >> pshift, p2 = v2 & mask;
-            if (q1 == q2 && gcd32_generic(p1, p2) == 1u)
-                store_hit_collision(found_array, found_size, p1, p2, root, q_batch + q1);
-        }
-    }
-}
-
-uint32 host_ilog2(uint32 cnt)
-{
-    if (cnt <= 1)
-        return 5;
-    const uint32 lg = 31u - __builtin_clz(cnt);
-    const uint32 il = lg + 5u;
-    return il < 5u ? 5u : il;
 }
 
 template <typename T> struct DevBuf {
@@ -535,21 +420,21 @@ template <typename T> struct DevBuf {
 };
 
 /* what one engine pass needs grown, if anything */
-enum class EngineStatus { Ok, NeedCandidates, NeedValues };
+enum class EngineStatus { Ok, NeedCandidates };
 
 struct Engine {
     EngineCaps caps;
     int max_optin_smem = 0;
-    uint32 max_n = 0, max_key_bits = 0, max_per_bucket = 0;
-    uint32 cand_cap = 0, value_cap = 0;
+    uint32 max_n = 0, max_per_bucket = 0;
+    uint32 cand_cap = 0;
 
     DevBuf<uint32> bucket_count, flags; /* flags: bucket overflow, candidate count, candidate overflow, dedup
-                                           count, match total, value overflow */
-    DevBuf<uint64> arr_a, arr_b, candidate_keys, sorted_keys, dedup_keys, X;
-    DevBuf<uint32> D, D_scan, D_pos, S, max_bucket, value_counts, value_offsets, value_cursor, matched_values;
-    DevBuf<unsigned char> cub_max, cub_sort, cub_scan_D, cub_scan_values;
-    size_t cub_max_bytes = 0, cub_sort_bytes = 0, cub_scan_D_bytes = 0, cub_scan_values_bytes = 0;
-    uint32 *h = nullptr; /* pinned: [0] max bucket, [1..6] the flags */
+                                           count, match total */
+    DevBuf<uint64> arr_a, arr_b, candidate_keys, sorted_keys;
+    DevBuf<uint32> candidate_tids, sorted_tids, max_bucket;
+    DevBuf<unsigned char> cub_max, cub_sort;
+    size_t cub_max_bytes = 0, cub_sort_bytes = 0;
+    uint32 *h = nullptr; /* pinned: [0] max bucket, [1..5] the flags */
     cudaEvent_t ev_start = nullptr, ev_end = nullptr;
     bool poll_waits = true; /* Stage1GpuOptions::poll_waits */
 
@@ -574,9 +459,9 @@ struct Engine {
         }
     }
 
-    enum { F_BUCKET_OVERFLOW, F_CAND_CNT, F_CAND_OVERFLOW, F_DEDUP_CNT, F_MATCH_TOTAL, F_VALUE_OVERFLOW, F_NUM };
+    enum { F_BUCKET_OVERFLOW, F_CAND_CNT, F_CAND_OVERFLOW, F_DEDUP_CNT, F_MATCH_TOTAL, F_NUM };
 
-    Engine(const EngineCaps &c, bool poll) : caps(c), cand_cap(c.candidates), value_cap(c.values), poll_waits(poll)
+    Engine(const EngineCaps &c, bool poll) : caps(c), cand_cap(c.candidates), poll_waits(poll)
     {
         try {
             init();
@@ -622,36 +507,23 @@ struct Engine {
             S1_CHECK(cudaFuncSetAttribute(filter_per_bucket_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
                                           max_optin_smem));
         alloc_candidates();
-        alloc_values();
-        D.reserve(kMaxDSize);
-        D_scan.reserve(kMaxDSize);
-        D_pos.reserve(kMaxDSize);
-        S.reserve(kMaxSSize);
         bucket_count.reserve(kNumBuckets);
         cub::DeviceReduce::Max(nullptr, cub_max_bytes, bucket_count.p, max_bucket.p, (int)kNumBuckets);
         cub_max.reserve(cub_max_bytes);
-        cub::DeviceScan::ExclusiveSum(nullptr, cub_scan_D_bytes, D.p, D_scan.p, (int)kMaxDSize);
-        cub_scan_D.reserve(cub_scan_D_bytes);
     }
 
     void alloc_candidates()
     {
         candidate_keys.reserve(cand_cap);
         sorted_keys.reserve(cand_cap);
-        dedup_keys.reserve(cand_cap);
-        X.reserve(cand_cap);
-        value_counts.reserve((size_t)cand_cap + 1);
-        value_offsets.reserve((size_t)cand_cap + 1);
-        value_cursor.reserve((size_t)cand_cap + 1);
+        candidate_tids.reserve(cand_cap);
+        sorted_tids.reserve(cand_cap);
         size_t bytes = 0;
-        cub::DeviceRadixSort::SortKeys(nullptr, bytes, candidate_keys.p, sorted_keys.p, (int)cand_cap);
+        cub::DeviceRadixSort::SortPairs(nullptr, bytes, candidate_keys.p, sorted_keys.p, candidate_tids.p,
+                                        sorted_tids.p, (int)cand_cap);
         cub_sort.reserve(bytes);
         cub_sort_bytes = bytes;
-        cub::DeviceScan::ExclusiveSum(nullptr, bytes, value_counts.p, value_offsets.p, (int)(cand_cap + 1));
-        cub_scan_values.reserve(bytes);
-        cub_scan_values_bytes = bytes;
     }
-    void alloc_values() { matched_values.reserve(value_cap); }
 
     /* msieve's first per-bucket capacity for n entries: the mean and six sigma */
     static uint32 bucket_estimate(uint32 n)
@@ -663,12 +535,11 @@ struct Engine {
     /* the bucket arrays' bytes for n entries at that capacity */
     static size_t bucket_bytes(uint32 n) { return 2 * (size_t)kNumBuckets * bucket_estimate(n) * sizeof(uint64); }
 
-    void ensure_buckets(uint32 n, uint32 key_bits, uint32 min_per_bucket)
+    void ensure_buckets(uint32 n, uint32 min_per_bucket)
     {
-        if (n <= max_n && key_bits <= max_key_bits && min_per_bucket <= max_per_bucket)
+        if (n <= max_n && min_per_bucket <= max_per_bucket)
             return;
         max_n = n > max_n ? n : max_n;
-        max_key_bits = key_bits > max_key_bits ? key_bits : max_key_bits;
         uint32 min_bucket = min_per_bucket > max_per_bucket ? min_per_bucket : max_per_bucket;
         uint32 est = bucket_estimate(max_n);
         if (caps.bucket_start && min_bucket == 0)
@@ -689,25 +560,43 @@ struct Engine {
         wait(stream);
     }
 
-    /* one pass over the batch's n entries (keys_in: 32- or 64-bit roots, data_in: the
-       (q << shift | p) values); hits go to found (found_size slots, counter included,
-       which the caller cleared). On Ok, read_back has run: stage[0].p1 is the hit count
-       and stage[1..] the first min(count, stage_n) hits, and ev_end is complete. */
-    EngineStatus run(const void *keys_in, const uint32 *data_in, uint32 n, uint32 key_bits, uint32 root_bytes,
-                     uint32 shift, const SpecialQ *q_batch, Found *found, uint32 found_size, Found *stage,
-                     uint32 stage_n, cudaStream_t stream, BatchStats &st)
+    /* One pass over the batch's n entries: keys_in holds their 32- or 64-bit roots in the
+       transform's layout (trans.h: plane entries per offset plane, num_entries per
+       special-q), and p_of_e the p of each of a special-q's num_entries entries. Hits go
+       to found (found_size slots, counter included, which the caller cleared). On Ok,
+       read_back has run: stage[0].p1 is the hit count and stage[1..] the first
+       min(count, stage_n) hits, and ev_end is complete. Three waits: the bucket maximum,
+       the candidate count, the end. */
+    EngineStatus run(const void *keys_in, uint32 n, uint32 key_bits, uint32 root_bytes, uint32 num_entries,
+                     uint32 plane, const uint32 *p_of_e, const SpecialQ *q_batch, Found *found, uint32 found_size,
+                     Found *stage, uint32 stage_n, cudaStream_t stream, BatchStats &st)
     {
         const dim3 block256(256);
         const dim3 scatter_grid((n + 255u) / 256u);
         uint32 *fl = flags.p;
 
-        ensure_buckets(n, key_bits, 0);
+        /* the slot: h's low hash_bits bits, then the entry's index (keys are 64 bits at
+           most, whatever key_bits says) */
+        if (key_bits > 64u)
+            key_bits = 64u;
+        const uint32 tid_bits = n > 1u ? 32u - (uint32)__builtin_clz(n - 1u) : 1u;
+        uint32 hash_bits = key_bits - kLog2NumBuckets;
+        uint32 hash_room = 64u - tid_bits;
+        if (caps.hash_bits_max && caps.hash_bits_max < hash_room)
+            hash_room = caps.hash_bits_max;
+        if (hash_bits > hash_room) {
+            /* the filter has fewer bits, so more survivors; the emit compares keys */
+            hash_bits = hash_room;
+            st.hash_cuts++;
+        }
+
+        ensure_buckets(n, 0);
         for (;;) {
             S1_CHECK(cudaMemsetAsync(bucket_count.p, 0, kNumBuckets * sizeof(uint32), stream));
             S1_CHECK(cudaMemsetAsync(fl, 0, F_NUM * sizeof(uint32), stream));
             scatter_roots_kernel<<<scatter_grid, block256, 0, stream>>>(keys_in, root_bytes, n, max_per_bucket,
-                                                                         bucket_count.p, fl + F_BUCKET_OVERFLOW,
-                                                                         arr_a.p);
+                                                                         key_bits, hash_bits, bucket_count.p,
+                                                                         fl + F_BUCKET_OVERFLOW, arr_a.p);
             S1_CHECK(cudaGetLastError());
             S1_CHECK(cub::DeviceReduce::Max(cub_max.p, cub_max_bytes, bucket_count.p, max_bucket.p,
                                             (int)kNumBuckets, stream));
@@ -720,15 +609,14 @@ struct Engine {
             if (observed <= max_per_bucket)
                 observed = max_per_bucket + 1u;
             st.bucket_grows++;
-            ensure_buckets(n, key_bits, observed + observed / 4u + 64u);
+            ensure_buckets(n, observed + observed / 4u + 64u);
         }
         st.bucket_max = h[0];
 
         uint32 max_bucket_for_hash = h[0] ? h[0] : 1;
         uint32 ilog2 = (31u - __builtin_clz(max_bucket_for_hash)) + 5u;
-        const uint32 hash_bits_avail = key_bits - kLog2NumBuckets;
-        if (ilog2 > hash_bits_avail)
-            ilog2 = hash_bits_avail;
+        if (ilog2 > hash_bits)
+            ilog2 = hash_bits;
         uint32 max_tsize_words = 1u << (ilog2 - 5u);
         uint32 max_words = max_optin_smem > 0 ? (uint32)max_optin_smem / (3u * (uint32)sizeof(uint32)) : 0;
         if (caps.hash_words_max && (max_words == 0 || caps.hash_words_max < max_words))
@@ -744,8 +632,8 @@ struct Engine {
         }
         const size_t hash_bytes = 3u * max_tsize_words * sizeof(uint32);
         filter_per_bucket_kernel<<<kNumBuckets, kBlockThreads, hash_bytes, stream>>>(
-            bucket_count.p, max_per_bucket, arr_a.p, arr_b.p, candidate_keys.p, fl + F_CAND_CNT,
-            fl + F_CAND_OVERFLOW, cand_cap, key_bits, max_tsize_words);
+            bucket_count.p, max_per_bucket, arr_a.p, arr_b.p, candidate_keys.p, candidate_tids.p, fl + F_CAND_CNT,
+            fl + F_CAND_OVERFLOW, cand_cap, hash_bits, max_tsize_words);
         S1_CHECK(cudaGetLastError());
         S1_CHECK(cudaMemcpyAsync(h + 1, fl, F_NUM * sizeof(uint32), cudaMemcpyDeviceToHost, stream));
         wait(stream);
@@ -762,101 +650,18 @@ struct Engine {
             return EngineStatus::Ok;
         }
 
-        S1_CHECK(cub::DeviceRadixSort::SortKeys(cub_sort.p, cub_sort_bytes, candidate_keys.p, sorted_keys.p,
-                                                (int)cand_cnt, 0, (int)(sizeof(uint64) * 8), stream));
-        const dim3 dedup_grid((cand_cnt + 255u) / 256u);
-        dedup_kernel<<<dedup_grid, block256, 0, stream>>>(sorted_keys.p, cand_cnt, dedup_keys.p, fl + F_DEDUP_CNT);
-        S1_CHECK(cudaGetLastError());
-        S1_CHECK(cudaMemcpyAsync(h + 1 + F_DEDUP_CNT, fl + F_DEDUP_CNT, sizeof(uint32), cudaMemcpyDeviceToHost,
-                                 stream));
-        wait(stream);
-        const uint32 dedup_cnt = h[1 + F_DEDUP_CNT];
-        st.dedup = dedup_cnt;
-        if (dedup_cnt == 0) {
-            read_back(found, stage, stage_n, stream);
-            return EngineStatus::Ok;
-        }
-
-        uint32 c_ilog2 = host_ilog2(dedup_cnt + 1u);
-        if (c_ilog2 > kMaxCIlog2)
-            c_ilog2 = kMaxCIlog2;
-        const uint32 hash_value = (1u << c_ilog2) - 1u;
-        const uint32 dsize = (1u << c_ilog2) + 1u;
-        const uint32 ssize = (1u << c_ilog2) / 32u + 1u;
-        S1_CHECK(cudaMemsetAsync(D.p, 0, dsize * sizeof(uint32), stream));
-        S1_CHECK(cudaMemsetAsync(S.p, 0, ssize * sizeof(uint32), stream));
-        const dim3 dcount_grid((dedup_cnt + 255u) / 256u);
-        count_secondary_kernel<<<dcount_grid, block256, 0, stream>>>(dedup_keys.p, dedup_cnt, hash_value, D.p, S.p);
-        S1_CHECK(cudaGetLastError());
-        S1_CHECK(cub::DeviceScan::ExclusiveSum(cub_scan_D.p, cub_scan_D_bytes, D.p, D_scan.p, (int)dsize, stream));
-        S1_CHECK(cudaMemcpyAsync(D_pos.p, D_scan.p, dsize * sizeof(uint32), cudaMemcpyDeviceToDevice, stream));
-        scatter_secondary_kernel<<<dcount_grid, block256, 0, stream>>>(dedup_keys.p, dedup_cnt, hash_value, D_pos.p,
-                                                                        X.p);
-        S1_CHECK(cudaGetLastError());
-
-        S1_CHECK(cudaMemsetAsync(value_counts.p, 0, ((size_t)dedup_cnt + 1u) * sizeof(uint32), stream));
-        const dim3 scan_grid((n + 255u) / 256u);
-        const bool use_arena = dedup_cnt <= value_cap / caps.arena_width;
-        if (use_arena) {
-            /* the arena's hits are emitted before the host has seen the match count, and
-               read back with it; when the arena overflowed the emit kernel stops (it reads
-               the flag), and the scan path below emits them all (or the pass is redone
-               with more room) */
-            count_and_store_matched_values_kernel<<<scan_grid, block256, 0, stream>>>(
-                keys_in, data_in, root_bytes, n, hash_value, S.p, D_scan.p, X.p, dedup_cnt, value_counts.p,
-                fl + F_MATCH_TOTAL, fl + F_VALUE_OVERFLOW, matched_values.p, value_cap, caps.arena_width);
-            S1_CHECK(cudaGetLastError());
-            emit_found_arena_kernel<<<dcount_grid, block256, 0, stream>>>(
-                X.p, matched_values.p, value_counts.p, fl + F_VALUE_OVERFLOW, dedup_cnt, shift, root_bytes, q_batch,
-                found, found_size, caps.arena_width);
-            S1_CHECK(cudaGetLastError());
-            read_back(found, stage, stage_n, stream);
-            const uint32 match_total = h[1 + F_MATCH_TOTAL];
-            st.matched = match_total;
-            if (match_total > value_cap) {
-                value_cap = match_total + match_total / 4 + 1024;
-                alloc_values();
-                st.value_grows++;
-                return EngineStatus::NeedValues;
-            }
-            if (!h[1 + F_VALUE_OVERFLOW])
-                return EngineStatus::Ok;
-            st.arena_fallbacks++;
-            S1_CHECK(cudaMemsetAsync(found, 0, sizeof(Found), stream));
-        } else {
-            count_matched_values_kernel<<<scan_grid, block256, 0, stream>>>(
-                keys_in, root_bytes, n, hash_value, S.p, D_scan.p, X.p, dedup_cnt, value_counts.p,
-                fl + F_MATCH_TOTAL, fl + F_VALUE_OVERFLOW, value_cap);
-            S1_CHECK(cudaGetLastError());
-            S1_CHECK(cudaMemcpyAsync(h + 1 + F_MATCH_TOTAL, fl + F_MATCH_TOTAL, 2 * sizeof(uint32),
-                                     cudaMemcpyDeviceToHost, stream));
-            wait(stream);
-            const uint32 match_total = h[1 + F_MATCH_TOTAL];
-            st.matched = match_total;
-            if (h[1 + F_VALUE_OVERFLOW] || match_total > value_cap) {
-                value_cap = match_total + match_total / 4 + 1024;
-                alloc_values();
-                st.value_grows++;
-                return EngineStatus::NeedValues;
-            }
-            if (match_total == 0) {
-                read_back(found, stage, stage_n, stream);
-                return EngineStatus::Ok;
-            }
-        }
-        S1_CHECK(cub::DeviceScan::ExclusiveSum(cub_scan_values.p, cub_scan_values_bytes, value_counts.p,
-                                               value_offsets.p, (int)(dedup_cnt + 1u), stream));
-        S1_CHECK(cudaMemcpyAsync(value_cursor.p, value_offsets.p, dedup_cnt * sizeof(uint32),
-                                 cudaMemcpyDeviceToDevice, stream));
-        scatter_matched_values_kernel<<<scan_grid, block256, 0, stream>>>(keys_in, data_in, root_bytes, n,
-                                                                           hash_value, S.p, D_scan.p, X.p, dedup_cnt,
-                                                                           value_cursor.p, matched_values.p,
-                                                                           value_cap);
-        S1_CHECK(cudaGetLastError());
-        emit_found_kernel<<<dcount_grid, block256, 0, stream>>>(X.p, matched_values.p, value_offsets.p, dedup_cnt,
-                                                                 shift, root_bytes, q_batch, found, found_size);
+        /* stable, so a run's entries keep the filter's order; the emit's results don't
+           depend on it */
+        S1_CHECK(cub::DeviceRadixSort::SortPairs(cub_sort.p, cub_sort_bytes, candidate_keys.p, sorted_keys.p,
+                                                 candidate_tids.p, sorted_tids.p, (int)cand_cnt, 0,
+                                                 (int)(hash_bits + kLog2NumBuckets), stream));
+        emit_collisions_kernel<<<(cand_cnt + 255u) / 256u, block256, 0, stream>>>(
+            sorted_keys.p, sorted_tids.p, cand_cnt, keys_in, root_bytes, num_entries, plane, p_of_e, q_batch, found,
+            found_size, fl + F_DEDUP_CNT, fl + F_MATCH_TOTAL);
         S1_CHECK(cudaGetLastError());
         read_back(found, stage, stage_n, stream);
+        st.dedup = h[1 + F_DEDUP_CNT];
+        st.matched = h[1 + F_MATCH_TOTAL];
         return EngineStatus::Ok;
     }
 };
@@ -894,7 +699,6 @@ class PollSlack {
 struct Lane {
     Engine engine;
     cudaStream_t stream = nullptr;
-    DevBuf<uint32_t> p_array;
     DevBuf<unsigned char> root_array;
     DevBuf<SpecialQ> q;
     DevBuf<Found> found;
@@ -905,7 +709,6 @@ struct Lane {
     {
         try {
             S1_CHECK(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
-            p_array.reserve(lane_entries(o));
             root_array.reserve(lane_root_bytes(o));
             found.reserve(found_size);
             S1_CHECK(cudaMallocHost((void **)&stage, (1 + kStageHits) * sizeof(Found)));
@@ -951,15 +754,14 @@ class GpuBackend : public CollisionBackend {
            case another process freed memory in between) and its bucket arrays at
            msieve's estimate for the largest batch, leaving a sixteenth of the card. The
            sixteenth is also what a lane can grow into: at the default capacities the
-           C194 and C157 goldens grow nothing (a batch's candidates and matches are under
-           1/700 of the 2^22 caps). */
+           C194 and C157 goldens grow nothing (a batch's candidates are under 1/700 of
+           the 2^22 cap). */
         size_t free0 = 0, free1 = 0, total = 0;
         S1_CHECK(cudaMemGetInfo(&free0, &total));
         lanes_.push_back(std::make_unique<Lane>(o));
         S1_CHECK(cudaMemGetInfo(&free1, &total));
         const size_t buckets = Engine::bucket_bytes((uint32)lane_entries(o));
-        const size_t fixed = std::max<size_t>(free0 > free1 ? free0 - free1 : 0,
-                                              lane_entries(o) * sizeof(uint32_t) + lane_root_bytes(o));
+        const size_t fixed = std::max<size_t>(free0 > free1 ? free0 - free1 : 0, lane_root_bytes(o));
         const size_t per_lane = fixed + buckets;
         size_t avail = free1 > buckets + total / 16 ? free1 - buckets - total / 16 : 0;
         while (lanes_.size() < (o.lanes ? o.lanes : 1) && avail >= per_lane) {
@@ -1003,7 +805,20 @@ class GpuBackend : public CollisionBackend {
                 S1_CHECK(cudaMemcpyAsync(d.roots.p, d.host32.data(), nr * 4, cudaMemcpyHostToDevice, stream));
             }
         }
-        /* every lane reads them: done before any batch is launched */
+        /* the p of each of a special-q's entries, in the transform's layout (trans.h): by
+           group, then root, then p */
+        std::vector<uint32_t> p_of_e;
+        p_of_e.reserve(num_entries);
+        for (const PGroup *g : groups)
+            for (uint32_t m = 0; m < g->num_roots; m++)
+                p_of_e.insert(p_of_e.end(), g->p.begin(), g->p.end());
+        if (p_of_e.size() != num_entries)
+            throw std::logic_error("stage 1 GPU: the groups' entries aren't num_entries");
+        p_of_e_.reserve(num_entries);
+        S1_CHECK(cudaMemcpyAsync(p_of_e_.p, p_of_e.data(), num_entries * sizeof(uint32_t), cudaMemcpyHostToDevice,
+                                 stream));
+        /* every lane reads them: done before any batch is launched (and before p_of_e
+           goes) */
         S1_CHECK(cudaStreamSynchronize(stream));
     }
 
@@ -1043,22 +858,18 @@ class GpuBackend : public CollisionBackend {
                 size_x -= warp_size_;
             }
             const dim3 grid(blocks_x, blocks_y), block(size_x);
-            uint32_t *p_out = L.p_array.p + j;
             if (variant == 2)
                 k_trans_pp64_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots,
-                                                             p_out, (int64_t *)L.root_array.p + j, L.q.p,
-                                                             b.num_specialq, size_y, num_entries_, b.shift,
-                                                             b.num_aprog_vals);
+                                                             (int64_t *)L.root_array.p + j, L.q.p, b.num_specialq,
+                                                             size_y, num_entries_, b.num_aprog_vals);
             else if (variant == 1)
                 k_trans_pp32_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                             p_out, (uint64_t *)L.root_array.p + j, L.q.p,
-                                                             b.num_specialq, size_y, num_entries_, b.shift,
-                                                             b.num_aprog_vals);
+                                                             (uint64_t *)L.root_array.p + j, L.q.p, b.num_specialq,
+                                                             size_y, num_entries_, b.num_aprog_vals);
             else
                 k_trans_pp32_r32<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                             p_out, (uint32_t *)L.root_array.p + j, L.q.p,
-                                                             b.num_specialq, size_y, num_entries_, b.shift,
-                                                             b.num_aprog_vals);
+                                                             (uint32_t *)L.root_array.p + j, L.q.p, b.num_specialq,
+                                                             size_y, num_entries_, b.num_aprog_vals);
             S1_CHECK(cudaGetLastError());
             j += g.num_p * g.num_roots;
         }
@@ -1069,13 +880,13 @@ class GpuBackend : public CollisionBackend {
             S1_CHECK(cudaMemsetAsync(L.found.p, 0, sizeof(Found), stream));
             BatchStats pass;
             const uint32_t stage_n = std::min(kStageHits, L.found_size - 1);
-            const EngineStatus s = engine.run(L.root_array.p, L.p_array.p, n, b.key_bits, root_bytes, b.shift, L.q.p,
-                                              L.found.p, L.found_size, L.stage, stage_n, stream, pass);
+            const EngineStatus s = engine.run(L.root_array.p, n, b.key_bits, root_bytes, num_entries_,
+                                              b.num_specialq * num_entries_, p_of_e_.p, L.q.p, L.found.p,
+                                              L.found_size, L.stage, stage_n, stream, pass);
             st.bucket_grows += pass.bucket_grows;
             st.candidate_grows += pass.candidate_grows;
-            st.value_grows += pass.value_grows;
             st.hash_caps = pass.hash_caps;
-            st.arena_fallbacks = pass.arena_fallbacks;
+            st.hash_cuts = pass.hash_cuts;
             st.candidates = pass.candidates;
             st.dedup = pass.dedup;
             st.matched = pass.matched;
@@ -1122,6 +933,7 @@ class GpuBackend : public CollisionBackend {
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
     std::vector<DevGroup> dev_groups_; /* the coefficient's progressions, read by every lane */
+    DevBuf<uint32_t> p_of_e_;          /* and the p of each of a special-q's entries */
     std::vector<std::unique_ptr<Lane>> lanes_;
     size_t lane_mb_ = 0;
 };

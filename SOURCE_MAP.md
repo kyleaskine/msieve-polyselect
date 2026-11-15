@@ -205,6 +205,21 @@ Ported in M5 (2026-11-13) to `src/stage1/`:
   found count, the end event, the hits) are one, which also carries the arena path's
   match count: the arena hits are emitted before the host has seen it, the emit kernel
   stopping on the device if the arena overflowed, and the scan path then emits them.
+- Changed in M9 (2026-11-15), the hits unchanged: the engine after the filter is this
+  project's, the packed slots (`measurements/20261115_option_b/`; 14.8% off a C194
+  slice's bound). msieve-s's bucket slot held the key, and after the filter it sorted
+  and deduplicated the surviving keys, hashed them again, rescanned all n entries
+  (`count_and_store_matched_values_kernel`, or the count and scatter kernels of the scan
+  path) to collect their values into a match arena, and emitted from it. Here the bucket
+  is the top 14 bits of a bijection h of the key, and the slot holds h's low bits with
+  the entry's index above them. The survivors are sorted by (bucket, those bits) and
+  emitted directly: q and p from the entry's position (a per-coefficient table of each
+  entry's p), the key from the root array. The transform no longer writes the values
+  (`trans.h`'s `kValues`, which the host reference keeps; without them pp32_r64's
+  scratch moves from the value array to the root array). Gone: the dedup, the
+  secondary hash, the rescan, the match arena, the value buffer and its replays, and a
+  wait per batch (three remain). msieve's dedup and matched counters are counted by the
+  emit, with the same meaning.
 
 Kernel history worth reading before touching stage 1:
 - `POLYSELECT_OPTIMIZATION_NOTES.md`: the kernel table at coeff 420 (trans 37%,

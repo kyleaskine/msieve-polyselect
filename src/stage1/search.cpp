@@ -101,7 +101,7 @@ class HostBackend : public CollisionBackend {
                 stats.dedup++;
                 stats.matched += hi - lo;
                 const uint64_t k = kv[lo].first;
-                const int64_t root = root_bytes == 4 ? (int64_t)(int32_t)(uint32_t)k : (int64_t)k;
+                const int64_t root = key_root(k, root_bytes);
                 for (size_t i = lo; i + 1 < hi; i++) {
                     for (size_t j = i + 1; j < hi; j++) {
                         const uint32_t v1 = kv[i].second, v2 = kv[j].second;
@@ -440,10 +440,9 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         out.engine.bucket_max = std::max(out.engine.bucket_max, bs.bucket_max);
         out.engine.bucket_grows += bs.bucket_grows;
         out.engine.candidate_grows += bs.candidate_grows;
-        out.engine.value_grows += bs.value_grows;
         out.engine.found_grows += bs.found_grows;
         out.engine.hash_caps += bs.hash_caps;
-        out.engine.arena_fallbacks += bs.arena_fallbacks;
+        out.engine.hash_cuts += bs.hash_cuts;
         out.engine.engine_ms += bs.engine_ms;
         out.found += found.size();
         out.found_peak = std::max<uint64_t>(out.found_peak, found.size());

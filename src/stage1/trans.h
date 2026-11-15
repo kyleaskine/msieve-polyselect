@@ -285,12 +285,28 @@ PS_HD uint64_t montmul64_r(uint64_t n, uint32_t w)
     return montmul64(res, res, n, w);
 }
 
+/* the signed root a key stands for: the engine reads 32-bit roots zero-extended, and
+   this sign-extends them back */
+PS_HD int64_t key_root(uint64_t k, uint32_t root_bytes)
+{
+    return root_bytes == 4 ? (int64_t)(int32_t)(uint32_t)k : (int64_t)k;
+}
+
 /* ---- the transform, one thread ----------------------------------------------------
    p_offset: blockIdx.x * blockDim.x + threadIdx.x; tile: blockIdx.y. The output
    pointers are the group's base in the batch arrays. As in msieve, the thread first
    writes each special-q's running product of q^2 mod p^2 into the root array (the p
-   array for pp32_r64), as scratch it reads back while walking down. */
+   array for pp32_r64, when it writes values), as scratch it reads back while walking
+   down.
 
+   The entry for root m of the group's p_offset-th p, special-q i and offset plane n is
+   at n * num_entries * num_specialq + i * num_entries + (the group's base) + m * num_p
+   + p_offset. kValues: also write each entry's value, (i << shift) | p, into p_out. The
+   host reference reads the values; the GPU engine leaves them out and takes i and p
+   from the entry's position instead (stage1_gpu.cu), so it passes no p_out and no
+   shift. */
+
+template <bool kValues = true>
 PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint32_t *roots_out,
                           const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
@@ -387,13 +403,13 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
                 if (num_aprog_vals == 1) {
                     if (newroot > pp / 2)
                         newroot -= pp;
-                    p_out[j] = (q << shift) | p;
+                    if constexpr (kValues) p_out[j] = (q << shift) | p;
                     roots_out[j] = newroot;
                 } else {
                     uint32_t r = j;
                     newroot -= pp * (num_aprog_vals / 2);
                     for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                        p_out[r] = (q << shift) | p;
+                        if constexpr (kValues) p_out[r] = (q << shift) | p;
                         roots_out[r] = newroot;
                         r += aprog_stride;
                         newroot += pp;
@@ -418,13 +434,13 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             if (num_aprog_vals == 1) {
                 if (newroot > pp / 2)
                     newroot -= pp;
-                p_out[j] = (q << shift) | p;
+                if constexpr (kValues) p_out[j] = (q << shift) | p;
                 roots_out[j] = newroot;
             } else {
                 uint32_t r = j;
                 newroot -= pp * (num_aprog_vals / 2);
                 for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                    p_out[r] = (q << shift) | p;
+                    if constexpr (kValues) p_out[r] = (q << shift) | p;
                     roots_out[r] = newroot;
                     r += aprog_stride;
                     newroot += pp;
@@ -436,6 +452,20 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     }
 }
 
+/* pp32_r64's scratch for the running products: msieve's p_out; without the values, the
+   root array's slot for the first root, where the other two kernels keep theirs (so the
+   GPU's transform needs no p_out at all). Either way a row's scratch is read before the
+   walk down writes that row's roots. */
+#define S1_PP32R64_SCRATCH_SET(off, v)                                                                          \
+    do {                                                                                                       \
+        if constexpr (kValues)                                                                                 \
+            p_out[off] = (v);                                                                                  \
+        else                                                                                                   \
+            roots_out[off] = (v);                                                                              \
+    } while (0)
+#define S1_PP32R64_SCRATCH(off) (kValues ? p_out[off] : (uint32_t)roots_out[off])
+
+template <bool kValues = true>
 PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint64_t *roots_out,
                           const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
@@ -470,7 +500,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             if (gcd == 1)
                 j = qq_prod = (uint32_t)(curr_q->pp % pp);
         }
-        p_out[qq_prod_offset] = j;
+        S1_PP32R64_SCRATCH_SET(qq_prod_offset, j);
         if (j == 0 && num_aprog_vals == 1) {
             for (uint32_t mm = 0; mm < num_roots; mm++)
                 roots_out[qq_prod_offset + mm * num_p] = 0;
@@ -490,7 +520,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             else
                 j = 0;
         }
-        p_out[qq_prod_offset] = j;
+        S1_PP32R64_SCRATCH_SET(qq_prod_offset, j);
         if (j == 0 && num_aprog_vals == 1) {
             for (uint32_t mm = 0; mm < num_roots; mm++)
                 roots_out[qq_prod_offset + mm * num_p] = 0;
@@ -504,7 +534,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     qq_prod_offset -= num_entries;
 
     for (i--; i > start_i; i--) {
-        const uint32_t curr_qq_prod = p_out[qq_prod_offset];
+        const uint32_t curr_qq_prod = S1_PP32R64_SCRATCH(qq_prod_offset);
         if (curr_qq_prod > 0)
             break;
         qq_prod_offset -= num_entries;
@@ -515,7 +545,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     q_count = 1;
 
     for (i--; (int32_t)i >= (int32_t)start_i; i--, curr_offset -= num_entries) {
-        const uint32_t curr_qq_prod = p_out[curr_offset];
+        const uint32_t curr_qq_prod = S1_PP32R64_SCRATCH(curr_offset);
         if (curr_qq_prod == 0) {
             continue;
         } else if (curr_qq_prod == qq_prod) {
@@ -532,14 +562,14 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
                 if (num_aprog_vals == 1) {
                     if (newroot > pp / 2)
                         newroot -= pp;
-                    p_out[j] = (q << shift) | p;
+                    if constexpr (kValues) p_out[j] = (q << shift) | p;
                     roots_out[j] = newroot;
                 } else {
                     uint64_t newroot64 = newroot;
                     uint32_t r = j;
                     newroot64 -= (uint64_t)pp * (num_aprog_vals / 2);
                     for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                        p_out[r] = (q << shift) | p;
+                        if constexpr (kValues) p_out[r] = (q << shift) | p;
                         roots_out[r] = newroot64;
                         r += aprog_stride;
                         newroot64 += pp;
@@ -564,14 +594,14 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             if (num_aprog_vals == 1) {
                 if (newroot > pp / 2)
                     newroot -= pp;
-                p_out[j] = (q << shift) | p;
+                if constexpr (kValues) p_out[j] = (q << shift) | p;
                 roots_out[j] = newroot;
             } else {
                 uint64_t newroot64 = newroot;
                 uint32_t r = j;
                 newroot64 -= (uint64_t)pp * (num_aprog_vals / 2);
                 for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                    p_out[r] = (q << shift) | p;
+                    if constexpr (kValues) p_out[r] = (q << shift) | p;
                     roots_out[r] = newroot64;
                     r += aprog_stride;
                     newroot64 += pp;
@@ -583,6 +613,10 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     }
 }
 
+#undef S1_PP32R64_SCRATCH_SET
+#undef S1_PP32R64_SCRATCH
+
+template <bool kValues = true>
 PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint64_t *start_roots, uint32_t num_roots, uint32_t *p_out, int64_t *roots_out,
                           const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
@@ -682,13 +716,13 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
                 if (num_aprog_vals == 1) {
                     if (newroot > pp / 2)
                         newroot -= pp;
-                    p_out[j] = (q << shift) | p;
+                    if constexpr (kValues) p_out[j] = (q << shift) | p;
                     roots_out[j] = (int64_t)newroot;
                 } else {
                     uint32_t r = j;
                     newroot -= pp * (num_aprog_vals / 2);
                     for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                        p_out[r] = (q << shift) | p;
+                        if constexpr (kValues) p_out[r] = (q << shift) | p;
                         roots_out[r] = (int64_t)newroot;
                         r += aprog_stride;
                         newroot += pp;
@@ -713,13 +747,13 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             if (num_aprog_vals == 1) {
                 if (newroot > pp / 2)
                     newroot -= pp;
-                p_out[j] = (q << shift) | p;
+                if constexpr (kValues) p_out[j] = (q << shift) | p;
                 roots_out[j] = (int64_t)newroot;
             } else {
                 uint32_t r = j;
                 newroot -= pp * (num_aprog_vals / 2);
                 for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                    p_out[r] = (q << shift) | p;
+                    if constexpr (kValues) p_out[r] = (q << shift) | p;
                     roots_out[r] = (int64_t)newroot;
                     r += aprog_stride;
                     newroot += pp;

@@ -104,11 +104,18 @@ Read these first:
   `src/stage1` (GPU stage 1, ported from msieve and msieve-s: the
   prime sieve, root finder and progression factory, the a_d sequence, the
   per-coefficient search with its collision backend, the transform kernels
-  and Gerbicz engine in `stage1_gpu.cu`, the exact host reference, and `hitlog.h`).
+  and collision engine in `stage1_gpu.cu`, the exact host reference, and `hitlog.h`).
   A coefficient's batches run on lanes (`--lanes`, default 2): each lane has its own
   stream, buffers and thread, so one lane's syncs leave the GPU to the other. Under
   WSL2 a blocking sync spins a core in system time and leaves the GPU idle about 60 µs
-  (`measurements/20261114_stage1_gaps/`).
+  (`measurements/20261114_stage1_gaps/`). The engine is msieve-s's Gerbicz engine
+  through its filter. After the filter it is this project's packed slots: each slot
+  holds hash bits and the entry's index, so the survivors give their collisions without
+  rescanning the batch (`measurements/20261115_option_b/`). An entry's special-q and p
+  come from its position in the transform's layout (`trans.h`). That layout is also
+  written into `entry_q_p`, `GpuBackend::begin_coefficient`'s table of each entry's p
+  (group, then root, then p) and `run_batch`'s per-group base, so a change to it must
+  change all three. The CPU-reference step of `make gate-stage1` catches a mismatch.
 - The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
   not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
   limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten

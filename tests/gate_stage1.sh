@@ -4,8 +4,10 @@
 #   golden     the canonical hit set of each stage 1 golden (fixtures/stage1/*.json, made
 #              by msieve-s; tools/stage1_golden.sh) against polyselect stage1's, md5
 #   caps       the C157 golden again with --test-caps: tiny starting capacities for the
-#              found array, candidates, value matches, buckets, match arena and filter
-#              hash, so every replay path runs; the hit set must not change
+#              found array, candidates, buckets and filter hash, and fewer hash bits a
+#              slot, so every replay path runs and the emit sees unequal keys in a run;
+#              the hit set must not change, nor (against the golden step's run) msieve's
+#              dedup and matched counts
 #   reference  the GPU against the exact CPU reference on small slices that cover the
 #              three transform kernels (pp32_r32, pp32_r64, pp64_r64) and several
 #              offsets per progression: hits.ms byte for byte
@@ -54,10 +56,15 @@ run_stage1() {
         return 1
     fi
 }
-# the replay counts summed over a run's log: bucket candidate value found hash arena
+# the replay counts summed over a run's log: bucket candidate found, hash caps, hash cuts
 replays() {
-    sed -n 's/.*replays: \([0-9]*\) bucket, \([0-9]*\) candidate, \([0-9]*\) value, \([0-9]*\) found; hash caps \([0-9]*\), arena fallbacks \([0-9]*\).*/\1 \2 \3 \4 \5 \6/p' \
-        "$1/logs/stage1.log" | awk '{ for (i = 1; i <= 6; i++) s[i] += $i } END { print s[1]+0, s[2]+0, s[3]+0, s[4]+0, s[5]+0, s[6]+0 }'
+    sed -n 's/.*replays: \([0-9]*\) bucket, \([0-9]*\) candidate, \([0-9]*\) found; hash caps \([0-9]*\), hash cuts \([0-9]*\).*/\1 \2 \3 \4 \5/p' \
+        "$1/logs/stage1.log" | awk '{ for (i = 1; i <= 5; i++) s[i] += $i } END { print s[1]+0, s[2]+0, s[3]+0, s[4]+0, s[5]+0 }'
+}
+# msieve's dedup and matched counts summed over a run's log
+dedup_matched() {
+    sed -n 's/.* dedup \([0-9]*\) matched \([0-9]*\),.*/\1 \2/p' "$1/logs/stage1.log" |
+        awk '{ d += $1; m += $2 } END { print d+0, m+0 }'
 }
 # the stage1 arguments of a golden: its a_d and audit window from the msieve command
 golden_args() {
@@ -94,10 +101,21 @@ for step in $steps; do
     caps)
         check_golden fixtures/stage1/c157_420.json c157_420_caps --test-caps
         r=$(replays "$work/c157_420_caps")
-        echo "gate_stage1: c157_420_caps: replays (bucket candidate value found), hash caps, arena fallbacks: $r"
+        echo "gate_stage1: c157_420_caps: replays (bucket candidate found), hash caps, hash cuts: $r"
         for c in $r; do
             [ "$c" -gt 0 ] || { echo "gate_stage1: c157_420_caps: a capacity path never ran"; fail=$((fail + 1)); break; }
-        done ;;
+        done
+        if [ -f "$work/c157_420/logs/stage1.log" ]; then
+            want=$(dedup_matched "$work/c157_420") have=$(dedup_matched "$work/c157_420_caps")
+            if [ "$have" = "$want" ]; then
+                echo "gate_stage1: c157_420_caps: dedup and matched as the golden step's run ($have)"
+            else
+                echo "gate_stage1: c157_420_caps: dedup and matched $have, the golden step's run $want"
+                fail=$((fail + 1))
+            fi
+        else
+            echo "gate_stage1: c157_420_caps: no golden step run to compare dedup and matched with"
+        fi ;;
     lanes)
         for spec in 1:block:blocking 3:poll:polling; do
             k=${spec%%:*} w=${spec#*:} w=${w%%:*} say=${spec##*:}

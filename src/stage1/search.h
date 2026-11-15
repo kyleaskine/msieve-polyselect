@@ -55,8 +55,8 @@ struct Batch {
 struct BatchStats {
     uint64_t candidates = 0, dedup = 0, matched = 0;
     uint32_t bucket_max = 0;
-    uint32_t bucket_grows = 0, candidate_grows = 0, value_grows = 0, found_grows = 0;
-    uint32_t hash_caps = 0, arena_fallbacks = 0;
+    uint32_t bucket_grows = 0, candidate_grows = 0, found_grows = 0;
+    uint32_t hash_caps = 0, hash_cuts = 0; /* batches whose filter had a capped table, or fewer hash bits */
     /* the GPU's time from the engine's start to its end on the lane's stream; on several
        lanes the others' work runs in between, so summed over a coefficient's batches it
        is more than the GPU's busy time and can pass the wall time */

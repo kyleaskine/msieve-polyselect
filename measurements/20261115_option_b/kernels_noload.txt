@@ -1,0 +1,22 @@
+window 6.164 s: device busy 5.613 s, idle 0.552 s (8.9%), 25950 gaps
+
+device time by operation (overlaps counted twice):
+     2451.2 ms   39.8%  scatter_roots_kernel
+     2083.8 ms   33.8%  k_trans_pp64_r64
+     1066.2 ms   17.3%  filter_per_bucket_kernel
+        6.5 ms    0.1%  memcpy DtoH
+        1.7 ms    0.0%  memset
+        1.5 ms    0.0%  DeviceReduceKernel
+        1.4 ms    0.0%  DeviceReduceSingleTileKernel
+        0.5 ms    0.0%  memcpy HtoD
+
+idle gaps by (operation before -> operation after):
+      178.7 ms    4866 x    36.7 us  memcpy DtoH -> memcpy DtoH
+      173.6 ms    1621 x   107.1 us  memcpy DtoH -> memcpy HtoD
+      128.9 ms    1622 x    79.4 us  memcpy DtoH -> filter_per_bucket_kernel
+       34.7 ms    1621 x    21.4 us  memcpy HtoD -> k_trans_pp64_r64
+       11.5 ms    3244 x     3.5 us  memset -> memset
+        8.2 ms    3244 x     2.5 us  k_trans_pp64_r64 -> k_trans_pp64_r64
+        4.9 ms    1622 x     3.0 us  filter_per_bucket_kernel -> memcpy DtoH
+        3.1 ms    1622 x     1.9 us  k_trans_pp64_r64 -> memset
+coeff 60060: 0 polys in 7.2 s; 1622 batches, 82715 q roots of 82715, 0 collisions (peak 0 per batch), 0 admitted, 0 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over the norm, 0 expansions failed; engine 3.790 s, candidates 0 dedup 0 matched 0, max bucket 2164; replays: 0 bucket, 0 candidate, 0 value, 0 found; hash caps 0, arena fallbacks 0

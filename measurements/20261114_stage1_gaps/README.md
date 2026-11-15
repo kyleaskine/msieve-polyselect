@@ -170,10 +170,34 @@ review changes cost anything: it isn't evidence that they did, nor that they did
 loads under 9, lanes2 ran 37.6–38.1 s, as in the second A/B (37.11 s). The only
 quiet-load m6 run took 40.24 s, also as before (40.21 s). A quiet rerun is still to do.
 
+### Fourth A/B: the same builds, quiet (`runs_c194_4.tsv`)
+
+The rerun, on 2026-11-15 from 06:04, once the user's msieve linear algebra had ended
+(`../20261115_option_b/run_all.sh`). `ecm -pp1` ran at nice 0; the 1-minute load was
+1.8–2.8. hits.log was identical in all 15 runs (`893056bd…`, 631 hits).
+
+| arm | wall s, mean of 5 | vs m6, paired | the pairs | CPU per run |
+|---|---:|---:|---|---:|
+| m6 | 39.87 (39.68–39.97) | | | 39.6 s |
+| lanes2 (blocking sync) | 37.40 (37.38–37.45) | −2.47 s (−6.2%) | −2.59, −2.23, −2.51, −2.50, −2.50 | 73.0 s |
+| poll2s (the default) | 37.78 (37.75–37.81) | −2.08 s (−5.2%) | −2.22, −1.87, −2.16, −2.09, −2.07 | 18.9 s |
+
+- **The lanes still gain 5–6% with the review fixes**, and each arm's runs are within
+  0.1–0.3 s of each other.
+- **Against the second A/B the gain is 1.5 points smaller**: m6 ran 0.34 s faster than
+  then (40.21 s), and both lanes arms about 0.28 s slower (37.11 and 37.51 s). The two
+  sessions ran under different loads (2.7–4.1 then, 1.8–2.8 now), so this can't tell a
+  cost of the review changes from the machine. Of the four changes only the round-robin
+  assignment plausibly costs anything: a lane can no longer take the next batch when
+  the other lane is slow. Three `prctl` calls a batch come to about 25 ms a run. The
+  question is left open; it is at most 0.3 s (0.8%) of the slice.
+- Polling still costs 1% of the wall time (0.38 s) against blocking sync, for a quarter
+  of the CPU. The default stays.
+
 ## What it means
 
-- Stage 1's lanes are a 6.7% saving on the C194 slice at the default, with the hits
-  unchanged. Over a 64-hour C208 stage 1 that is about 4 hours, more than all of stage
+- Stage 1's lanes are a 6.7% saving on the C194 slice at the default (5.2% in the
+  quiet fourth A/B, after the review fixes), with the hits unchanged. Over a 64-hour C208 stage 1 that is about 4 hours, more than all of stage
   2/3. The live C208's 11.4% idle matched this slice's, so the C208 should gain about
   as much.
 - What remains (3.6% idle at two lanes) is both lanes waiting at once. A third lane

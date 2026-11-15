@@ -186,7 +186,7 @@ check-fixtures:
 	@cd fixtures/large && sha256sum --quiet -c MANIFEST && echo "fixtures/large: all files match MANIFEST"
 
 check-clean-env:
-	@GPU=$(GPU) GATE=$(GATE) RUNS="$(RUNS)" sh tests/clean_env.sh
+	@GPU=$(GPU) GATE="$(GATE)" RUNS="$(RUNS)" sh tests/clean_env.sh
 
 clean:
 	rm -rf $(BUILD)

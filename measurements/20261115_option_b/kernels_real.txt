@@ -1,0 +1,22 @@
+window 6.619 s: device busy 6.011 s, idle 0.609 s (9.2%), 29194 gaps
+
+device time by operation (overlaps counted twice):
+     2712.6 ms   41.0%  scatter_roots_kernel
+     1762.3 ms   26.6%  k_trans_pp64_r64
+     1495.0 ms   22.6%  filter_per_bucket_kernel
+       17.3 ms    0.3%  DeviceRadixSortSingleTileKernel
+       11.9 ms    0.2%  emit_collisions_kernel
+        6.2 ms    0.1%  memcpy DtoH
+        1.7 ms    0.0%  memset
+        1.6 ms    0.0%  DeviceReduceKernel
+
+idle gaps by (operation before -> operation after):
+      182.9 ms    1621 x   112.8 us  memcpy DtoH -> memcpy HtoD
+      136.6 ms    1622 x    84.2 us  memcpy DtoH -> filter_per_bucket_kernel
+      136.2 ms    1622 x    84.0 us  memcpy DtoH -> DeviceRadixSortSingleTileKernel
+       52.3 ms    1622 x    32.3 us  emit_collisions_kernel -> memcpy DtoH
+       30.2 ms    1621 x    18.7 us  memcpy HtoD -> k_trans_pp64_r64
+       22.9 ms    3244 x     7.1 us  memcpy DtoH -> memcpy DtoH
+       12.2 ms    3244 x     3.8 us  memset -> memset
+        9.8 ms    3244 x     3.0 us  k_trans_pp64_r64 -> k_trans_pp64_r64
+coeff 60060: 134 polys in 7.6 s; 1622 batches, 82715 q roots of 82715, 134 collisions (peak 3 per batch), 134 admitted, 134 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over the norm, 0 expansions failed; engine 4.571 s, candidates 1989527 dedup 842789 matched 1904351, max bucket 2368; replays: 0 bucket, 0 candidate, 0 found; hash caps 0
