@@ -195,3 +195,27 @@ driver), while the CPU side's 32 validated polynomials spread over more.
   close to winning.
 - **Not measured:** test sieving (left out at the user's word), and the CPU pipeline's
   wall time (the backups don't record it).
+
+## On the aliquot tracker's scale
+
+The tracker grades submissions on msieve's scale: its bundled skewopt, msieve's MurphyE
+at the best skew. `tracker_scores.sh` (output in `tracker_scores.txt`) scores each
+polyselect winner the same way. Here they are against the tracker's record for the same
+composite (`GET /api/polynomial-records?digits=N`, 2026-11-15) and against the
+regression line of `../20261115_as3366/tracker_fit.py` (local fit, ±15 digits):
+
+| job | tracker record | polyselect (skewopt) | the record is | vs the line |
+|---|---|---|---|---:|
+| C156 (AS2484) | 3.4017e-12 | 3.3228e-12 | msieve -npr #4975 (another hit; 1.45% below polyselect's on the job window) | −8.5% |
+| C166 (AS9336) | 9.2693e-13 | 9.2693e-13 | the same polynomial | +6.5% |
+| C170 (AS1512) | 4.9341e-13 | 4.8290e-13 | msieve -npr #203400 (the second hit; 0.024% below on the window) | −12.4% |
+| C188 (AS660) | 3.8620e-14 | 3.8620e-14 | the same polynomial | −3.6% |
+| C207 | none | 2.4355e-15 | (the tracker's best 207-digit record is 2.1555e-15, another number) | +2.7% |
+| C210 (AS276) | 1.37765e-15 | 1.37765e-15 | polyselect's winner, submitted 2026-11-15 | −3.2% |
+
+- On two jobs the two scales disagree. The user submitted the polynomial msieve's scale
+  ranks higher, by 2.3% (C156) and 2.1% (C170).
+- The job window ranks it 1.45% lower on the C156 and the same (−0.024%) on the C170.
+- Only test sieving can say which scale is right. The C156 pair is a direct test of
+  the window estimate against msieve's MurphyE, beside the C170 pair the plan already
+  lists.

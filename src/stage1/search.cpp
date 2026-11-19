@@ -59,28 +59,12 @@ class HostBackend : public CollisionBackend {
         std::vector<uint32_t> roots32(root_bytes == 4 ? total : 0, 0);
 
         /* one tile covering the batch: the values don't depend on the tiling (each is
-           a canonical residue) */
-        uint32_t base = 0;
-        for (size_t gi = 0; gi < groups_.size(); gi++) {
-            const PGroup *g = groups_[gi];
-            const uint32_t num_p = (uint32_t)g->p.size();
-            for (uint32_t x = 0; x < num_p; x++) {
-                if (pp_is_64_) {
-                    trans_pp64_r64(x, 0, g->p.data(), num_p, g->start_roots.data(), g->num_roots, p_arr.data() + base,
-                                   (int64_t *)roots64.data() + base, b.q, b.num_specialq, b.num_specialq, num_entries_,
-                                   b.shift, b.num_aprog_vals);
-                } else if (root_bytes == 8) {
-                    trans_pp32_r64(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
-                                   p_arr.data() + base, roots64.data() + base, b.q, b.num_specialq, b.num_specialq,
-                                   num_entries_, b.shift, b.num_aprog_vals);
-                } else {
-                    trans_pp32_r32(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
-                                   p_arr.data() + base, roots32.data() + base, b.q, b.num_specialq, b.num_specialq,
-                                   num_entries_, b.shift, b.num_aprog_vals);
-                }
-            }
-            base += num_p * g->num_roots;
-        }
+           a canonical residue); the wide kernels only for a batch with high words, as
+           on the GPU */
+        if (b.q_hi)
+            transform<true>(b, root_bytes, p_arr, roots64, roots32);
+        else
+            transform<false>(b, root_bytes, p_arr, roots64, roots32);
 
         /* the engine's semantics: entries with equal nonzero keys (as the engine reads
            them: 32-bit roots zero-extended) */
@@ -108,8 +92,8 @@ class HostBackend : public CollisionBackend {
                         const uint32_t q1 = v1 >> b.shift, q2 = v2 >> b.shift;
                         const uint32_t p1 = v1 & mask, p2 = v2 & mask;
                         if (q1 == q2 && std::gcd(p1, p2) == 1u) {
-                            const SpecialQ &q = b.q[q1];
-                            out.push_back(Found{p1, p2, q.p, 0, q.root, root});
+                            out.push_back(Found{p1, p2, b.q[q1].p, b.q[q1].root_lo,
+                                                b.q_hi ? b.q_hi[q1].root_hi : 0, root});
                         }
                     }
                 }
@@ -121,6 +105,36 @@ class HostBackend : public CollisionBackend {
     const char *name() const override { return "host"; }
 
   private:
+    template <bool kWide>
+    void transform(const Batch &b, uint32_t root_bytes, std::vector<uint32_t> &p_arr, std::vector<uint64_t> &roots64,
+                   std::vector<uint32_t> &roots32) const
+    {
+        uint32_t base = 0;
+        for (size_t gi = 0; gi < groups_.size(); gi++) {
+            const PGroup *g = groups_[gi];
+            const uint32_t num_p = (uint32_t)g->p.size();
+            for (uint32_t x = 0; x < num_p; x++) {
+                if (pp_is_64_) {
+                    trans_pp64_r64<true, kWide>(x, 0, g->p.data(), num_p, g->start_roots.data(), g->num_roots,
+                                                p_arr.data() + base, (int64_t *)roots64.data() + base, b.q, b.q_hi,
+                                                b.num_specialq, b.num_specialq, num_entries_, b.shift,
+                                                b.num_aprog_vals);
+                } else if (root_bytes == 8) {
+                    trans_pp32_r64<true, kWide>(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
+                                                p_arr.data() + base, roots64.data() + base, b.q, b.q_hi,
+                                                b.num_specialq, b.num_specialq, num_entries_, b.shift,
+                                                b.num_aprog_vals);
+                } else {
+                    trans_pp32_r32<true, kWide>(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
+                                                p_arr.data() + base, roots32.data() + base, b.q, b.q_hi,
+                                                b.num_specialq, b.num_specialq, num_entries_, b.shift,
+                                                b.num_aprog_vals);
+                }
+            }
+            base += num_p * g->num_roots;
+        }
+    }
+
     const unsigned lanes_;
     std::vector<const PGroup *> groups_;
     std::vector<std::vector<uint32_t>> roots32_; /* per group, this coefficient's */
@@ -133,6 +147,7 @@ class HostBackend : public CollisionBackend {
 /* one batch: its special-q (a copy, since the queue moves on), what the backend found */
 struct Job {
     std::vector<SpecialQ> q;
+    std::vector<SpecialQHi> q_hi; /* empty unless the batch has high words */
     Batch b;
     std::vector<Found> found;
     BatchStats stats;
@@ -250,9 +265,13 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
     t = sqrt(0.5 / target);
     p_max = to_u32((double)p_max < t ? (double)p_max : t);
     t = c.p_size_max / p_max / p_max;
-    r.special_q_max = to_u32((double)kMaxSpecialQ < t ? (double)kMaxSpecialQ : t);
+    /* msieve's MIN(MAX_SPECIAL_Q, t); and the formula's bound t itself, which a window
+       above 2^32 - 1 may reach (this project's) */
+    const double q_clamp = (double)kMaxSpecialQ;
+    r.special_q_max = (uint64_t)(int64_t)(q_clamp < t ? q_clamp : t);
     if (r.special_q_max < 1)
         r.special_q_max = 1;
+    r.q_formula = !(t < 0x1p63) ? (uint64_t)1 << 63 : t < 1 ? 1 : (uint64_t)t;
     p_max *= 64;
     t = p_max / kPScale;
     r.p_min = to_u32(1 < t ? t : 1);
@@ -260,7 +279,8 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
     /* msieve's randomization of the special-q range needs more than 51 pieces of at most
        50, so never happens; then the audit window */
     r.q_lo = 1 > o.qmin ? 1 : o.qmin;
-    r.q_hi = r.special_q_max < o.qmax ? r.special_q_max : o.qmax;
+    const uint64_t q_top = o.qmax > kMaxSpecialQ ? r.q_formula : r.special_q_max;
+    r.q_hi = q_top < o.qmax ? q_top : o.qmax;
     return r;
 }
 
@@ -273,16 +293,19 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
 
     const CoeffRanges r = coefficient_ranges(c, o);
     const uint32_t max_aprog_vals = (uint32_t)ceil(2 * kPScale);
-    const uint32_t special_q_max = r.special_q_max, p_min = r.p_min, p_max = r.p_max;
-    const uint32_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
+    const uint64_t special_q_max = r.special_q_max;
+    const uint32_t p_min = r.p_min, p_max = r.p_max;
+    const uint64_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
     out.special_q_min = special_q_min2;
     out.special_q_max = special_q_max2;
     out.p_min = p_min;
     out.p_max = p_max;
     if (special_q_min2 > special_q_max2) {
         if (logfile)
-            fprintf(logfile, "coeff %s: the q window misses this coefficient's special-q range (1 - %u)\n",
-                    c.high_coeff.str().c_str(), special_q_max);
+            fprintf(logfile,
+                    "coeff %s: the q window misses this coefficient's special-q range (1 - %llu, or to the "
+                    "formula's %llu with --qmax above 2^32 - 1)\n",
+                    c.high_coeff.str().c_str(), (unsigned long long)special_q_max, (unsigned long long)r.q_formula);
         out.skipped = true;
         out.seconds = now_seconds() - start;
         return true;
@@ -291,12 +314,13 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     /* the factories: special-q from small factors (fb_only), progressions p from p_i in
        [100, 5000] and large primes */
     AprogFactory q_fb, p_fb;
-    const uint32_t special_q_fb_max = special_q_max < 200000 ? special_q_max : 200000;
+    const uint32_t special_q_fb_max = special_q_max < 200000 ? (uint32_t)special_q_max : 200000;
     q_fb.init(c, 2, special_q_fb_max, 1, degree, true);
     p_fb.init(c, 100, 5000, 1, degree, false);
     if (logfile) {
-        fprintf(logfile, "coeff %s norm %.2e specialq %u - %u other %u - %u\n", c.high_coeff.str().c_str(),
-                c.norm_max_effective, special_q_min2, special_q_max2, p_min, p_max);
+        fprintf(logfile, "coeff %s norm %.2e specialq %llu - %llu other %u - %u\n", c.high_coeff.str().c_str(),
+                c.norm_max_effective, (unsigned long long)special_q_min2, (unsigned long long)special_q_max2, p_min,
+                p_max);
         fflush(logfile);
     }
 
@@ -307,12 +331,14 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     groups[1].num_roots = 5;
     groups[2].num_roots = 25;
     p_fb.reset(p_min, p_max, 1, groups[2].num_roots);
-    while (p_fb.next(c, [&](uint32_t p, uint32_t num_roots, const uint64_t *roots) {
+    while (p_fb.next(c, [&](uint64_t p, uint32_t num_roots, const u128 *roots) {
+        /* p < 2^32 here (p_max is 32-bit), so its roots mod p^2 fit 64 bits */
         for (PGroup &g : groups) {
             if (g.num_roots != num_roots)
                 continue;
-            g.p.push_back(p);
-            g.start_roots.insert(g.start_roots.end(), roots, roots + num_roots);
+            g.p.push_back((uint32_t)p);
+            for (uint32_t k = 0; k < num_roots; k++)
+                g.start_roots.push_back((uint64_t)roots[k]);
             return;
         }
     }) != kSearchDone) {
@@ -346,13 +372,21 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     const uint32_t max_batch_specialq64 = (uint32_t)(o.max_entries64 / num_entries);
 
     std::vector<SpecialQ> q_array;
-    auto store_specialq = [&](uint32_t q, uint32_t num_roots, const uint64_t *roots) {
-        const uint64_t q2 = (uint64_t)q * q;
-        for (uint32_t i = 0; i < num_roots; i++)
-            q_array.push_back(SpecialQ{q, 0, q2, roots[i]});
+    /* q^2 and the roots mod q^2 as low and high words. The high words are 0 below 2^32
+       (q^2 < 2^64, and the root is below q^2), so they are kept, in step with q_array,
+       only when the window passes 2^32 - 1 */
+    const bool keep_hi = special_q_max2 > kMaxSpecialQ;
+    std::vector<SpecialQHi> q_hi_array;
+    auto store_specialq = [&](uint64_t q, uint32_t num_roots, const u128 *roots) {
+        const u128 q2 = (u128)q * q;
+        for (uint32_t i = 0; i < num_roots; i++) {
+            q_array.push_back(SpecialQ{q, (uint64_t)q2, (uint64_t)roots[i]});
+            if (keep_hi)
+                q_hi_array.push_back(SpecialQHi{(uint64_t)(q2 >> 64), (uint64_t)(roots[i] >> 64)});
+        }
     };
     if (special_q_min2 == 1) {
-        const uint64_t trivial = 0;
+        const u128 trivial = 0;
         store_specialq(1, 1, &trivial);
     }
     out.qroots_total = q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + q_array.size();
@@ -406,13 +440,24 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                 throw std::runtime_error("stage 1: the collision engine needs at least 20 key bits; this "
                                          "input is too small");
 
+            /* the high words go with the batch only when it has a q of 2^32 or more */
+            const bool wide = keep_hi && std::any_of(q_array.begin(), q_array.begin() + batch_size,
+                                                     [](const SpecialQ &e) { return e.p >> 32; });
             j.q.assign(q_array.begin(), q_array.begin() + batch_size);
             q_array.erase(q_array.begin(), q_array.begin() + batch_size);
+            if (wide)
+                j.q_hi.assign(q_hi_array.begin(), q_hi_array.begin() + batch_size);
+            else
+                j.q_hi.clear();
+            if (keep_hi)
+                q_hi_array.erase(q_hi_array.begin(), q_hi_array.begin() + batch_size);
             Batch &b = j.b;
             b = Batch();
             b.q = j.q.data();
+            b.q_hi = wide ? j.q_hi.data() : nullptr;
             b.num_specialq = batch_size;
-            for (uint32_t i = 0, curr = 0; i < batch_size; i++) {
+            uint64_t curr = 0;
+            for (uint32_t i = 0; i < batch_size; i++) {
                 if (j.q[i].p != curr) {
                     b.num_q++;
                     curr = j.q[i].p;
@@ -452,13 +497,16 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                below rounds differently in the other order */
             const uint32_t p1 = std::min(f.p1, f.p2), p2 = std::max(f.p1, f.p2);
             const double dp = (double)f.q * p1 * p2;
+            /* the root, 128 bits; as a double, one rounding: msieve's (double)qroot below
+               2^32, where the high word is 0 */
+            const u128 qroot = (u128)f.qroot_hi << 64 | f.qroot;
             /* gcc fused this (stage1_sieve_gpu.o, check_found_array) */
-            const double coeff = c.m0 * fabs(fma((double)f.offset * f.q, (double)f.q, (double)f.qroot)) / (dp * dp);
+            const double coeff = c.m0 * fabs(fma((double)f.offset * f.q, (double)f.q, (double)qroot)) / (dp * dp);
             if (!(coeff <= c.coeff_max))
                 continue;
             out.admitted++;
             Mpz P, m;
-            if (!handle_collision(c, (uint64_t)p1 * p2, f.q, f.qroot, f.offset, P, m)) {
+            if (!handle_collision(c, (uint64_t)p1 * p2, f.q, qroot, f.offset, P, m)) {
                 Mpz g;
                 mpz_set_ui(P.get(), (uint64_t)p1 * p2);
                 mpz_gcd_ui(g.get(), P.get(), f.q);

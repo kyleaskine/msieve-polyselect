@@ -62,8 +62,9 @@ class Stage1Interrupts {
 class Stage1Job {
   public:
     /* Stage 1's settings: stage1/settings.json's, checked against the arguments given,
-     * or for a new run made from them (refusing an empty a_d sequence). Nothing is
-     * written until open(). RunError for bad settings. */
+     * or for a new run made from them (refusing an empty a_d sequence, and a q window
+     * that misses every unit's special-q range). Nothing is written until open().
+     * RunError for bad settings. */
     Stage1Job(RunDir &run, Stage1Args a);
     Stage1Job(const Stage1Job &) = delete;
     Stage1Job &operator=(const Stage1Job &) = delete;
@@ -91,6 +92,8 @@ class Stage1Job {
     uint64_t export_results();
 
   private:
+    void check_window_reaches() const; /* RunError if the window misses every unit */
+
     RunDir &run_;
     Stage1Args a_;
     Mpz n_;

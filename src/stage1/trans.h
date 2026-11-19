@@ -7,7 +7,14 @@
  * For one p (thread x) and a tile of special-q (thread y), each progression r + k p^2
  * is rewritten in the special-q lattice: entry = (r - qroot) / q^2 mod p^2, centred,
  * keyed by its value with (q index << shift | p) as data. Two entries with the same key
- * and the same q are a collision. From msieve (public domain, Jason Papadopoulos). */
+ * and the same q are a collision. From msieve (public domain, Jason Papadopoulos).
+ *
+ * Special-q above 2^32 (this project's, not msieve's): q is 64-bit, and q^2 and q's
+ * root mod q^2 take a high word, nonzero only for q >= 2^32. The high words live in
+ * their own array (SpecialQHi), which only a wide batch has. The kernels read q^2 and
+ * the root only mod p^2, through s1_q_pp and s1_q_root, and q only through its gcd with
+ * p (s1_gcd_q). Their kWide = false instance, for a batch with every q below 2^32, is
+ * msieve's code: msieve's 24-byte record, read as `pp % p^2`, and msieve's gcd32. */
 #pragma once
 
 #include <cstdint>
@@ -16,17 +23,27 @@
 
 namespace ps { namespace s1 {
 
-/* msieve's specialq_t and found_t; the layouts are shared with the device */
+/* msieve's specialq_t (24 bytes; q is 64-bit here, where msieve's is 32 and padded),
+   with the low words of q^2 and the root. The _lo names are on purpose: device code
+   reads them only through s1_q_pp and s1_q_root, which add the high words when a batch
+   has them. The layouts are shared with the device. */
 struct SpecialQ {
-    uint32_t p;
-    uint32_t pad;
-    uint64_t pp;
-    uint64_t root;
+    uint64_t p;       /* the special-q */
+    uint64_t pp_lo;   /* q^2 mod 2^64 */
+    uint64_t root_lo; /* the root mod q^2, mod 2^64 */
 };
 
+/* the high words of q^2 and the root (this project's, for special-q above 2^32): zero
+   for q below 2^32, and a batch with every q below 2^32 has no SpecialQHi array */
+struct SpecialQHi {
+    uint64_t pp_hi, root_hi;
+};
+
+/* msieve's found_t, with q 64-bit and the root's high word (40 bytes, msieve's 32) */
 struct Found {
-    uint32_t p1, p2, q, pad;
-    uint64_t qroot;
+    uint32_t p1, p2; /* p1 of found[0] is the device's hit counter */
+    uint64_t q;
+    uint64_t qroot, qroot_hi;
     int64_t offset;
 };
 
@@ -141,6 +158,89 @@ PS_HD uint32_t gcd32(uint32_t x, uint32_t y)
         v = y - x;
     } while (v != 0);
     return u;
+}
+
+/* gcd(p, q) for odd p and the special-q. In a narrow batch (kWide false: every q below
+   2^32) msieve's call, gcd32(p, q). In a wide one, gcd32 itself for q below 2^32, else
+   gcd32 of p and q mod p, or p when p divides q (gcd32 needs y nonzero). */
+template <bool kWide>
+PS_HD uint32_t s1_gcd_q(uint32_t p, uint64_t q)
+{
+    if constexpr (kWide) {
+        if (q >> 32) {
+            const uint32_t r = (uint32_t)(q % p);
+            return r ? gcd32(p, r) : p;
+        }
+    }
+    return gcd32(p, (uint32_t)q);
+}
+
+/* (hi 2^64 + lo) mod m, for m > 1 odd (m is p^2): lo % m when hi is 0, exactly as
+   msieve's code reads q^2 and q's root. Otherwise, out of line so that path keeps
+   msieve's code: hi times 2^64 mod m, plus lo mod m. two64 caches 2^64 mod m for the
+   thread's m (~0 until first needed: 2^64 mod m < m < 2^64). Exact for every m below
+   2^64: below 2^32 the product fits 64 bits; above, it is formed by doubling and adding
+   over hi's bits, and the sums never lose a carry. The loop runs once per bit of hi,
+   and hi is below 2^10 for any q the formula allows (it caps q near 1e11 < 2^37, so
+   q^2 < 2^74): 2 bits on 2^32..2^33. One Montgomery step (hi times 2^128 mod m) would
+   cost more there. */
+PS_HD uint64_t s1_addmod64(uint64_t a, uint64_t b, uint64_t m)
+{
+    /* a, b < m */
+    const uint64_t s = a + b;
+    return (s < a || s >= m) ? s - m : s;
+}
+
+PS_HD_CALL_INLINE uint64_t s1_two64(uint64_t m)
+{
+    return (0 - m) % m;
+}
+
+PS_HD_CALL_INLINE uint64_t s1_mod_wide_hi(uint64_t r, uint64_t hi, uint64_t m, uint64_t two64)
+{
+    if (!(m >> 32))
+        return ((hi % m) * two64 + r) % m; /* < (2^32 - 1)^2 + 2^32: no overflow */
+    uint64_t acc = 0;
+    int b = 63;
+    while (!((hi >> b) & 1))
+        b--;
+    for (; b >= 0; b--) {
+        acc = s1_addmod64(acc, acc, m);
+        if ((hi >> b) & 1)
+            acc = s1_addmod64(acc, two64, m);
+    }
+    return s1_addmod64(acc, r, m);
+}
+
+PS_HD uint64_t s1_mod_wide(uint64_t lo, uint64_t hi, uint64_t m, uint64_t &two64)
+{
+    const uint64_t r = lo % m;
+    if (!hi)
+        return r;
+    if (two64 == ~0ull)
+        two64 = s1_two64(m);
+    return s1_mod_wide_hi(r, hi, m, two64);
+}
+
+/* q^2 and the root of special-q i (record q, high words qh) mod m: in a narrow batch
+   (kWide false) msieve's `q.pp % m` and `q.root % m`; in a wide one through
+   s1_mod_wide, with the high words of entry i */
+template <bool kWide>
+PS_HD uint64_t s1_q_pp(const SpecialQ &q, const SpecialQHi *qh, uint32_t i, uint64_t m, uint64_t &two64)
+{
+    if constexpr (kWide)
+        return s1_mod_wide(q.pp_lo, qh[i].pp_hi, m, two64);
+    else
+        return (void)qh, (void)i, (void)two64, q.pp_lo % m;
+}
+
+template <bool kWide>
+PS_HD uint64_t s1_q_root(const SpecialQ &q, const SpecialQHi *qh, uint32_t i, uint64_t m, uint64_t &two64)
+{
+    if constexpr (kWide)
+        return s1_mod_wide(q.root_lo, qh[i].root_hi, m, two64);
+    else
+        return (void)qh, (void)i, (void)two64, q.root_lo % m;
 }
 
 PS_HD uint32_t modinv32(uint32_t a, uint32_t p)
@@ -306,10 +406,11 @@ PS_HD int64_t key_root(uint64_t k, uint32_t root_bytes)
    from the entry's position instead (stage1_gpu.cu), so it passes no p_out and no
    shift. */
 
-template <bool kValues = true>
+template <bool kValues = true, bool kWide = false>
 PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint32_t *roots_out,
-                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32_t num_specialq,
+                          uint32_t specialq_block,
                           uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
 {
     uint32_t p, pp, pp_w;
@@ -318,6 +419,8 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     uint32_t i, j, k, m, start_i, gcd, inv, curr_inv;
     uint32_t qroot, newroot;
     const SpecialQ *curr_q;
+    uint64_t qv; /* the special-q value, as q is reused as an index below */
+    uint64_t two64 = ~0ull; /* 2^64 mod p^2, once a wide q needs it (kWide only) */
     uint32_t aprog_stride;
 
     if (p_offset >= num_p)
@@ -333,13 +436,14 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     qq_prod_offset = specialq_start * num_entries + p_offset;
     curr_q = q_batch + specialq_start;
 
-    q = j = 0;
+    qv = 0;
+    j = 0;
     for (i = specialq_start; j == 0 && i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                j = qq_prod = (uint32_t)(curr_q->pp % pp);
+                j = qq_prod = (uint32_t)s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64);
         }
         roots_out[qq_prod_offset] = j;
         if (j == 0 && num_aprog_vals == 1) {
@@ -353,11 +457,11 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         return;
 
     for (start_i = i - 1; i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                j = qq_prod = montmul32(qq_prod, (uint32_t)(curr_q->pp % pp), pp, pp_w);
+                j = qq_prod = montmul32(qq_prod, (uint32_t)s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64), pp, pp_w);
             else
                 j = 0;
         }
@@ -394,9 +498,9 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             continue;
         }
         curr_inv = montmul32(curr_qq_prod, inv, pp, pp_w);
-        inv = montmul32(inv, (uint32_t)(q_batch[q].pp % pp), pp, pp_w);
+        inv = montmul32(inv, (uint32_t)s1_q_pp<kWide>(q_batch[q], q_hi, q, pp, two64), pp, pp_w);
         do {
-            qroot = (uint32_t)(q_batch[q].root % pp);
+            qroot = (uint32_t)s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
             for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
                 newroot = modsub32(start_roots[k], qroot, pp);
                 newroot = montmul32(newroot, curr_inv, pp, pp_w);
@@ -427,7 +531,7 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
 
     curr_inv = inv;
     while ((int32_t)q >= (int32_t)start_i) {
-        qroot = (uint32_t)(q_batch[q].root % pp);
+        qroot = (uint32_t)s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
         for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
             newroot = modsub32(start_roots[k], qroot, pp);
             newroot = montmul32(newroot, curr_inv, pp, pp_w);
@@ -465,10 +569,11 @@ PS_HD void trans_pp32_r32(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     } while (0)
 #define S1_PP32R64_SCRATCH(off) (kValues ? p_out[off] : (uint32_t)roots_out[off])
 
-template <bool kValues = true>
+template <bool kValues = true, bool kWide = false>
 PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint32_t *start_roots, uint32_t num_roots, uint32_t *p_out, uint64_t *roots_out,
-                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32_t num_specialq,
+                          uint32_t specialq_block,
                           uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
 {
     uint32_t p, pp, pp_w;
@@ -477,6 +582,8 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     uint32_t i, j, k, m, start_i, gcd, inv, curr_inv;
     uint32_t qroot, newroot;
     const SpecialQ *curr_q;
+    uint64_t qv; /* the special-q value, as q is reused as an index below */
+    uint64_t two64 = ~0ull; /* 2^64 mod p^2, once a wide q needs it (kWide only) */
     uint32_t aprog_stride;
 
     if (p_offset >= num_p)
@@ -492,13 +599,14 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     qq_prod_offset = specialq_start * num_entries + p_offset;
     curr_q = q_batch + specialq_start;
 
-    q = j = 0;
+    qv = 0;
+    j = 0;
     for (i = specialq_start; j == 0 && i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                j = qq_prod = (uint32_t)(curr_q->pp % pp);
+                j = qq_prod = (uint32_t)s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64);
         }
         S1_PP32R64_SCRATCH_SET(qq_prod_offset, j);
         if (j == 0 && num_aprog_vals == 1) {
@@ -512,11 +620,11 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         return;
 
     for (start_i = i - 1; i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                j = qq_prod = montmul32(qq_prod, (uint32_t)(curr_q->pp % pp), pp, pp_w);
+                j = qq_prod = montmul32(qq_prod, (uint32_t)s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64), pp, pp_w);
             else
                 j = 0;
         }
@@ -553,9 +661,9 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             continue;
         }
         curr_inv = montmul32(curr_qq_prod, inv, pp, pp_w);
-        inv = montmul32(inv, (uint32_t)(q_batch[q].pp % pp), pp, pp_w);
+        inv = montmul32(inv, (uint32_t)s1_q_pp<kWide>(q_batch[q], q_hi, q, pp, two64), pp, pp_w);
         do {
-            qroot = (uint32_t)(q_batch[q].root % pp);
+            qroot = (uint32_t)s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
             for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
                 newroot = modsub32(start_roots[k], qroot, pp);
                 newroot = montmul32(newroot, curr_inv, pp, pp_w);
@@ -587,7 +695,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
 
     curr_inv = inv;
     while ((int32_t)q >= (int32_t)start_i) {
-        qroot = (uint32_t)(q_batch[q].root % pp);
+        qroot = (uint32_t)s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
         for (j = qq_prod_offset, k = p_offset, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
             newroot = modsub32(start_roots[k], qroot, pp);
             newroot = montmul32(newroot, curr_inv, pp, pp_w);
@@ -616,10 +724,11 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
 #undef S1_PP32R64_SCRATCH_SET
 #undef S1_PP32R64_SCRATCH
 
-template <bool kValues = true>
+template <bool kValues = true, bool kWide = false>
 PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint64_t *start_roots, uint32_t num_roots, uint32_t *p_out, int64_t *roots_out,
-                          const SpecialQ *q_batch, uint32_t num_specialq, uint32_t specialq_block,
+                          const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32_t num_specialq,
+                          uint32_t specialq_block,
                           uint32_t num_entries, uint32_t shift, uint32_t num_aprog_vals)
 {
     uint32_t p, pp_w, p_offset_ = p_offset;
@@ -629,6 +738,8 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     uint32_t i, j, k, m, start_i, gcd;
     uint64_t inv, curr_inv;
     const SpecialQ *curr_q;
+    uint64_t qv; /* the special-q value, as q is reused as an index below */
+    uint64_t two64 = ~0ull; /* 2^64 mod p^2, once a wide q needs it (kWide only) */
     uint32_t aprog_stride;
 
     if (p_offset_ >= num_p)
@@ -644,14 +755,14 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     qq_prod_offset = specialq_start * num_entries + p_offset_;
     curr_q = q_batch + specialq_start;
 
-    q = 0;
+    qv = 0;
     write_val = 0;
     for (i = specialq_start; write_val == 0 && i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                write_val = qq_prod = curr_q->pp % pp;
+                write_val = qq_prod = s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64);
         }
         roots_out[qq_prod_offset] = (int64_t)write_val;
         if (write_val == 0 && num_aprog_vals == 1) {
@@ -665,11 +776,11 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         return;
 
     for (start_i = i - 1; i < specialq_end; i++) {
-        if (q != curr_q->p) {
-            q = curr_q->p;
-            gcd = gcd32(p, q);
+        if (qv != curr_q->p) {
+            qv = curr_q->p;
+            gcd = s1_gcd_q<kWide>(p, qv);
             if (gcd == 1)
-                write_val = qq_prod = montmul64(qq_prod, curr_q->pp % pp, pp, pp_w);
+                write_val = qq_prod = montmul64(qq_prod, s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64), pp, pp_w);
             else
                 write_val = 0;
         }
@@ -707,9 +818,9 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             continue;
         }
         curr_inv = montmul64(curr_qq_prod, inv, pp, pp_w);
-        inv = montmul64(inv, q_batch[q].pp % pp, pp, pp_w);
+        inv = montmul64(inv, s1_q_pp<kWide>(q_batch[q], q_hi, q, pp, two64), pp, pp_w);
         do {
-            qroot = q_batch[q].root % pp;
+            qroot = s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
             for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
                 newroot = modsub64(start_roots[k], qroot, pp);
                 newroot = montmul64(newroot, curr_inv, pp, pp_w);
@@ -740,7 +851,7 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
 
     curr_inv = inv;
     while ((int32_t)q >= (int32_t)start_i) {
-        qroot = q_batch[q].root % pp;
+        qroot = s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
         for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
             newroot = modsub64(start_roots[k], qroot, pp);
             newroot = montmul64(newroot, curr_inv, pp, pp_w);

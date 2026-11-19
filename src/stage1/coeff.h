@@ -40,7 +40,7 @@ void coeff_bounds(Coeff &c, const Mpz &n, double norm_max);
    for a collision; false if p and special_q aren't coprime or Kleinjung's condition
    (N' - m^d divisible by P^2) fails, otherwise P and m (msieve's m, which becomes -Y0's
    d in pol_expand) */
-bool handle_collision(const Coeff &c, uint64_t p, uint32_t special_q, uint64_t special_q_root, int64_t res,
+bool handle_collision(const Coeff &c, uint64_t p, uint64_t special_q, unsigned __int128 special_q_root, int64_t res,
                       Mpz &P, Mpz &m);
 
 /* pol_expand of (a_d, P, m): the polynomial f = c[0..5] and g = Y1 x + Y0 (Y1 = P,

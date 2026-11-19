@@ -2,6 +2,7 @@
  * coefficients. Host only. */
 #pragma once
 
+#include <cstdint>
 #include <gmp.h>
 
 #include <string>
@@ -68,5 +69,11 @@ void zpoly_discriminant(Mpz &res, const ZPoly &f);
 void zpoly_rotate(ZPoly &out, const ZPoly &f, const ZPoly &g, mpz_srcptr k, int i);
 /* f(x + t), exactly (CADO's mpz_poly_translation) */
 void zpoly_translate(ZPoly &out, const ZPoly &f, mpz_srcptr t);
+
+/* a 128-bit unsigned integer to and from GMP (stage 1's special-q above 2^32: q^2 and
+   the roots mod q^2). GMP limbs and longs are 64-bit here, as the static_assert in
+   mpz.cpp checks. */
+void mpz_set_u128(mpz_ptr z, unsigned __int128 x);
+unsigned __int128 mpz_get_u128(mpz_srcptr z); /* z in [0, 2^128); std::range_error otherwise */
 
 } // namespace ps

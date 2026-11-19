@@ -22,8 +22,9 @@
 #   make gate-stage1         M5 gate: GPU stage 1 against the msieve-s goldens in fixtures/stage1, with
 #                            tiny capacities (every replay path), against the CPU reference on slices
 #                            covering the three transform kernels, and on 1 lane (blocking
-#                            waits) and 3 (polling) (M7)
-#                            (STEPS="golden caps reference lanes")
+#                            waits) and 3 (polling) (M7), and special-q above 2^32 (Kleinjung's
+#                            exact check on two GPU windows, a CPU-reference window of about 5 min)
+#                            (STEPS="golden caps reference lanes wide")
 #   make gate-run            M6 gate: polyselect run --stream on a bounded C194 search on the GPU,
 #                            against the batch path (stage1, import --policy canonical-v1, ropt) and
 #                            the default run (the e0 after stage 1), and killed in stage 1, the e0

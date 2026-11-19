@@ -8,9 +8,14 @@
 #define PS_HD __host__ __device__ __forceinline__
 /* Large routines: real calls on the device, so inlining doesn't multiply code size. */
 #define PS_HD_CALL __host__ __device__ __noinline__
+/* PS_HD_CALL for a non-template function defined in a header: `inline` too, so nvcc's
+   host copy has the same (vague) linkage as a C++ compiler's and two .cu files that
+   include it still link (PS_HD_CALL alone gives a strong symbol) */
+#define PS_HD_CALL_INLINE __host__ __device__ __noinline__ inline
 #else
 #define PS_HD inline
 #define PS_HD_CALL inline
+#define PS_HD_CALL_INLINE inline
 #endif
 
 #include <stdint.h>

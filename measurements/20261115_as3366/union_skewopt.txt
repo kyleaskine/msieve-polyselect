@@ -1,0 +1,7 @@
+s0021 window 1804737000.0 skewopt: Best Skew: 558095766.80399 MurphyE: 1.80444651e-15 
+s0008 window 1794941000.0 skewopt: Best Skew: 94763204.57064 MurphyE: 1.69632670e-15 
+s0014 window 1791289000.0 skewopt: Best Skew: 338849845.54028 MurphyE: 1.71125979e-15 
+s0001 window 1770383000.0 skewopt: Best Skew: 207814103.17418 MurphyE: 1.62173409e-15 
+s0033 window 1762467000.0 skewopt: Best Skew: 417283774.99856 MurphyE: 1.70040848e-15 
+s0011 window 1754753000.0 skewopt: Best Skew: 581050048.23866 MurphyE: 1.71615482e-15 
+s0019 window 1748467000.0 skewopt: Best Skew: 627161760.38401 MurphyE: 1.73394286e-15 

@@ -17,8 +17,9 @@ measurements/20261115_backups/) and prints, per job:
             budget (3.00) under the cell cap
   deep>=1%  how many of the deepened families' best depth score beat their best
             breadth score by 1% or more, and the largest gain
-  16/17     the 17th family's best breadth score against the 16th's (the last one
-            deepened)
+  16/17     the best breadth score of the first family not deepened against the last
+            one deepened (the 17th and 16th by default; --depth-seeds sets the count).
+            The deepened families are depth.json's, not this script's ordering
   >500      seeds whose raw polynomial was effort-0 rank 501..1000
 Then, per job, the breadth leader against the winner: the winner's score over the best
 breadth score, and the breadth leader's family's best final score over the winner's
@@ -110,7 +111,11 @@ def main():
         gains = sorted(((df[p] / bf[p] - 1), p) for p in df)
         fb = full_budget(glob.glob(os.path.join(run, 'logs', 'breadth', '*.log')))
         fd = full_budget(glob.glob(os.path.join(run, 'logs', 'depth', '*.log')))
-        gap = bf[border[16]] / bf[border[15]] - 1 if len(border) > 16 else float('nan')
+        # the deepened families are depth.json's, whatever order the pipeline broke ties
+        # in: the last of them in breadth order against the first family not deepened
+        last = max((border.index(p) for p in df if p in bf), default=None)
+        nxt = next((p for p in border if p not in df), None)
+        gap = bf[nxt] / bf[border[last]] - 1 if last is not None and nxt is not None else float('nan')
         over = sum(1 for r in e0_of.values() if r > 500)
         print('%-5s %3d  %6d %4d %6d %+6.1f%%  %3d/%3d %3.0f%%  %2d/%2d %3.0f%%  %2d, %+5.1f%%  %+6.2f%%  %3d' % (
             name, len(ad), e0_of[wp], wp, border.index(wp) + 1, 100 * (win['score'] / bf[wp] - 1),

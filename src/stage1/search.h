@@ -42,9 +42,12 @@ struct PGroup {
     std::vector<uint64_t> start_roots;
 };
 
-/* one batch of special-q: everything the backend needs */
+/* one batch of special-q: everything the backend needs. q_hi: the high words of q^2
+   and the roots, only when one of them is nonzero (special-q above 2^32); null
+   otherwise, and the backends then run msieve's kernels. */
 struct Batch {
     const SpecialQ *q = nullptr;
+    const SpecialQHi *q_hi = nullptr;
     uint32_t num_specialq = 0;
     uint32_t num_q = 0; /* distinct q values among them */
     uint32_t shift = 0, key_bits = 0, num_aprog_vals = 1;
@@ -90,14 +93,18 @@ struct SearchOptions {
     double stage1_norm = 0;                 /* the configured norm (msieve's stage1_norm) */
     uint64_t max_entries32 = 50000000;      /* the batch capacity: see above */
     uint64_t max_entries64 = 35000000;
-    uint32_t qmin = 1, qmax = 0xffffffffu;  /* msieve-s's stage1_qmin/stage1_qmax */
+    /* msieve-s's stage1_qmin/stage1_qmax, the special-q window. A qmax above 2^32 - 1
+       also lifts msieve's MAX_SPECIAL_Q clamp to it (64-bit special-q, this project's:
+       coefficient_ranges) */
+    uint64_t qmin = 1, qmax = 0xffffffffu;
     uint32_t aprog = 0;                     /* stage1_aprog: offsets per progression, 0 auto */
 };
 
 /* a coefficient's outcome */
 struct CoeffResult {
     std::vector<std::string> records; /* record_text of each polynomial, as found */
-    uint32_t special_q_min = 0, special_q_max = 0, p_min = 0, p_max = 0;
+    uint64_t special_q_min = 0, special_q_max = 0;
+    uint32_t p_min = 0, p_max = 0;
     bool skipped = false;     /* the q window misses this coefficient's range */
     bool empty_p = false;     /* no active progression group */
     uint64_t qroots_total = 0, qroots_done = 0;
@@ -110,9 +117,14 @@ struct CoeffResult {
 };
 
 /* a coefficient's search ranges: special-q in [1, special_q_max] (cut to [q_lo, q_hi]
-   by the audit window; empty if q_lo > q_hi), progressions p in [p_min, p_max] */
+   by the audit window; empty if q_lo > q_hi), progressions p in [p_min, p_max].
+   special_q_max is msieve's: the size formula's, at most MAX_SPECIAL_Q = 2^32 - 1.
+   q_formula is the formula's bound alone; a window with qmax above 2^32 - 1 is cut to
+   it instead (this project's special-q above 2^32). Both depend on the coefficient
+   only; q_lo and q_hi on the window too. */
 struct CoeffRanges {
-    uint32_t special_q_max = 0, q_lo = 0, q_hi = 0, p_min = 0, p_max = 0;
+    uint64_t special_q_max = 0, q_formula = 0, q_lo = 0, q_hi = 0;
+    uint32_t p_min = 0, p_max = 0;
 };
 CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
 

@@ -77,10 +77,11 @@ Read these first:
   fails if the run fell back to the CPU; gate-ropt and gate-driver run on the GPU and
   check the same way. gate-driver (import and ropt of the C188 and C194 inputs, about
   1.3 h of GPU each) keeps its run directories in `build/gate_driver`, so a rerun
-  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes"]` runs stage 1 on
-  the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
-  `tools/stage1_golden.sh`), with tiny capacities, against the CPU reference, and on one
-  and three lanes. `make
+  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes wide"]` runs stage 1
+  on the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
+  `tools/stage1_golden.sh`), with tiny capacities, against the CPU reference, on one
+  and three lanes, and with special-q above 2^32 (no golden there: Kleinjung's exact
+  check on every admitted collision, and a CPU-reference window). `make
   gate-run [STEPS="stream batch nostream kills"]` runs `polyselect run --stream` on a
   bounded C194 search against the batch path and the default `polyselect run` (the e0
   after stage 1; streaming didn't pay, `measurements/20261114_run/`), and kills it
@@ -116,6 +117,12 @@ Read these first:
   written into `entry_q_p`, `GpuBackend::begin_coefficient`'s table of each entry's p
   (group, then root, then p) and `run_batch`'s per-group base, so a change to it must
   change all three. The CPU-reference step of `make gate-stage1` catches a mismatch.
+  Special-q may pass msieve's 2^32 − 1 (only when `--qmax` asks:
+  `measurements/20261115_wide_q/`). q is 64-bit. q² and q's root mod q² keep their low
+  words in msieve's 24-byte `SpecialQ` (`pp_lo`, `root_lo`) and their high words in a
+  separate `SpecialQHi` array, which only a batch with a q of 2^32 or more has. Device
+  code reads them through `s1_q_pp`/`s1_q_root` and q through `s1_gcd_q`. The kernels'
+  `kWide = false` instances, which every batch below 2^32 runs, are msieve's code.
 - The device LLL runs on `SzInt<L>` (`src/sopt/szint.h`, sign and size, GMP's layout),
   not the two's-complement `Int<L>` of `mpint.h`: every `Int<L>` operation walks all L
   limbs in local memory, and that made the LLL 11x slower on the GPU. New or rewritten

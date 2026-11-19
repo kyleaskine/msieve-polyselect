@@ -21,7 +21,9 @@
  * msieve's .ms format, units in sequence order and each unit's polynomials in bytewise
  * order of their text, and stage1/summary.json the counts; polyselect import takes
  * hits.ms. --qmin/--qmax/--aprog are msieve-s's stage1_qmin/qmax/aprog audit controls,
- * which bound the work for tests and parity slices. --cpu-reference runs the exact host
+ * which bound the work for tests and parity slices. A --qmax above 2^32 - 1 also lifts
+ * msieve's 2^32 - 1 clamp on special-q up to it (64-bit special-q, this project's; the
+ * coefficient's size formula still bounds it). --cpu-reference runs the exact host
  * reference instead of the GPU (for tests; slow). --policy names the ordering policy of
  * a run directory this starts (stage 1 itself doesn't depend on it; polyselect import
  * then ranks by it).
@@ -61,6 +63,9 @@ namespace ps {
 
 std::atomic<int> g_stage1_interrupts{0};
 std::atomic<bool> g_stage1_hard_stop{false};
+
+/* --qmin/--qmax: special-q stay well below 2^64, so q^2 fits the two-word layout */
+const long long kStage1QLimit = 1LL << 62;
 
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
@@ -178,8 +183,13 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
     s.set("coefficients", coeffs);
     s.set("num_polys", Json::integer(a.num_polys > 0 ? a.num_polys : 0));
     Json q = Json::object();
-    q.set("qmin", Json::integer(a.qmin > 0 ? a.qmin : 1));
-    q.set("qmax", Json::integer(a.qmax > 0 ? a.qmax : 0xffffffffLL));
+    const long long qmin = a.qmin > 0 ? a.qmin : 1, qmax = a.qmax > 0 ? a.qmax : 0xffffffffLL;
+    /* an empty window would commit every unit with no hits, for good */
+    if (qmin > qmax)
+        throw RunError("--qmin " + std::to_string(qmin) + " is above --qmax " + std::to_string(qmax) +
+                       (a.qmax > 0 ? "" : " (msieve's 2^32 - 1: a window above it needs --qmax)"));
+    q.set("qmin", Json::integer(qmin));
+    q.set("qmax", Json::integer(qmax));
     q.set("aprog", Json::integer(a.aprog > 0 ? a.aprog : 0));
     s.set("audit", q);
     Json batch = Json::object();
@@ -244,9 +254,9 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
     else if (s == "--num-polys" && has)
         ok = num(a.num_polys);
     else if (s == "--qmin" && has)
-        ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= 0xffffffffLL;
+        ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= kStage1QLimit;
     else if (s == "--qmax" && has)
-        ok = num(a.qmax) && a.qmax >= 1 && a.qmax <= 0xffffffffLL;
+        ok = num(a.qmax) && a.qmax >= 1 && a.qmax <= kStage1QLimit;
     else if (s == "--aprog" && has)
         ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
     else if (s == "--dev" && has)
@@ -319,11 +329,37 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
     }
     target_ = (uint64_t)settings.at("num_polys").as_int();
     so_.stage1_norm = norm_;
-    so_.qmin = (uint32_t)settings.at("audit").at("qmin").as_int();
-    so_.qmax = (uint32_t)settings.at("audit").at("qmax").as_int();
+    so_.qmin = (uint64_t)settings.at("audit").at("qmin").as_int();
+    so_.qmax = (uint64_t)settings.at("audit").at("qmax").as_int();
     so_.aprog = (uint32_t)settings.at("audit").at("aprog").as_int();
     so_.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
     so_.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
+    if (!have)
+        check_window_reaches();
+}
+
+/* a new run's q window must reach some unit's special-q range: otherwise every unit
+   would commit with no hits, and the fixed settings could never search them. The scan
+   stops at the first unit it reaches. A unit it misses, in a run where others are
+   reached, is committed with no hits and named on stdout (run). */
+void Stage1Job::check_window_reaches() const
+{
+    uint64_t widest = 0;
+    for (const std::string &ad : ads_) {
+        s1::Coeff c;
+        if (!c.high_coeff.set_str(ad) || mpz_sgn(c.high_coeff.get()) <= 0)
+            return; /* run refuses it, with its unit */
+        s1::coeff_bounds(c, n_, norm_);
+        const s1::CoeffRanges r = s1::coefficient_ranges(c, so_);
+        if (r.q_lo <= r.q_hi)
+            return;
+        const uint64_t top = so_.qmax > 0xffffffffull ? r.q_formula : r.special_q_max;
+        widest = std::max(widest, top);
+    }
+    throw RunError("the q window " + std::to_string(so_.qmin) + " - " + std::to_string(so_.qmax) +
+                   " misses every unit's special-q range: the widest reaches " + std::to_string(widest) +
+                   (so_.qmax > 0xffffffffull ? " (the size formula's bound)"
+                                             : " (msieve's clamp at 2^32 - 1, or the size formula's bound if lower)"));
 }
 
 void Stage1Job::open()
@@ -422,6 +458,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
 
     Stage1Interrupts interrupts;
     bool interrupted = false;
+    uint64_t skipped = 0; /* units the q window missed, this invocation */
     for (uint64_t idx : todo) {
         if (hits.stopped() && idx > hits.stop_idx())
             continue;
@@ -448,6 +485,15 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             break;
         }
         hits.commit_unit(idx, ads_[idx], res.records);
+        if (res.skipped) {
+            const s1::CoeffRanges r = s1::coefficient_ranges(c, so_);
+            printf("[%s] coeff %s: skipped: the q window %llu - %llu misses its special-q range (1 - %llu, or to the "
+                   "formula's %llu with --qmax above 2^32 - 1); committed with no hits\n",
+                   time_stamp().c_str(), ads_[idx].c_str(), (unsigned long long)so_.qmin,
+                   (unsigned long long)so_.qmax, (unsigned long long)r.special_q_max,
+                   (unsigned long long)r.q_formula);
+            skipped++;
+        }
         printf("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
                ads_[idx].c_str(), res.records.size(), (unsigned long long)res.valid,
                (unsigned long long)hits.published_polys());
@@ -474,6 +520,11 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             on_publish(hits);
     }
     backend.reset(); /* the GPU's buffers go before whatever runs next */
+    if (skipped) {
+        printf("%llu unit%s skipped: the q window misses %s special-q range\n", (unsigned long long)skipped,
+               skipped == 1 ? "" : "s", skipped == 1 ? "its" : "their");
+        fflush(stdout);
+    }
     if (interrupted && !g_stage1_interrupts.load())
         return 3; /* stopped by its caller, which says why */
     if (interrupted) {

@@ -1,0 +1,18 @@
+150-216 digits: 59 sizes, log10 E = -1.6051 -0.06292 d (-13.5% a digit), residual sd x1.083
+C156             x 155.84: line 3.895e-12 (150-216), 3.633e-12 (local, 31 sizes, sd x1.07)
+C166             x 166.20: line 8.674e-13 (150-216), 8.704e-13 (local, 31 sizes, sd x1.07)
+C170             x 169.50: line 5.378e-13 (150-216), 5.511e-13 (local, 31 sizes, sd x1.06)
+C188             x 187.57: line 3.923e-14 (150-216), 4.008e-14 (local, 29 sizes, sd x1.05)
+C207             x 206.60: line 2.491e-15 (150-216), 2.371e-15 (local, 17 sizes, sd x1.10)
+C210             x 210.03: line 1.517e-15 (150-216), 1.423e-15 (local, 14 sizes, sd x1.10)
+AS3366 C208      x 207.80: line 2.095e-15 (150-216), 1.980e-15 (local, 16 sizes, sd x1.10)
+C214             x 213.88: line 8.682e-16 (150-216), 8.182e-16 (local, 10 sizes, sd x1.12)
+by the records' own log10 N (degree 5): 58 records, log10 E = -1.6378 -0.06294 log10 N, residual sd x1.084
+C156             log10 N 155.34: line 3.851e-12 (150-216), 3.642e-12 (local, 21 records, sd x1.05)
+C166             log10 N 165.70: line 8.570e-13 (150-216), 8.604e-13 (local, 30 records, sd x1.06)
+C170             log10 N 169.00: line 5.312e-13 (150-216), 5.432e-13 (local, 30 records, sd x1.06)
+C188             log10 N 187.07: line 3.872e-14 (150-216), 3.951e-14 (local, 29 records, sd x1.06)
+C207             log10 N 206.10: line 2.456e-15 (150-216), 2.256e-15 (local, 16 records, sd x1.08)
+C210             log10 N 209.53: line 1.495e-15 (150-216), 1.312e-15 (local, 12 records, sd x1.09)
+AS3366 C208      log10 N 207.30: line 2.065e-15 (150-216), 1.869e-15 (local, 15 records, sd x1.08)
+C214             log10 N 213.38: line 8.556e-16 (150-216), 7.414e-16 (local, 8 records, sd x1.10)

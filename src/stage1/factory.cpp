@@ -92,7 +92,7 @@ void AprogFactory::init(const Coeff &c, uint32_t factor_min, uint32_t factor_max
     }
 }
 
-void AprogFactory::reset(uint32_t p_min, uint32_t p_max, uint32_t num_roots_min, uint32_t num_roots_max)
+void AprogFactory::reset(uint64_t p_min, uint64_t p_max, uint32_t num_roots_min, uint32_t num_roots_max)
 {
     if (num_roots_max > kMaxRoots) {
         fprintf(stderr, "stage 1: num_roots_max exceeds %u\n", kMaxRoots);
@@ -122,13 +122,13 @@ void AprogFactory::reset(uint32_t p_min, uint32_t p_max, uint32_t num_roots_min,
         const uint32_t last_p = num_aprogs_ ? aprogs_[num_aprogs_ - 1].p : 0;
         if (p_max > last_p) {
             avail_algos_ |= kAlgoPrime;
-            const uint32_t lo = p_min > last_p + 1 ? p_min : last_p + 1;
-            p_prime_.init(lo, p_max < kPrimeLimit ? p_max : kPrimeLimit);
+            const uint32_t lo = p_min > last_p + 1 ? (uint32_t)p_min : last_p + 1;
+            p_prime_.init(lo, p_max < kPrimeLimit ? (uint32_t)p_max : kPrimeLimit);
         }
     }
 }
 
-void AprogFactory::lift_roots(const Coeff &c, uint32_t p, uint32_t num_roots)
+void AprogFactory::lift_roots(const Coeff &c, uint64_t p, uint32_t num_roots)
 {
     /* the progressions mod p, lifted to p^2 (Hensel) and moved trans_m0 to the left */
     const unsigned long degree = degree_;
@@ -137,7 +137,7 @@ void AprogFactory::lift_roots(const Coeff &c, uint32_t p, uint32_t num_roots)
     mpz_tdiv_r(nmodpp_.get(), c.trans_N.get(), pp_.get());
     mpz_tdiv_r(tmp3_.get(), c.trans_m0.get(), pp_.get());
     for (uint32_t i = 0; i < num_roots; i++) {
-        mpz_set_ui(root_.get(), roots_[i]);
+        mpz_set_u128(root_.get(), roots_[i]);
         mpz_powm_ui(tmp1_.get(), root_.get(), degree, pp_.get());
         mpz_sub(tmp1_.get(), nmodpp_.get(), tmp1_.get());
         if (mpz_cmp_ui(tmp1_.get(), 0) < 0)
@@ -154,11 +154,11 @@ void AprogFactory::lift_roots(const Coeff &c, uint32_t p, uint32_t num_roots)
         mpz_sub(root_.get(), root_.get(), tmp3_.get());
         if (mpz_cmp_ui(root_.get(), 0) < 0)
             mpz_add(root_.get(), root_.get(), pp_.get());
-        roots_[i] = mpz_getlimbn(root_.get(), 0);
+        roots_[i] = mpz_get_u128(root_.get());
     }
 }
 
-uint32_t AprogFactory::combine_roots(uint32_t p, uint32_t num_factors, const uint32_t *p_i,
+uint32_t AprogFactory::combine_roots(uint64_t p, uint32_t num_factors, const uint32_t *p_i,
                                      const uint32_t *num_roots, const uint32_t (*roots)[kDegree + 1])
 {
     if (num_factors == 1) {
@@ -169,13 +169,22 @@ uint32_t AprogFactory::combine_roots(uint32_t p, uint32_t num_factors, const uin
 
     /* CRT: every combination of the factors' roots, changing the first factor's root
        fastest and taking each factor's roots from the last; the accumulator exceeds p
-       by a few bits */
-    uint32_t prod[kMaxFactors];
-    uint64_t accum[kMaxFactors + 1];
+       by a few bits. Below 2^32 each sum is under p^2, so msieve's 64-bit accumulator;
+       above, the products pass 64 bits, so 128 */
+    uint64_t prod[kMaxFactors];
     for (uint32_t i = 0; i < num_factors; i++) {
         prod[i] = p / p_i[i];
         prod[i] *= modinv(prod[i] % p_i[i], p_i[i]);
     }
+    return p >> 32 ? crt_roots<u128>(p, num_factors, prod, num_roots, roots)
+                   : crt_roots<uint64_t>(p, num_factors, prod, num_roots, roots);
+}
+
+template <typename Acc>
+uint32_t AprogFactory::crt_roots(uint64_t p, uint32_t num_factors, const uint64_t *prod, const uint32_t *num_roots,
+                                 const uint32_t (*roots)[kDegree + 1])
+{
+    Acc accum[kMaxFactors + 1];
     accum[num_factors] = 0;
     uint32_t count = 0;
     uint32_t idx[kMaxFactors];
@@ -189,7 +198,7 @@ uint32_t AprogFactory::combine_roots(uint32_t p, uint32_t num_factors, const uin
             continue;
         }
         idx[level]--;
-        accum[level] = accum[level + 1] + (uint64_t)prod[level] * roots[level][idx[level]];
+        accum[level] = accum[level + 1] + (Acc)prod[level] * roots[level][idx[level]];
         if (level == 0) {
             roots_[count++] = accum[0] % p;
             if (count == num_roots_max_)
@@ -204,7 +213,7 @@ uint32_t AprogFactory::combine_roots(uint32_t p, uint32_t num_factors, const uin
 uint32_t AprogFactory::enum_roots()
 {
     const uint32_t num_factors = p_enum_.num_factors;
-    const uint32_t p = p_enum_.curr_prod[num_factors];
+    const uint64_t p = p_enum_.curr_prod[num_factors];
     uint32_t p_i[kMaxFactors], num_roots[kMaxFactors];
     uint32_t roots[kMaxFactors][kDegree + 1];
     for (uint32_t i = 0; i < num_factors; i++) {
@@ -218,7 +227,7 @@ uint32_t AprogFactory::enum_roots()
     return combine_roots(p, num_factors, p_i, num_roots, roots);
 }
 
-uint32_t AprogFactory::next_enum()
+uint64_t AprogFactory::next_enum()
 {
     /* a stack of distinct p_i in nonincreasing order, pushing when the product allows,
        else popping and advancing; repeats of a p_i become its powers */
@@ -231,7 +240,7 @@ uint32_t AprogFactory::next_enum()
 
         if (a != nullptr && e.curr_prod[i] <= a->cofactor_max &&
             !(power_up && ++e.curr_power[i - 1] >= a->max_power) && (power_up || i < kMaxFactors)) {
-            const uint32_t p = e.curr_prod[i] * a->p;
+            const uint64_t p = e.curr_prod[i] * a->p;
             if (!power_up) {
                 e.num_factors = ++i;
                 num_roots *= a->num_roots;
@@ -253,7 +262,7 @@ uint32_t AprogFactory::next_enum()
     }
 }
 
-uint64_t AprogFactory::count(uint32_t p_min, uint32_t p_max, uint32_t num_roots_min, uint32_t num_roots_max)
+uint64_t AprogFactory::count(uint64_t p_min, uint64_t p_max, uint32_t num_roots_min, uint32_t num_roots_max)
 {
     uint64_t n = 0;
     reset(p_min, p_max, num_roots_min, num_roots_max);
@@ -267,10 +276,11 @@ uint64_t AprogFactory::count(uint32_t p_min, uint32_t p_max, uint32_t num_roots_
     return n;
 }
 
-uint32_t AprogFactory::next(const Coeff &c, const RootCallback &callback)
+uint64_t AprogFactory::next(const Coeff &c, const RootCallback &callback)
 {
     for (;;) {
-        uint32_t p, num_roots;
+        uint64_t p;
+        uint32_t num_roots;
         if (avail_algos_ & kAlgoEnum) {
             p = next_enum();
             if (p == kSearchDone) {

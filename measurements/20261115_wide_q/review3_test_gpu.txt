@@ -1,0 +1,43 @@
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_TEST_GPU -Itests -c tests/test_sopt.cpp -o build/tests/test_sopt_gpu.o
+/usr/local/cuda/bin/nvcc -O2 -std=c++17 -arch=sm_120 -ccbin g++ --fmad=false --ftz=false --prec-div=true --prec-sqrt=true -Isrc -Ibuild -MMD -MP -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall -c src/stage1/stage1_gpu.cu -o build/src/stage1/stage1_gpu.cu.o
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/tests/test_sopt_gpu.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o build/src/stage1/stage1_gpu.cu.o build/libps_host.a -o build/tests/test_sopt_gpu -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -DPS_TEST_GPU -Itests -c tests/test_ropt.cpp -o build/tests/test_ropt_gpu.o
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/tests/test_ropt_gpu.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o build/src/stage1/stage1_gpu.cu.o build/libps_host.a -o build/tests/test_ropt_gpu -lgmp -lm
+g++ -O2 -g -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra -Isrc -Ibuild -MMD -MP -c src/driver/main.cpp -o build/src/driver/main.o
+/usr/local/cuda/bin/nvcc -arch=sm_120 -ccbin g++ -Xcompiler -fopenmp build/src/core/mpz.o build/src/core/poly.o build/src/core/sha256.o build/src/driver/content_seeds.o build/src/driver/framelog.o build/src/driver/import_cmd.o build/src/driver/json.o build/src/driver/main.o build/src/driver/pipeline_cmd.o build/src/driver/pyformats.o build/src/driver/ropt_cmd.o build/src/driver/run_cmd.o build/src/driver/rundir.o build/src/driver/score_cmd.o build/src/driver/sopt_cmd.o build/src/driver/sopt_run.o build/src/driver/stage1_cmd.o build/src/driver/steps.o build/src/driver/stream_e0.o build/src/policy/legacy_v1.o build/src/ropt/murphy_refine.o build/src/ropt/rhost.o build/src/ropt/ropt.o build/src/score/alpha.o build/src/score/murphy.o build/src/score/realroots.o build/src/score/scorer.o build/src/score/stats.o build/src/sopt/sopt_batch.o build/src/sopt/sopt_exact.o build/src/sopt/sopt_output.o build/src/stage1/coeff.o build/src/stage1/factory.o build/src/stage1/ffroots.o build/src/stage1/hitlog.o build/src/stage1/prime_sieve.o build/src/stage1/search.o build/src/driver/device_info.cu.o build/src/ropt/ropt_gpu.cu.o build/src/sopt/sopt_gpu.cu.o build/src/stage1/stage1_gpu.cu.o -o build/polyselect -lgmp -lm
+gpu: 0% utilization, 2640 MiB used
+test_fp_gpu: ok
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.01 GB for 19500 candidate slots
+sopt_fallback (gpu): 4 polynomials at effort 0, all identical to CADO; 4 exact fallbacks
+c188_e0_sample (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 200 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 20 polynomials at effort 50, all identical to CADO; 0 exact fallbacks
+skew_floor (gpu): |g0| < |f5| optimized at effort 0 and 50, as on the exact path
+c188_e0_sample, chunks of 300 (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+test_sopt: ok
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+fixtures/rsieve/c146/winners/sopt.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c168/content/s0051.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c204/B_cado_orig.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c161/winners/cado_orig_best.poly: scalar kernel (4096-cell blocks, k = 16): GPU and CPU pools and outputs identical
+test_ropt_gpu: ok
+3 test program(s), 0 failed

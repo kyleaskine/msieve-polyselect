@@ -1,0 +1,11 @@
+wait_quiet: quiet for 2 minutes at 2026-11-15 21:27:25
+== make test-gpu 2026-11-15 21:27:25
+test-gpu exit 0
+fixtures/rsieve/c161/winners/cado_orig_best.poly: scalar kernel (4096-cell blocks, k = 16): GPU and CPU pools and outputs identical
+test_ropt_gpu: ok
+3 test program(s), 0 failed
+== make gate-stage1 2026-11-15 21:28:10
+gate-stage1 exit 1
+grep: measurements/20261115_wide_q/gate_stage1.txt: No such file or directory
+== A/B 2026-11-15 21:28:10
+GPU not free

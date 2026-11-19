@@ -1,0 +1,51 @@
+wait_quiet: quiet for 2 minutes at 2026-11-17 21:11:31
+== make test-gpu 2026-11-17 21:11:31
+test-gpu exit 0
+fixtures/rsieve/c161/winners/cado_orig_best.poly: scalar kernel (4096-cell blocks, k = 16): GPU and CPU pools and outputs identical
+test_ropt_gpu: ok
+3 test program(s), 0 failed
+== make gate-stage1 2026-11-17 21:12:17
+gate-stage1 exit 0
+gate_stage1: c157_420: 12739 polynomials, identical to the reference (ef7d7676615235c41caa228698940511)
+gate_stage1: c194_60060_q1e6_aprog2: 314 polynomials, identical to the reference (feffb0c33d251a85fe3ab7f517a4689e)
+gate_stage1: c194_60060_q1e8: 631 polynomials, identical to the reference (1b844cba5d106fcd868cdfeceab47690)
+gate_stage1: c157_420_caps: 12739 polynomials, identical to the reference (ef7d7676615235c41caa228698940511)
+gate_stage1: c157_420_caps: replays (bucket candidate found), hash caps, hash cuts: 2 2 5 12456 12456
+gate_stage1: c157_420_caps: dedup and matched as the golden step's run (17344960 35196261)
+gate_stage1: c115_r32: GPU and CPU reference identical (9 polynomials)
+gate_stage1: c115_r64: GPU and CPU reference identical (33 polynomials)
+gate_stage1: c115_auto: GPU and CPU reference identical (179 polynomials)
+gate_stage1: c125_pp64: GPU and CPU reference identical (15 polynomials)
+gate_stage1: c125_aprog2: GPU and CPU reference identical (16 polynomials)
+gate_stage1: c157_420_lanes1: 12739 polynomials, identical to the reference (ef7d7676615235c41caa228698940511)
+gate_stage1: c157_420_lanes3: 12739 polynomials, identical to the reference (ef7d7676615235c41caa228698940511)
+gate_stage1: wide_2_32: special-q 4294967296 - 4304967296, 368 polynomials, 368 admitted collisions, none sharing a factor with q or failing Kleinjung's check
+gate_stage1: wide_3x2_32: special-q 12884901888 - 12894901888, 371 polynomials, 371 admitted collisions, none sharing a factor with q or failing Kleinjung's check
+gate_stage1: wide_ref: GPU and CPU reference identical at 3 x 2^32 (6 polynomials)
+gate_stage1: 0 failure(s)
+== A/B 2026-11-17 21:24:31
+round 1: hits identical
+round 2: hits identical
+round 3: hits identical
+round 4: hits identical
+round 5: hits identical
+round	build	wall	user	sys	polys
+1	base	32.55	8.98	8.86	631
+1	wide1	32.87	9.00	9.04	631
+1	split	32.78	9.10	8.89	631
+2	base	32.67	8.76	9.23	631
+2	wide1	32.88	8.26	8.35	631
+2	split	32.81	8.85	9.34	631
+3	base	32.73	9.05	9.01	631
+3	wide1	32.57	8.07	8.61	631
+3	split	32.72	8.93	9.04	631
+4	base	32.66	8.90	9.05	631
+4	wide1	32.82	8.30	8.81	631
+4	split	32.30	7.97	8.72	631
+5	base	32.63	8.87	8.94	631
+5	wide1	33.01	8.91	9.15	631
+5	split	32.78	8.52	9.07	631
+base: mean 32.65 s over 5
+wide1: mean 32.83 s over 5
+split: mean 32.68 s over 5
+== done 2026-11-17 21:33:35

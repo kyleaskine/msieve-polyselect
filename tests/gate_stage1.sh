@@ -14,15 +14,23 @@
 #   lanes      the C157 golden on one lane with blocking waits (as M6 waited, but with
 #              the folded readback) and on three polling (the other steps run the
 #              default: two lanes, polling; STANDALONE_PLAN.md, M7)
+#   wide       special-q above 2^32 (this project's 64-bit special-q; msieve stops at
+#              2^32 - 1, so there is no golden): the C194 at a_d 60060, whose size
+#              formula allows 3.54 x 2^32, on windows just above 2^32 and at 3 x 2^32
+#              (where most roots mod q^2 pass 64 bits). Every admitted collision must
+#              pass Kleinjung's exact check and none may share a factor with q (the
+#              transform zeroes such entries, so that count is 0 unless s1_gcd_q is
+#              wrong), and hits must come; then a window at 3 x 2^32 against the CPU
+#              reference, hits.ms byte for byte, with at least one hit
 #
-#   sh tests/gate_stage1.sh [STEP...]       default: golden caps reference lanes
+#   sh tests/gate_stage1.sh [STEP...]       default: golden caps reference lanes wide
 #
 # Each GPU run first checks the GPU is free (tests/gpu_free.sh: never alongside CUDA
 # linear algebra). BIN selects the build; WORK (default build/gate_stage1) holds the runs.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
 work=${WORK:-build/gate_stage1}
-steps=${*:-golden caps reference lanes}
+steps=${*:-golden caps reference lanes wide}
 mkdir -p "$work"
 fail=0
 
@@ -152,6 +160,52 @@ EOF
                 fail=$((fail + 1))
             fi
         done ;;
+    wide)
+        c194=$(json_field fixtures/stage1/c194_60060_q1e8.json n)
+        for spec in "wide_2_32:4294967296:4304967296" "wide_3x2_32:12884901888:12894901888"; do
+            IFS=: read -r name lo hi <<EOF
+$spec
+EOF
+            run_stage1 "$name" --n "$c194" --min-coeff 60060 --max-coeff 60060 --qmin "$lo" --qmax "$hi" ||
+                { fail=$((fail + 1)); continue; }
+            log="$work/$name/logs/stage1.log"
+            line=$(grep '^coeff 60060: ' "$log")
+            admitted=$(echo "$line" | sed -n 's/.* \([0-9]*\) admitted, .*/\1/p')
+            coprime=$(echo "$line" | sed -n 's/.* \([0-9]*\) not coprime, .*/\1/p')
+            kleinjung=$(echo "$line" | sed -n "s/.* \([0-9]*\) failed Kleinjung's check.*/\1/p")
+            range=$(sed -n 's/.*coeff 60060 norm .* specialq \([0-9]* - [0-9]*\) other.*/\1/p' "$log")
+            count=$(grep -c '^n: ' "$work/$name/stage1/hits.ms")
+            if [ "$range" = "$lo - $hi" ] && [ "${admitted:-0}" -gt 0 ] && [ "$coprime" = 0 ] && [ "$kleinjung" = 0 ] &&
+               [ "$count" -gt 0 ]; then
+                echo "gate_stage1: $name: special-q $range, $count polynomials, $admitted admitted collisions, none sharing a factor with q or failing Kleinjung's check"
+            else
+                echo "gate_stage1: $name: special-q '$range' (wanted $lo - $hi), $count polynomials, ${admitted:-?} admitted, ${coprime:-?} not coprime, ${kleinjung:-?} failed Kleinjung's check"
+                fail=$((fail + 1))
+            fi
+        done
+        # at 3 x 2^32, where about 9 in 10 roots mod q^2 pass 64 bits: about 4,000 special-q
+        # roots, about 5 minutes on the CPU reference (75 ms a root)
+        name=wide_ref
+        a="--n $c194 --min-coeff 60060 --max-coeff 60060 --qmin 12884901888 --qmax 12885051888"
+        # shellcheck disable=SC2086
+        if run_stage1 "${name}_gpu" $a; then
+            rm -rf "${work:?}/${name:?}_cpu"
+            # shellcheck disable=SC2086
+            if ! "$bin" stage1 --run-dir "$work/${name}_cpu" $a --cpu-reference > "$work/${name}_cpu.out" 2>&1; then
+                echo "gate_stage1: $name: the CPU reference failed; see $work/${name}_cpu.out"
+                fail=$((fail + 1))
+            elif [ "$(grep -c '^n: ' "$work/${name}_cpu/stage1/hits.ms")" -eq 0 ]; then
+                echo "gate_stage1: $name: the CPU reference found no hits, so the comparison tests nothing"
+                fail=$((fail + 1))
+            elif cmp -s "$work/${name}_gpu/stage1/hits.ms" "$work/${name}_cpu/stage1/hits.ms"; then
+                echo "gate_stage1: $name: GPU and CPU reference identical at 3 x 2^32 ($(grep -c '^n: ' "$work/${name}_gpu/stage1/hits.ms") polynomials)"
+            else
+                echo "gate_stage1: $name: the GPU's hits differ from the CPU reference's"
+                fail=$((fail + 1))
+            fi
+        else
+            fail=$((fail + 1))
+        fi ;;
     *)
         echo "gate_stage1: unknown step $step"
         fail=$((fail + 1)) ;;

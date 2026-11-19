@@ -189,5 +189,33 @@ for bad in "--min-coeff 500 --max-coeff 400" "--min-coeff 61 --max-coeff 119" \
         fail=$((fail + 1))
     fi
 done
+# a bad special-q window is refused before its settings are written: an empty one
+# (status 1, and with --qmin above msieve's default --qmax, the hint that it needs
+# --qmax; otherwise every unit would commit with no hits), one above every unit's
+# special-q range (status 1: here the size formula stops below 4e8), and values out of
+# range (the usage error, status 2)
+for bad in "--qmin 4294967296" "--qmin 6000 --qmax 5000" "--qmin 4294967296 --qmax 8589934592" "--qmin 0" \
+    "--qmax 4611686018427387905"; do
+    trials=$((trials + 1))
+    rm -rf "$work/bad"
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$work/bad" --n "$n" --min-coeff 60 --max-coeff 120 $bad --aprog 1 --cpu-reference \
+        > "$work/bad.out" 2>&1
+    status=$?
+    cat "$work/bad.out" >> "$log"
+    want=1
+    case $bad in "--qmin 0" | *4611686018427387905) want=2 ;; esac
+    if [ "$status" -ne "$want" ] || [ -e "$work/bad/stage1/settings.json" ]; then
+        echo "crash_stage1: '$bad' wasn't refused before its settings were written (status $status, want $want)"
+        fail=$((fail + 1))
+    elif [ "$bad" = "--qmin 4294967296" ] && ! grep -q "a window above it needs --qmax" "$work/bad.out"; then
+        echo "crash_stage1: '$bad' was refused without the --qmax hint"
+        fail=$((fail + 1))
+    elif [ "$bad" = "--qmin 4294967296 --qmax 8589934592" ] &&
+        ! grep -q "misses every unit's special-q range" "$work/bad.out"; then
+        echo "crash_stage1: '$bad' was refused, but not as a window missing every unit"
+        fail=$((fail + 1))
+    fi
+done
 echo "crash_stage1: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
 [ "$fail" -eq 0 ]

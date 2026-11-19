@@ -53,8 +53,10 @@ void coeff_bounds(Coeff &c, const Mpz &n, double norm_max_user)
     const double N = mpz_get_d(n.get());
     const double high_coeff = mpz_get_d(c.high_coeff.get());
     const double m0 = pow(N / high_coeff, 1. / degree);
-    /* the norm that pushes special_q_max just below 2^32 (1724 m0^0.7, less 5%), capped
-       by the configured one */
+    /* msieve-s's cap on the norm, 1724 m0^0.7 less 5%. Its comment says the cap keeps
+       special_q_max just below 2^32, but the constant comes from msieve's CPU sieve: in
+       the GPU sieve's geometry 2^32 comes at about 630 m0^0.7, so on large jobs the
+       formula asks for more and MAX_SPECIAL_Q clamps it (measurements/20261115_funnel/) */
     const double norm_max_opt = 1637.8 * pow(m0, 0.7);
     const double norm_max = norm_max_opt < norm_max_user ? norm_max_opt : norm_max_user;
     const double skewness_min = pow(m0 / norm_max, 2. / 3.);
@@ -71,7 +73,7 @@ void coeff_bounds(Coeff &c, const Mpz &n, double norm_max_user)
     mpz_root(c.trans_m0.get(), c.trans_N.get(), degree);
 }
 
-bool handle_collision(const Coeff &c, uint64_t p, uint32_t special_q, uint64_t special_q_root, int64_t res,
+bool handle_collision(const Coeff &c, uint64_t p, uint64_t special_q, unsigned __int128 special_q_root, int64_t res,
                       Mpz &P, Mpz &m)
 {
     Mpz t1, t2, t3;
@@ -81,8 +83,9 @@ bool handle_collision(const Coeff &c, uint64_t p, uint32_t special_q, uint64_t s
         return false;
     mpz_mul_ui(P.get(), P.get(), special_q);
 
-    /* the correction to trans_m0 is special_q_root + res * special_q^2 */
-    mpz_set_ui(t1.get(), special_q_root);
+    /* the correction to trans_m0 is special_q_root + res * special_q^2 (the root passes
+       64 bits for special_q >= 2^32) */
+    mpz_set_u128(t1.get(), special_q_root);
     mpz_set_si(t2.get(), res);
     mpz_set_ui(t3.get(), special_q);
     mpz_mul(t3.get(), t3.get(), t3.get());

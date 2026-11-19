@@ -1,0 +1,36 @@
+gpu: 0% utilization, 2271 MiB used
+test_fp_gpu: ok
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.16 GB for 266240 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 11776 workers (2.63 GB scratch), 1.50 GB for 2499165 candidate slots
+# polyselect sopt: host log glibc-fma; 2006680 samples, mismatches FMA=0 scalar=302
+# polyselect sopt: device log verified against host (2006680 values)
+test_sopt: NVIDIA GeForce RTX 5070, 12288 workers (2.74 GB scratch), 0.01 GB for 19500 candidate slots
+sopt_fallback (gpu): 4 polynomials at effort 0, all identical to CADO; 4 exact fallbacks
+c188_e0_sample (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 200 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+c146 (gpu): 20 polynomials at effort 50, all identical to CADO; 0 exact fallbacks
+skew_floor (gpu): |g0| < |f5| optimized at effort 0 and 50, as on the exact path
+c188_e0_sample, chunks of 300 (gpu): 1001 polynomials at effort 0, all identical to CADO; 0 exact fallbacks
+test_sopt: ok
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+polyselect ropt: MurphyE refining 32 cells before the 8-output cut (K=16000, Keval=64000, maxeval=32)
+polyselect ropt: MurphyE 32/32 cells
+fixtures/rsieve/c146/winners/sopt.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c168/content/s0051.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c204/B_cado_orig.poly: GPU and CPU pools and outputs identical (1e8 cells); MurphyE on the GPU passes its audit
+fixtures/rsieve/c161/winners/cado_orig_best.poly: scalar kernel (4096-cell blocks, k = 16): GPU and CPU pools and outputs identical
+test_ropt_gpu: ok
+3 test program(s), 0 failed

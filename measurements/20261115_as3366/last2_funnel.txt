@@ -1,0 +1,4 @@
+job   a_d  e0rank seed b-rank  depth  full(breadth) full(depth) deep>=1%      16/17    >500
+as3366_c208_last2   2       2    3      1   +1.0%   10/ 77  13%   0/ 8   0%   1,  +3.4%   -0.69%    0
+
+as3366_c208_last2 winner family 3, +1.0% over the best breadth score (family 3); family 3's best final +0.00% against the winner

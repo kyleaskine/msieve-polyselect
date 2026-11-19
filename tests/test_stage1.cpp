@@ -1,7 +1,8 @@
 // Stage 1's host code: msieve's prime sieve and root finder against brute force, the
 // coefficient parameters against msieve's log for the C157 golden (a_d = 420), the a_d
 // sequence against its definition, the hit log (commit, reopen, torn tails, corruption,
-// out-of-order commits, the stop), and the host reference search on a small slice.
+// out-of-order commits, the stop), the host reference search on a small slice, and
+// special-q above 2^32 (the wide arithmetic, the ranges, the factory's roots).
 #include <unistd.h>
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <mutex>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -37,6 +39,11 @@ std::string OUT = ".";
 /* the C157 test number of the stage 1 golden (fixtures/stage1/c157_420.json) */
 const char *kC157 = "16440616842746901242867675833505614423682491708885387545220837373012272209339827706733883150"
                     "52923055029604368272393930492824942994791875344456870684687976039";
+
+/* the C194 test number of the stage 1 goldens (fixtures/stage1/c194_60060_q1e8.json): at
+   a_d 60060 msieve's size formula allows special-q to 3.54 x 2^32 */
+const char *kC194 = "243211985068057776568932367824052384207969887898249082474894541342566649166414071411884212701146"
+                    "80207950937505084829133632982504635177836170943166874028631046043053628308795103246961660401417497";
 
 bool is_prime(uint64_t n)
 {
@@ -297,6 +304,284 @@ void check_hitlog()
     printf("hit log: reopen, torn tails dropped, corruption refused, stop, out-of-order units\n");
 }
 
+/* xorshift64: the wide tests' generator, fixed seeds */
+struct XorShift64 {
+    uint64_t x;
+    uint64_t operator()()
+    {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        return x;
+    }
+    /* a draw shifted right by a second draw mod k, in that order (the two calls in one
+       expression would be unsequenced) */
+    uint64_t shifted(uint64_t k)
+    {
+        const uint64_t v = (*this)();
+        return v >> ((*this)() % k);
+    }
+    /* a 128-bit draw, high word first */
+    unsigned __int128 wide()
+    {
+        const uint64_t hi = (*this)();
+        return (unsigned __int128)hi << 64 | (*this)();
+    }
+};
+
+/* 64-bit special-q (this project's, above msieve's MAX_SPECIAL_Q): the kernels' wide
+   reduction and gcd against 128-bit and std::gcd references */
+void check_wide_arith()
+{
+    XorShift64 rnd{0x9e3779b97f4a7c15ull};
+    for (int i = 0; i < 300000; i++) {
+        const uint64_t lo = rnd();
+        const uint64_t hi = i % 4 == 0 ? 0 : rnd.shifted(64);
+        /* odd m > 1, as p^2 is: small, below 2^32 (the 32-bit kernels' one-multiply
+           path), above, and near 2^64, where a doubling carries */
+        uint64_t m = rnd.shifted(64) | 1;
+        if (i % 7 == 0)
+            m = (~0ull - rnd() % 1000) | 1;
+        if (m == 1)
+            m = 3;
+        const u128 v = (u128)hi << 64 | lo;
+        uint64_t two64 = ~0ull;
+        CHECK(s1_mod_wide(lo, hi, m, two64) == (uint64_t)(v % m));
+        CHECK(s1_mod_wide(lo ^ 1, hi, m, two64) == (uint64_t)((v ^ 1) % m)); /* the cached 2^64 mod m */
+    }
+    for (int i = 0; i < 300000; i++) {
+        const uint32_t p = (uint32_t)rnd() | 1u;
+        uint64_t q = rnd.shifted(48);
+        if (i % 5 == 0)
+            q = (uint64_t)p * (rnd() % 100000000 + 1); /* p divides q */
+        if (q == 0)
+            q = 1;
+        CHECK(s1_gcd_q<true>(p, q) == std::gcd((uint64_t)p, q));
+        if (!(q >> 32))
+            CHECK(s1_gcd_q<false>(p, q) == std::gcd((uint64_t)p, q));
+    }
+    /* mpz_set_u128 and mpz_get_u128 round trip; out of range is refused */
+    Mpz z;
+    for (int i = 0; i < 1000; i++) {
+        const u128 x = i % 2 ? rnd.wide() : (u128)rnd();
+        mpz_set_u128(z.get(), x);
+        CHECK(mpz_get_u128(z.get()) == x);
+    }
+    auto refused = [&](const char *v) {
+        mpz_set_str(z.get(), v, 10);
+        try {
+            mpz_get_u128(z.get());
+        } catch (const std::range_error &) {
+            return true;
+        }
+        return false;
+    };
+    CHECK(refused("-1") && refused("340282366920938463463374607431768211456")); /* 2^128 */
+    CHECK(!refused("340282366920938463463374607431768211455"));
+    printf("wide special-q arithmetic: s1_mod_wide and s1_gcd_q on 600000 random cases, the 128-bit GMP round "
+           "trip\n");
+}
+
+/* special-q above 2^32 on the C194 at a_d 60060: the default ranges keep msieve's clamp,
+   an explicit qmax lifts it (the formula still bounding it), and every (q, root) the
+   factory gives in a window above 2^32 is right: q in the window, each root r with
+   (r + trans_m0)^d = trans_N mod q^2 exactly, the roots of a q distinct, and as many
+   pairs as count() says */
+void check_specialq_above_2_32()
+{
+    Mpz n;
+    CHECK(n.set_str(kC194));
+    Coeff c;
+    mpz_set_ui(c.high_coeff.get(), 60060);
+    const double norm = default_stage1_norm(n);
+    coeff_bounds(c, n, norm);
+    SearchOptions o;
+    o.stage1_norm = norm;
+    const CoeffRanges r0 = coefficient_ranges(c, o);
+    CHECK(r0.special_q_max == 0xffffffffull && r0.q_hi == 0xffffffffull);
+    const uint64_t lo = 1ull << 32, hi = lo + 400000;
+    o.qmin = lo;
+    o.qmax = hi;
+    const CoeffRanges r = coefficient_ranges(c, o);
+    /* special_q_max and q_formula belong to the coefficient: the window moves only q_lo, q_hi */
+    CHECK(r.special_q_max == 0xffffffffull && r.q_formula == r0.q_formula && r.q_lo == lo && r.q_hi == hi);
+    CHECK(r0.q_formula > 3ull << 32 && r0.q_formula < 4ull << 32);
+    CHECK(r.p_min == r0.p_min && r.p_max == r0.p_max);
+    o.qmax = 1ull << 40; /* past the formula's 3.54 x 2^32 */
+    const CoeffRanges rf = coefficient_ranges(c, o);
+    CHECK(rf.special_q_max == 0xffffffffull && rf.q_hi == rf.q_formula && rf.q_formula == r0.q_formula);
+
+    AprogFactory f;
+    f.init(c, 2, 200000, 1, c.degree, true); /* as search_coefficient's q_fb */
+    /* just above 2^32, where q^2 barely passes 64 bits, and at 3 x 2^32, where most
+       roots mod q^2 need the high word */
+    for (const uint64_t wlo : {lo, (uint64_t)3 << 32}) {
+        const uint64_t whi = wlo + 400000;
+        const uint64_t want = f.count(wlo, whi, c.degree, kMaxRoots);
+        uint64_t pairs = 0, qs = 0, wide_roots = 0;
+        bool bad = false;
+        Mpz qq, v, m0, t;
+        f.reset(wlo, whi, c.degree, kMaxRoots);
+        while (f.next(c, [&](uint64_t q, uint32_t num_roots, const u128 *roots) {
+            qs++;
+            pairs += num_roots;
+            if (q < wlo || q > whi || num_roots < c.degree || num_roots > kMaxRoots)
+                bad = true;
+            mpz_set_ui(qq.get(), q);
+            mpz_mul(qq.get(), qq.get(), qq.get());
+            mpz_tdiv_r(m0.get(), c.trans_m0.get(), qq.get());
+            mpz_tdiv_r(t.get(), c.trans_N.get(), qq.get());
+            std::set<u128> seen;
+            for (uint32_t i = 0; i < num_roots; i++) {
+                const u128 x = roots[i];
+                if (x >> 64)
+                    wide_roots++;
+                if (!seen.insert(x).second)
+                    bad = true;
+                mpz_set_u128(v.get(), x);
+                if (mpz_cmp(v.get(), qq.get()) >= 0)
+                    bad = true;
+                mpz_add(v.get(), v.get(), m0.get());
+                mpz_powm_ui(v.get(), v.get(), c.degree, qq.get());
+                if (mpz_cmp(v.get(), t.get()))
+                    bad = true;
+            }
+        }) != kSearchDone) {
+        }
+        CHECK(!bad && pairs == want && qs > 100);
+        if (wlo != lo)
+            CHECK(wide_roots > pairs / 2);
+        printf("special-q above 2^32: C194 a_d 60060, q %llu..%llu: %llu q, %llu roots (%llu past 64 bits)%s\n",
+               (unsigned long long)wlo, (unsigned long long)whi, (unsigned long long)qs, (unsigned long long)pairs,
+               (unsigned long long)wide_roots, bad ? ", WRONG" : ", all exact");
+    }
+}
+
+/* the three transform kernels on special-q above 2^32 against the same kernel on an
+   equivalent narrow batch: per p, q^2 and the roots reduced mod p^2 with 128-bit
+   arithmetic (not s1_mod_wide), and each distinct q replaced by a distinct 32-bit value
+   with the same residue mod p, so the same gcd with p and the same grouping (q mod p
+   plus p times the q's place in the batch). That is msieve's path, which the goldens
+   cover. The wide batch runs the kWide kernels with its high words; the narrow one the
+   kWide = false kernels (msieve's), and again the kWide kernels with all-zero high
+   words, as a batch that mixes q below and above 2^32 has. One p a case; one to three
+   roots a q; some q that p divides, and neighbours that a grouping by q mod p or by the
+   low word would merge (q + k p, q + k 2^32); one and two offsets per progression. Each
+   side runs as one tile and again in tiles of 1 to 11 special-q, so the batch index
+   the high words are read by starts away from 0. */
+void check_wide_transforms()
+{
+    XorShift64 rnd{0x243f6a8885a308d3ull};
+    int cases = 0, tiled = 0;
+    size_t nonzero = 0, entries = 0, near = 0;
+    for (int kernel = 0; kernel < 3; kernel++) {
+        for (int round = 0; round < 40; round++) {
+            /* pp32 kernels need p^2 < 2^32 */
+            const uint32_t p = kernel < 2 ? (uint32_t)(20001 + 2 * (rnd() % 20000)) : (uint32_t)(5000001 + 2 * (rnd() % 10000000));
+            const uint64_t pp = (uint64_t)p * p;
+            const uint32_t num_roots = 1 + (uint32_t)(rnd() % 3);
+            const uint32_t aprog = 1 + round % 2;
+            std::vector<SpecialQ> wide, narrow;
+            std::vector<SpecialQHi> wide_hi, zero_hi;
+            uint64_t prev = 0;
+            uint32_t groups = 0;
+            while (wide.size() < 48) {
+                uint64_t q = (1ull << 32) + rnd() % (1ull << 36);
+                const uint64_t pick = rnd() % 8;
+                if (pick == 0)
+                    q = (uint64_t)p * ((q / p) | 1); /* p divides q */
+                else if (prev && pick == 1)
+                    q = prev + p * (1 + rnd() % 4); /* the same q mod p */
+                else if (prev && pick == 2)
+                    q = prev + (1ull << 32) * (1 + rnd() % 4); /* the same low word */
+                if (q == prev)
+                    continue;
+                near += prev && (q % p == prev % p || (uint32_t)q == (uint32_t)prev);
+                prev = q;
+                groups++;
+                const u128 q2 = (u128)q * q;
+                const uint32_t nr = 1 + (uint32_t)(rnd() % 3);
+                const uint32_t qn = (uint32_t)(q % p) + p * groups; /* < 25e6 * 49 < 2^31 */
+                for (uint32_t k = 0; k < nr; k++) {
+                    const u128 root = rnd.wide() % q2;
+                    wide.push_back(SpecialQ{q, (uint64_t)q2, (uint64_t)root});
+                    wide_hi.push_back(SpecialQHi{(uint64_t)(q2 >> 64), (uint64_t)(root >> 64)});
+                    narrow.push_back(SpecialQ{qn, (uint64_t)(q2 % pp), (uint64_t)(root % pp)});
+                    zero_hi.push_back(SpecialQHi{0, 0});
+                }
+            }
+            const uint32_t nq = (uint32_t)wide.size(), num_entries = num_roots;
+            std::vector<uint32_t> start32(num_roots);
+            std::vector<uint64_t> start64(num_roots);
+            for (uint32_t m = 0; m < num_roots; m++)
+                start32[m] = (uint32_t)(start64[m] = rnd() % pp);
+            const size_t total = (size_t)nq * num_entries * aprog;
+            const uint32_t shift = 32 - 6; /* q index above, p below: values only */
+            /* side 0: wide, kWide; 1: narrow, msieve's kernels; 2: narrow, kWide, high
+               words 0. Tiles of block special-q, all of them, into fresh arrays */
+            struct Out {
+                std::vector<uint32_t> po, r32;
+                std::vector<uint64_t> r64;
+                bool operator==(const Out &o) const { return po == o.po && r32 == o.r32 && r64 == o.r64; }
+            };
+            auto run = [&](int side, uint32_t block) {
+                Out o;
+                o.po.assign(total, 0);
+                o.r32.assign(total, 0);
+                o.r64.assign(total, 0);
+                const SpecialQ *qb = side ? narrow.data() : wide.data();
+                const SpecialQHi *qh = side == 0 ? wide_hi.data() : side == 2 ? zero_hi.data() : nullptr;
+                uint32_t *pv = o.po.data();
+                for (uint32_t tile = 0; tile * block < nq; tile++) {
+                    if (kernel == 0) {
+                        if (side == 1)
+                            trans_pp32_r32<true, false>(0, tile, &p, 1, start32.data(), num_roots, pv, o.r32.data(),
+                                                        qb, nullptr, nq, block, num_entries, shift, aprog);
+                        else
+                            trans_pp32_r32<true, true>(0, tile, &p, 1, start32.data(), num_roots, pv, o.r32.data(), qb,
+                                                       qh, nq, block, num_entries, shift, aprog);
+                    } else if (kernel == 1) {
+                        if (side == 1)
+                            trans_pp32_r64<true, false>(0, tile, &p, 1, start32.data(), num_roots, pv, o.r64.data(),
+                                                        qb, nullptr, nq, block, num_entries, shift, aprog);
+                        else
+                            trans_pp32_r64<true, true>(0, tile, &p, 1, start32.data(), num_roots, pv, o.r64.data(), qb,
+                                                       qh, nq, block, num_entries, shift, aprog);
+                    } else {
+                        if (side == 1)
+                            trans_pp64_r64<true, false>(0, tile, &p, 1, start64.data(), num_roots, pv,
+                                                        (int64_t *)o.r64.data(), qb, nullptr, nq, block, num_entries,
+                                                        shift, aprog);
+                        else
+                            trans_pp64_r64<true, true>(0, tile, &p, 1, start64.data(), num_roots, pv,
+                                                       (int64_t *)o.r64.data(), qb, qh, nq, block, num_entries, shift,
+                                                       aprog);
+                    }
+                }
+                return o;
+            };
+            const Out ref = run(0, nq);
+            const uint32_t block = 1 + (uint32_t)(rnd() % 11);
+            for (int side = 0; side < 3; side++) {
+                if (side)
+                    CHECK(run(side, nq) == ref);
+                CHECK(run(side, block) == ref);
+            }
+            for (size_t i = 0; i < total; i++)
+                nonzero += (kernel == 0 ? ref.r32[i] : ref.r64[i]) != 0;
+            entries += total;
+            tiled += (nq + block - 1) / block;
+            cases++;
+        }
+    }
+    CHECK(nonzero > entries / 2); /* p divides about 1 q in 8: those entries are 0 */
+    CHECK(near > (size_t)cases); /* the merge-prone neighbours are there */
+    printf("wide special-q transforms: pp32_r32, pp32_r64, pp64_r64 equal on %d batches of q above 2^32 (%zu q "
+           "next to one with the same residue mod p or low word), against msieve's kernels and the wide ones with "
+           "zero high words, as one tile and in %d smaller ones (%zu of %zu entries nonzero)\n",
+           cases, near, tiled, nonzero, entries);
+}
+
 /* the host reference on a slice: deterministic, and every hit an exact polynomial */
 void check_host_search()
 {
@@ -391,13 +676,13 @@ class TestBackend : public CollisionBackend {
             *stop_ = true;
         {
             std::lock_guard<std::mutex> g(m_);
-            seen_.at(lane).push_back({b.q[0].pp, b.q[0].root});
+            seen_.at(lane).push_back({b.q[0].pp_lo, b.q[0].root_lo});
         }
         inner_->run_batch(lane, b, out, stats);
     }
     const char *name() const override { return "test"; }
     int calls() const { return calls_.load(); }
-    using Q = std::pair<uint64_t, uint64_t>; /* (q, root) */
+    using Q = std::pair<uint64_t, uint64_t>; /* (q^2, root), low words: a batch's first special-q */
     const std::vector<std::vector<Q>> &seen() const { return seen_; }
 
   private:
@@ -489,6 +774,9 @@ int main(int, char **argv)
     check_prime_sieve();
     check_roots();
     check_coefficient();
+    check_wide_arith();
+    check_specialq_above_2_32();
+    check_wide_transforms();
     check_ad_sequence();
     check_hitlog();
     check_host_search();

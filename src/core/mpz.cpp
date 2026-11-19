@@ -1,6 +1,7 @@
 #include "core/mpz.h"
 
 #include <cstdlib>
+#include <stdexcept>
 
 namespace ps {
 
@@ -126,6 +127,28 @@ void zpoly_translate(ZPoly &out, const ZPoly &f, mpz_srcptr t)
     for (int i = d - 1; i >= 0; i--)
         for (int j = i; j < d; j++)
             mpz_addmul(out.c[j], out.c[j + 1], t);
+}
+
+static_assert(sizeof(mp_limb_t) == 8 && sizeof(unsigned long) == 8, "64-bit GMP limbs and longs");
+
+void mpz_set_u128(mpz_ptr z, unsigned __int128 x)
+{
+    /* one call when the high word is 0 (every special-q below 2^32) */
+    if (!(x >> 64)) {
+        mpz_set_ui(z, (unsigned long)(uint64_t)x);
+        return;
+    }
+    mpz_set_ui(z, (unsigned long)(uint64_t)(x >> 64));
+    mpz_mul_2exp(z, z, 64);
+    mpz_add_ui(z, z, (unsigned long)(uint64_t)x);
+}
+
+unsigned __int128 mpz_get_u128(mpz_srcptr z)
+{
+    /* a value outside [0, 2^128) would lose its sign or high limbs */
+    if (mpz_sgn(z) < 0 || mpz_sizeinbase(z, 2) > 128)
+        throw std::range_error("mpz_get_u128: the value is negative or 2^128 or more");
+    return (unsigned __int128)mpz_getlimbn(z, 1) << 64 | (unsigned __int128)mpz_getlimbn(z, 0);
 }
 
 } // namespace ps

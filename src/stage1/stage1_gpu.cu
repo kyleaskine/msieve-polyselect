@@ -38,32 +38,39 @@ typedef int64_t int64;
 /* ---- msieve's transform kernels ---------------------------------------------------- */
 
 /* without the entries' values (so with no p_out and no shift): the engine takes the
-   special-q index and p from an entry's position */
+   special-q index and p from an entry's position. kWide: the batch has high words
+   (q_hi), for special-q above 2^32; otherwise q_hi is null and the kernel is msieve's. */
+template <bool kWide>
 __global__ void k_trans_pp32_r32(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint32_t *roots_out, const SpecialQ *q_batch,
-                                 uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t num_aprog_vals)
+                                 const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
+                                 uint32_t num_entries, uint32_t num_aprog_vals)
 {
-    trans_pp32_r32<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
-                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
+    trans_pp32_r32<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
+                                 num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
+                                 num_entries, 0, num_aprog_vals);
 }
 
+template <bool kWide>
 __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint64_t *roots_out, const SpecialQ *q_batch,
-                                 uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t num_aprog_vals)
+                                 const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
+                                 uint32_t num_entries, uint32_t num_aprog_vals)
 {
-    trans_pp32_r64<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
-                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
+    trans_pp32_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
+                                 num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
+                                 num_entries, 0, num_aprog_vals);
 }
 
+template <bool kWide>
 __global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
                                  uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
-                                 uint32_t num_specialq, uint32_t specialq_block, uint32_t num_entries,
-                                 uint32_t num_aprog_vals)
+                                 const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
+                                 uint32_t num_entries, uint32_t num_aprog_vals)
 {
-    trans_pp64_r64<false>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots, num_roots,
-                          nullptr, roots_out, q_batch, num_specialq, specialq_block, num_entries, 0, num_aprog_vals);
+    trans_pp64_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
+                                 num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
+                                 num_entries, 0, num_aprog_vals);
 }
 
 /* ---- the collision engine -------------------------------------------------------------- */
@@ -139,7 +146,7 @@ __device__ uint32 gcd32_generic(uint32 a, uint32 b)
 }
 
 __device__ void store_hit_collision(Found *found_array, uint32 found_array_size, uint32 p1, uint32 p2, int64 root,
-                                    const SpecialQ *q)
+                                    const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32 qa)
 {
     /* the counter keeps counting past the array, so the host sees how much was needed */
     const uint32 index = atomicAdd(&found_array[0].p1, 1);
@@ -147,8 +154,9 @@ __device__ void store_hit_collision(Found *found_array, uint32 found_array_size,
         Found *f = found_array + index + 1;
         f->p1 = p1;
         f->p2 = p2;
-        f->q = q->p;
-        f->qroot = q->root;
+        f->q = q_batch[qa].p;
+        f->qroot = q_batch[qa].root_lo;
+        f->qroot_hi = q_hi ? q_hi[qa].root_hi : 0;
         f->offset = root;
     }
 }
@@ -348,7 +356,8 @@ __device__ inline void entry_q_p(uint32 t, uint32 num_entries, uint32 plane, con
 __global__ void emit_collisions_kernel(const uint64 *__restrict__ keys, const uint32 *__restrict__ tids, uint32 cnt,
                                        const void *__restrict__ roots, uint32 root_bytes, uint32 num_entries,
                                        uint32 plane, const uint32 *__restrict__ p_of_e,
-                                       const SpecialQ *__restrict__ q_batch, Found *__restrict__ found_array,
+                                       const SpecialQ *__restrict__ q_batch,
+                                       const SpecialQHi *__restrict__ q_hi, Found *__restrict__ found_array,
                                        uint32 found_size, uint32 *__restrict__ dedup_cnt,
                                        uint32 *__restrict__ match_total)
 {
@@ -379,7 +388,7 @@ __global__ void emit_collisions_kernel(const uint64 *__restrict__ keys, const ui
             entry_q_p(tb, num_entries, plane, p_of_e, qb, pb);
             if (qa == qb && gcd32_generic(pa, pb) == 1u)
                 store_hit_collision(found_array, found_size, min(pa, pb), max(pa, pb), key_root(ka, root_bytes),
-                                    q_batch + qa);
+                                    q_batch, q_hi, qa);
         }
         if (first && same > 1u) {
             atomicAdd(dedup_cnt, 1u);
@@ -568,7 +577,8 @@ struct Engine {
        min(count, stage_n) hits, and ev_end is complete. Three waits: the bucket maximum,
        the candidate count, the end. */
     EngineStatus run(const void *keys_in, uint32 n, uint32 key_bits, uint32 root_bytes, uint32 num_entries,
-                     uint32 plane, const uint32 *p_of_e, const SpecialQ *q_batch, Found *found, uint32 found_size,
+                     uint32 plane, const uint32 *p_of_e, const SpecialQ *q_batch, const SpecialQHi *q_hi,
+                     Found *found, uint32 found_size,
                      Found *stage, uint32 stage_n, cudaStream_t stream, BatchStats &st)
     {
         const dim3 block256(256);
@@ -656,7 +666,7 @@ struct Engine {
                                                  candidate_tids.p, sorted_tids.p, (int)cand_cnt, 0,
                                                  (int)(hash_bits + kLog2NumBuckets), stream));
         emit_collisions_kernel<<<(cand_cnt + 255u) / 256u, block256, 0, stream>>>(
-            sorted_keys.p, sorted_tids.p, cand_cnt, keys_in, root_bytes, num_entries, plane, p_of_e, q_batch, found,
+            sorted_keys.p, sorted_tids.p, cand_cnt, keys_in, root_bytes, num_entries, plane, p_of_e, q_batch, q_hi, found,
             found_size, fl + F_DEDUP_CNT, fl + F_MATCH_TOTAL);
         S1_CHECK(cudaGetLastError());
         read_back(found, stage, stage_n, stream);
@@ -701,6 +711,7 @@ struct Lane {
     cudaStream_t stream = nullptr;
     DevBuf<unsigned char> root_array;
     DevBuf<SpecialQ> q;
+    DevBuf<SpecialQHi> qh; /* a wide batch's high words */
     DevBuf<Found> found;
     uint32_t found_size;
     Found *stage = nullptr; /* pinned: the found array's counter slot and first kStageHits hits */
@@ -742,12 +753,18 @@ class GpuBackend : public CollisionBackend {
         S1_CHECK(cudaGetDeviceProperties(&prop, o.dev));
         warp_size_ = (uint32_t)prop.warpSize;
         cudaFuncAttributes fa;
-        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r32));
-        tpb_[0] = (uint32_t)fa.maxThreadsPerBlock;
-        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r64));
-        tpb_[1] = (uint32_t)fa.maxThreadsPerBlock;
-        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64));
-        tpb_[2] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r32<false>));
+        tpb_[0][0] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r64<false>));
+        tpb_[1][0] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64<false>));
+        tpb_[2][0] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r32<true>));
+        tpb_[0][1] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r64<true>));
+        tpb_[1][1] = (uint32_t)fa.maxThreadsPerBlock;
+        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64<true>));
+        tpb_[2][1] = (uint32_t)fa.maxThreadsPerBlock;
 
         /* the first lane, as before lanes; more while the free memory holds each one's
            fixed buffers (measured from the first, and at least its transform output, in
@@ -832,6 +849,13 @@ class GpuBackend : public CollisionBackend {
         const uint32_t n = b.num_specialq * num_entries_ * b.num_aprog_vals;
         L.q.reserve(b.num_specialq);
         S1_CHECK(cudaMemcpyAsync(L.q.p, b.q, b.num_specialq * sizeof(SpecialQ), cudaMemcpyHostToDevice, stream));
+        const bool wide = b.q_hi != nullptr;
+        if (wide) {
+            L.qh.reserve(b.num_specialq);
+            S1_CHECK(cudaMemcpyAsync(L.qh.p, b.q_hi, b.num_specialq * sizeof(SpecialQHi), cudaMemcpyHostToDevice,
+                                     stream));
+        }
+        const SpecialQHi *qh = wide ? L.qh.p : nullptr;
         /* the transform fills plane 0 when there is one offset per progression; the
            other planes skip zero-product slots, so they start cleared */
         if (b.num_aprog_vals > 1)
@@ -847,7 +871,8 @@ class GpuBackend : public CollisionBackend {
                 total_blocks = 1000;
             if (total_blocks < 1)
                 total_blocks = 1;
-            uint32_t size_x = tpb_[variant] < 256 ? tpb_[variant] : 256;
+            const uint32_t tpb = tpb_[variant][wide];
+            uint32_t size_x = tpb < 256 ? tpb : 256;
             uint32_t blocks_x, blocks_y, size_y;
             for (;;) {
                 blocks_x = (g.num_p + size_x - 1) / size_x;
@@ -858,18 +883,19 @@ class GpuBackend : public CollisionBackend {
                 size_x -= warp_size_;
             }
             const dim3 grid(blocks_x, blocks_y), block(size_x);
+            /* the wide instances only for a batch with high words */
             if (variant == 2)
-                k_trans_pp64_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots,
-                                                             (int64_t *)L.root_array.p + j, L.q.p, b.num_specialq,
-                                                             size_y, num_entries_, b.num_aprog_vals);
+                (wide ? k_trans_pp64_r64<true> : k_trans_pp64_r64<false>)<<<grid, block, 0, stream>>>(
+                    g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
             else if (variant == 1)
-                k_trans_pp32_r64<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                             (uint64_t *)L.root_array.p + j, L.q.p, b.num_specialq,
-                                                             size_y, num_entries_, b.num_aprog_vals);
+                (wide ? k_trans_pp32_r64<true> : k_trans_pp32_r64<false>)<<<grid, block, 0, stream>>>(
+                    g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint64_t *)L.root_array.p + j, L.q.p,
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
             else
-                k_trans_pp32_r32<<<grid, block, 0, stream>>>(g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots,
-                                                             (uint32_t *)L.root_array.p + j, L.q.p, b.num_specialq,
-                                                             size_y, num_entries_, b.num_aprog_vals);
+                (wide ? k_trans_pp32_r32<true> : k_trans_pp32_r32<false>)<<<grid, block, 0, stream>>>(
+                    g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint32_t *)L.root_array.p + j, L.q.p,
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
             S1_CHECK(cudaGetLastError());
             j += g.num_p * g.num_roots;
         }
@@ -881,7 +907,7 @@ class GpuBackend : public CollisionBackend {
             BatchStats pass;
             const uint32_t stage_n = std::min(kStageHits, L.found_size - 1);
             const EngineStatus s = engine.run(L.root_array.p, n, b.key_bits, root_bytes, num_entries_,
-                                              b.num_specialq * num_entries_, p_of_e_.p, L.q.p, L.found.p,
+                                              b.num_specialq * num_entries_, p_of_e_.p, L.q.p, qh, L.found.p,
                                               L.found_size, L.stage, stage_n, stream, pass);
             st.bucket_grows += pass.bucket_grows;
             st.candidate_grows += pass.candidate_grows;
@@ -929,7 +955,7 @@ class GpuBackend : public CollisionBackend {
         std::vector<uint32_t> host32;
     };
     const int dev_;
-    uint32_t warp_size_ = 32, tpb_[3] = {256, 256, 256};
+    uint32_t warp_size_ = 32, tpb_[3][2] = {{256, 256}, {256, 256}, {256, 256}}; /* [variant][wide] */
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
     std::vector<DevGroup> dev_groups_; /* the coefficient's progressions, read by every lane */

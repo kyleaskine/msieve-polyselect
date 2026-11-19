@@ -1,0 +1,5 @@
+below 2^32              144942 hits; best 57.02; 0.1% 58.86; 1% 59.78; 10% 60.83; median 62.15
+2^32..2^33              132532 hits; best 57.45; 0.1% 58.84; 1% 59.75; 10% 60.79; median 62.08
+pooled best   100 (exp_E <= 58.44): below 2^32 53 (enrichment 1.01), 2^32..2^33 47 (enrichment 0.98)
+pooled best  1000 (exp_E <= 59.35): below 2^32 514 (enrichment 0.98), 2^32..2^33 486 (enrichment 1.02)
+pooled best 10000 (exp_E <= 60.32): below 2^32 5042 (enrichment 0.97), 2^32..2^33 4958 (enrichment 1.04)

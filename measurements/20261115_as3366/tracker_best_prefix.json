@@ -1,0 +1,301 @@
+{
+ "fetched": "2026-11-17",
+ "query": "GET /api/polynomial-records?digits=N&limit=1",
+ "best": {
+  "150": {
+   "compositePrefix": "96757066",
+   "murphyE": 8.3224734e-12,
+   "degree": 5
+  },
+  "151": {
+   "compositePrefix": "14253492",
+   "murphyE": 6.89925927e-12,
+   "degree": 5
+  },
+  "152": {
+   "compositePrefix": "10048120",
+   "murphyE": 6.23580598e-12,
+   "degree": 5
+  },
+  "153": {
+   "compositePrefix": "18164802",
+   "murphyE": 5.45135397e-12,
+   "degree": 5
+  },
+  "154": {
+   "compositePrefix": "87054305",
+   "murphyE": 4.25806543e-12,
+   "degree": 5
+  },
+  "155": {
+   "compositePrefix": "13049665",
+   "murphyE": 4.34267977e-12,
+   "degree": 5
+  },
+  "156": {
+   "compositePrefix": "22120834",
+   "murphyE": 3.83191337e-12,
+   "degree": 5
+  },
+  "157": {
+   "compositePrefix": "32637766",
+   "murphyE": 3.11204042e-12,
+   "degree": 5
+  },
+  "158": {
+   "compositePrefix": "15711047",
+   "murphyE": 2.7269192e-12,
+   "degree": 5
+  },
+  "159": {
+   "compositePrefix": "44699482",
+   "murphyE": 2.23612053e-12,
+   "degree": 5
+  },
+  "160": {
+   "compositePrefix": "44934966",
+   "murphyE": 2.01370317e-12,
+   "degree": 5
+  },
+  "161": {
+   "compositePrefix": "11226991",
+   "murphyE": 1.84261893e-12,
+   "degree": 5
+  },
+  "162": {
+   "compositePrefix": "10204415",
+   "murphyE": 1.69925615e-12,
+   "degree": 5
+  },
+  "163": {
+   "compositePrefix": "21858449",
+   "murphyE": 1.45572187e-12,
+   "degree": 5
+  },
+  "164": {
+   "compositePrefix": "18026269",
+   "murphyE": 1.38664258e-12,
+   "degree": 5
+  },
+  "165": {
+   "compositePrefix": "44247068",
+   "murphyE": 1.0390454e-12,
+   "degree": 5
+  },
+  "166": {
+   "compositePrefix": "48506038",
+   "murphyE": 9.26928154e-13,
+   "degree": 5
+  },
+  "167": {
+   "compositePrefix": "74498894",
+   "murphyE": 8.480902e-13,
+   "degree": 5
+  },
+  "168": {
+   "compositePrefix": "17792023",
+   "murphyE": 7.52053463e-13,
+   "degree": 5
+  },
+  "169": {
+   "compositePrefix": "10926305",
+   "murphyE": 6.29039767e-13,
+   "degree": 5
+  },
+  "170": {
+   "compositePrefix": "49874349",
+   "murphyE": 5.01646145e-13,
+   "degree": 5
+  },
+  "171": {
+   "compositePrefix": "38934724",
+   "murphyE": 4.46341335e-13,
+   "degree": 5
+  },
+  "172": {
+   "compositePrefix": "43309949",
+   "murphyE": 3.89247722e-13,
+   "degree": 5
+  },
+  "173": {
+   "compositePrefix": "28583279",
+   "murphyE": 3.25122884e-13,
+   "degree": 5
+  },
+  "174": {
+   "compositePrefix": "15080229",
+   "murphyE": 2.88109015e-13,
+   "degree": 5
+  },
+  "175": {
+   "compositePrefix": "56081060",
+   "murphyE": 2.54635718e-13,
+   "degree": 5
+  },
+  "176": {
+   "compositePrefix": "11493682",
+   "murphyE": 2.17737585e-13,
+   "degree": 5
+  },
+  "177": {
+   "compositePrefix": "17699235",
+   "murphyE": 1.81803379e-13,
+   "degree": 5
+  },
+  "178": {
+   "compositePrefix": "18776948",
+   "murphyE": 1.55109997e-13,
+   "degree": 5
+  },
+  "179": {
+   "compositePrefix": "20426676",
+   "murphyE": 1.41651327e-13,
+   "degree": 5
+  },
+  "180": {
+   "compositePrefix": "43549553",
+   "murphyE": 1.10080689e-13,
+   "degree": 5
+  },
+  "181": {
+   "compositePrefix": "22085550",
+   "murphyE": 1.0662113e-13,
+   "degree": 5
+  },
+  "182": {
+   "compositePrefix": "11605452",
+   "murphyE": 1.01285754e-13,
+   "degree": 5
+  },
+  "183": {
+   "compositePrefix": "28026497",
+   "murphyE": 7.80305719e-14,
+   "degree": 5
+  },
+  "184": {
+   "compositePrefix": "41801021",
+   "murphyE": 6.72898595e-14,
+   "degree": 5
+  },
+  "185": {
+   "compositePrefix": "33891136",
+   "murphyE": 5.96534053e-14,
+   "degree": 5
+  },
+  "186": {
+   "compositePrefix": "47537797",
+   "murphyE": 5.43620182e-14,
+   "degree": 5
+  },
+  "187": {
+   "compositePrefix": "10251969",
+   "murphyE": 4.42179921e-14,
+   "degree": 5
+  },
+  "188": {
+   "compositePrefix": "10853022",
+   "murphyE": 3.89866556e-14,
+   "degree": 5
+  },
+  "189": {
+   "compositePrefix": "37428469",
+   "murphyE": 3.20165109e-14,
+   "degree": 5
+  },
+  "190": {
+   "compositePrefix": "45664538",
+   "murphyE": 2.86395893e-14,
+   "degree": 5
+  },
+  "191": {
+   "compositePrefix": "21603511",
+   "murphyE": 2.47727783e-14,
+   "degree": 5
+  },
+  "192": {
+   "compositePrefix": "97013767",
+   "murphyE": 1.86465941e-14,
+   "degree": 5
+  },
+  "193": {
+   "compositePrefix": "20730245",
+   "murphyE": 1.91033426e-14,
+   "degree": 5
+  },
+  "194": {
+   "compositePrefix": "24321198",
+   "murphyE": 1.66370644e-14,
+   "degree": 5
+  },
+  "195": {
+   "compositePrefix": "16263247",
+   "murphyE": 1.33541454e-14,
+   "degree": 5
+  },
+  "196": {
+   "compositePrefix": "63504536",
+   "murphyE": 1.18854956e-14,
+   "degree": 5
+  },
+  "197": {
+   "compositePrefix": "59474306",
+   "murphyE": 1.08256177e-14,
+   "degree": 5
+  },
+  "198": {
+   "compositePrefix": "32438713",
+   "murphyE": 8.0919591e-15,
+   "degree": 5
+  },
+  "199": {
+   "compositePrefix": "20729503",
+   "murphyE": 7.33108657e-15,
+   "degree": 5
+  },
+  "200": {
+   "compositePrefix": "12057754",
+   "murphyE": 6.33015024e-15,
+   "degree": 5
+  },
+  "201": {
+   "compositePrefix": "10653658",
+   "murphyE": 5.52199864e-15,
+   "degree": 5
+  },
+  "205": {
+   "compositePrefix": "42689689",
+   "murphyE": 3.40135149e-15,
+   "degree": 5
+  },
+  "206": {
+   "compositePrefix": "39182429",
+   "murphyE": 2.43238164e-15,
+   "degree": 5
+  },
+  "207": {
+   "compositePrefix": "16214028",
+   "murphyE": 2.15547147e-15,
+   "degree": 5
+  },
+  "208": {
+   "compositePrefix": "54939883",
+   "murphyE": 1.5683376e-15,
+   "degree": 5
+  },
+  "209": {
+   "compositePrefix": "21625930",
+   "murphyE": 1.55882269e-15,
+   "degree": 5
+  },
+  "210": {
+   "compositePrefix": "33687295",
+   "murphyE": 1.37764753e-15,
+   "degree": 5
+  },
+  "216": {
+   "compositePrefix": "10492723",
+   "murphyE": 7.01807645e-16,
+   "degree": 6
+  }
+ }
+}

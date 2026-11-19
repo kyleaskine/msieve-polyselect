@@ -1,6 +1,7 @@
-c156  155.3 digits, default norm 5.13e+23; the 2^32 cap binds 0 of 9 a_d (cap/default 5.54..7.65, 0 of 360232 hits); best 1000 by e0 with |c3| below the median: 53%
-c166  165.7 digits, default norm 1.03e+25; the 2^32 cap binds 0 of 23 a_d (cap/default 5.29..8.35, 0 of 868470 hits); best 1000 by e0 with |c3| below the median: 47%
-c170  169.0 digits, default norm 3.47e+25; the 2^32 cap binds 0 of 18 a_d (cap/default 4.74..7.21, 0 of 777081 hits); best 1000 by e0 with |c3| below the median: 48%
-c188  187.1 digits, default norm 2.12e+28; the 2^32 cap binds 0 of 6 a_d (cap/default 1.84..2.59, 0 of 1617310 hits); best 1000 by e0 with |c3| below the median: 55%
-c207  206.1 digits, default norm 2.85e+31; the 2^32 cap binds 6 of 6 a_d (cap/default 0.53..0.68, 928022 of 928022 hits); best 1000 by e0 with |c3| below the median: 69%
-c210  209.5 digits, default norm 8.59e+31; the 2^32 cap binds 14 of 14 a_d (cap/default 0.45..0.78, 2034659 of 2034659 hits); best 1000 by e0 with |c3| below the median: 67%
+the port reproduces test_stage1.cpp's C157 a_d 420 (7.12e+23, q 1..135631423, p 712666..1710400)
+c156  155.3 digits, default norm 5.13e+23;  9 a_d: cap binds  0, q asked 0.0274..0.0802 x 2^32, clamped  0; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 53%
+c166  165.7 digits, default norm 1.03e+25; 23 a_d: cap binds  0, q asked 0.0204..0.0933 x 2^32, clamped  0; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 47%
+c170  169.0 digits, default norm 3.47e+25; 18 a_d: cap binds  0, q asked 0.0332..0.134 x 2^32, clamped  0; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 48%
+c188  187.1 digits, default norm 2.12e+28;  6 a_d: cap binds  0, q asked 1.02..3.18 x 2^32, clamped  6; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 55%
+c207  206.1 digits, default norm 2.85e+31;  6 a_d: cap binds  6, q asked 24.1..24.1 x 2^32, clamped  6; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 69%
+c210  209.5 digits, default norm 8.59e+31; 14 a_d: cap binds 14, q asked 24.1..24.1 x 2^32, clamped 14; 2^32 at 630..630 m0^0.7; best 1000 by e0 with |c3| below the median: 67%
