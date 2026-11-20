@@ -88,7 +88,8 @@ Read these first:
   during stage 1, the e0 stream and breadth (about 35 min of GPU).
 - Layout so far: `src/core` (mpz, integer and double polynomials, CADO-format I/O,
   glibc's log for the device), `src/score` (alpha, norms, stats, rho, MurphyE, the
-  cado_murphy scorer), `src/sopt` (size optimization: the exact GMP path
+  cado_murphy scorer; `msieve_poly.cpp`, msieve SVN 839's analysis, public domain, for
+  the aliquot tracker's skewopt number in best.poly's comment), `src/sopt` (size optimization: the exact GMP path
   `sopt_exact`, the fixed-width port from msieve-s in namespace `ps::dev`, its CPU and
   GPU batch drivers; `polyselect sopt` runs on the GPU by default, falls back to the
   CPU port if the GPU is unavailable, and stops if the device log check fails; `-cpu`
@@ -97,7 +98,9 @@ Read these first:
   `polyselect ropt-search`, s23_ropt's search mode, single or `-batch`), `src/policy`
   (legacy-v1 text rules), `src/driver` (subcommands; `polyselect import` and `polyselect
   ropt`, the reference driver's two halves, the latter's pipeline as a library in
-  `pipeline.h`; the run directory, its step checkpoints and the ordering policies,
+  `pipeline.h`, whose best.poly opens with a two-line msieve-style comment (C<digits>,
+  the window score and MurphyE, msieve's E at its best skew), which `polyselect annotate`
+  writes into runs exported before 2026-11-20, and which `gate-driver` skips; the run directory, its step checkpoints and the ordering policies,
   `rundir.h`; JSON with Python's dict order and `json.dumps` bytes, `json.h`; the
   reference driver's readers and row rules and the e0 ranking key, `pyformats.h`;
   `polyselect stage1`, `stage1_cmd.cpp` over `stage1_run.h`; the framed logs,

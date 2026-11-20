@@ -38,6 +38,7 @@ const Command commands[] = {
     {"stage1", "GPU stage 1 (msieve's, with the Gerbicz engine) into a run directory", ps::cmd_stage1},
     {"import", "take an existing .ms or CADO raw file into a run directory and rank it", ps::cmd_import},
     {"ropt", "an imported run through to best.poly", ps::cmd_ropt},
+    {"annotate", "write best.poly's msieve-style comment into a run exported before it had one", ps::cmd_annotate},
     {"ropt-search", "root optimization of one seed or a batch (s23_ropt's search mode)", ps::cmd_ropt_search},
     {"sopt", "CADO-compatible size optimization of a polynomial file", ps::cmd_sopt},
     {"score", "MurphyE or lattice band score of a polynomial file (cado_murphy's modes)", ps::cmd_score},

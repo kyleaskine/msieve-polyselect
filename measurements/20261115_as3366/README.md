@@ -486,6 +486,11 @@ families from these coefficients' hits below 2^32:
   throughout this job. Only a test sieve can decide between the two.
 - So the 55.7 GPU hours above 2^32 gave at most a 0.5% gain on this number, and on two
   of three scales nothing.
+- **Test sieve (2026-11-20, `../20261120_as3366_testsieve/`):** last2's polynomial wins.
+  At the user's 1.35B relations with qmax/qmin ≤ 6.5 it needs 0.988 of the union
+  winner's GPU days (41.62 against 42.12; yield 1.0096 [1.0044, 1.0147] over the
+  union's band, 115M–750M). Its lead is at low q, +14% at 60M, and turns near 350M. The
+  window had the sign right; MurphyE and skewopt had it wrong.
 
 **Disk:** `runs/as3366_c208_last2/import/e0.txt` (409 MB, the effort-0 sopt of every
 hit) is deleted, as for the union and the C214. `polyselect import` rebuilds it from the

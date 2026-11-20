@@ -902,7 +902,9 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             const Json *c = r.find("configuration");
             return c ? c->as_string() : std::string("declared");
         };
-        run_.write_partial(outputs[0], cado_poly_text(winner.at("poly")));
+        const msieve839::Analysis tracker = tracker_analysis(winner);
+        run_.write_partial(outputs[0], best_poly_comment(winner, S.params, S.lattice, S.qband, tracker) +
+                                           cado_poly_text(winner.at("poly")));
         std::string fin;
         for (size_t i = 0; i < validated.size(); i++) {
             const Json &r = validated[i];
@@ -948,7 +950,9 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             "\nPolicy: " + policy_ + "\nWinner: " + winner.at("phase").as_string() + " " +
             winner.at("search").as_string() + " (" + configuration(winner) + ")\nScore: " +
             fmt_g("%.9g", winner.at("score").as_double()) + "; MurphyE: " +
-            fmt_g("%.9g", winner.at("murphy").as_double()) + "\nPolynomial: " + run_.path(outputs[0]) +
+            fmt_g("%.9g", winner.at("murphy").as_double()) + "\nTracker's scale (msieve E at its best skew): " +
+            fmt_g("%.8e", tracker.e) + " at skew " + fmt_g("%.2f", tracker.skew) +
+            "\nPolynomial: " + run_.path(outputs[0]) +
             "\nFinalists: " + run_.path(outputs[1]) +
             "\nFinal validation: declared controls and skew proposals; fixed-skew scoring at 256,000 MurphyE "
             "angles; exact resultants checked.\nModel ranking; no test sieving performed.\n";
@@ -1115,6 +1119,95 @@ void pipeline_settings_step(RunDir &run, const Settings &s, const std::string &p
 void run_pipeline(RunDir &run, const Settings &s, const Exec &x, const std::string &policy, PipelineInput input)
 {
     Pipeline(run, s, x, policy, input).run();
+}
+
+msieve839::Analysis tracker_analysis(const Json &winner)
+{
+    const PolyPair p = poly_pair(winner.at("poly"));
+    return msieve839::best_skew(p.f, p.g);
+}
+
+std::string best_poly_comment(const Json &winner, const std::string &params, const std::string &lattice,
+                              const std::string &qband, const msieve839::Analysis &a)
+{
+    const PolyPair p = poly_pair(winner.at("poly"));
+    std::string head = "# C" + std::to_string(p.n.str().size());
+    const std::string murphy = fmt_g("%.7g", winner.at("murphy").as_double());
+    if (!lattice.empty())
+        head += " window " + fmt_g("%.7g", winner.at("score").as_double()) + " MurphyE " + murphy +
+                " (lattice band model, " + params + ", lattice " + lattice + ", qband " + qband + ")";
+    else
+        head += " MurphyE " + murphy + " (" + params + ")";
+    char buf[256];
+    snprintf(buf, sizeof buf,
+             "# norm %e alpha %f e %.8e rroots %u (msieve SVN 839 at its best skew, %.2f: the aliquot "
+             "tracker's skewopt)\n",
+             a.norm, a.alpha, a.e, a.rroots, a.skew);
+    return head + "\n" + buf;
+}
+
+namespace {
+
+const char *const kAnnotateUsage =
+    "usage: polyselect annotate --run-dir DIR\n"
+    "  Write best.poly's opening comment (C<digits>, the window score and MurphyE, msieve's E at\n"
+    "  its best skew) into the results of a run exported before polyselect wrote it, from its\n"
+    "  summary.json, and print it. The polynomial lines are unchanged.\n";
+
+} // namespace
+
+int cmd_annotate(int argc, char **argv)
+{
+    std::string dir;
+    for (int i = 1; i < argc; i++) {
+        const std::string a = argv[i];
+        if (a == "--run-dir" && i + 1 < argc) {
+            dir = argv[++i];
+        } else if (a == "-h" || a == "--help") {
+            printf("%s", kAnnotateUsage);
+            return 0;
+        } else {
+            fprintf(stderr, "polyselect annotate: bad argument '%s'\n%s", a.c_str(), kAnnotateUsage);
+            return 2;
+        }
+    }
+    if (dir.empty()) {
+        fprintf(stderr, "polyselect annotate: need --run-dir\n%s", kAnnotateUsage);
+        return 2;
+    }
+    try {
+        RunDir run(dir);
+        const Json summary = Json::parse(read_file(run.path("results/summary.json")));
+        const Json &winner = summary.at("winner");
+        const Json &st = summary.at("settings");
+        auto setting = [&](const char *key) {
+            const Json *v = st.find(key);
+            return v && !v->is_null() ? v->as_string() : std::string();
+        };
+        /* the polynomial without its comment lines, which must be the winner's */
+        const std::string old = read_file(run.path("results/best.poly"));
+        std::string body;
+        for (size_t at = 0; at < old.size();) {
+            size_t end = old.find('\n', at);
+            end = end == std::string::npos ? old.size() : end + 1;
+            if (old[at] != '#')
+                body += old.substr(at, end - at);
+            at = end;
+        }
+        if (body != cado_poly_text(winner.at("poly")))
+            throw RunError(run.path("results/best.poly") + " isn't summary.json's winner");
+        const std::string comment = best_poly_comment(winner, setting("params"), setting("lattice"),
+                                                      setting("qband"), tracker_analysis(winner));
+        run.write_atomic("results/best.poly", comment + body);
+        fputs(comment.c_str(), stdout);
+        return 0;
+    } catch (const RunError &e) {
+        fprintf(stderr, "polyselect annotate: %s\n", e.what());
+        return 1;
+    } catch (const std::exception &e) {
+        fprintf(stderr, "polyselect annotate: %s\n", e.what());
+        return 2;
+    }
 }
 
 int cmd_ropt(int argc, char **argv)

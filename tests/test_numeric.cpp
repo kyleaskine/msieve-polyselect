@@ -1,6 +1,7 @@
 // M1 gate: the scoring core reproduces CADO's values in fixtures/numeric/ bit for bit
 // (tools/reference/ref_dump wrote them from the CADO build the goldens came from), and
-// the e0 stats lines of the C188 sample character for character.
+// the e0 stats lines of the C188 sample character for character. Also msieve SVN 839's E
+// at its best skew against the aliquot tracker's skewopt (tools/skewopt_golden.py).
 //
 // Runs on at most PS_TEST_THREADS threads (default 4): the user's stage 1 host thread
 // is sensitive to CPU contention.
@@ -20,6 +21,7 @@
 #include "check.h"
 #include "core/poly.h"
 #include "score/alpha.h"
+#include "score/msieve_poly.h"
 #include "score/murphy.h"
 #include "score/rho.h"
 #include "score/stats.h"
@@ -321,6 +323,62 @@ template <typename F> void check_grid(const char *name, const std::string &path,
     printf("%s: %zu points%s\n", name, d.rows.size(), bad ? "" : ", all bit-identical");
 }
 
+/* msieve SVN 839's E at its best skew (src/score/msieve_poly.cpp) against the aliquot
+   tracker's skewopt on every polynomial of fixtures/numeric/skewopt.tsv
+   (tools/skewopt_golden.py), its printed text character for character */
+void check_skewopt(const std::string &tsv)
+{
+    std::ifstream in(tsv);
+    CHECK((bool)in);
+    struct Row {
+        std::string file, skew, e;
+        int block;
+    };
+    std::vector<Row> rows;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#' || line.rfind("file\t", 0) == 0)
+            continue;
+        std::istringstream ss(line);
+        Row r;
+        ss >> r.file >> r.block >> r.skew >> r.e;
+        rows.push_back(r);
+    }
+    std::map<std::string, std::vector<PolyPair>> polys;
+    for (const Row &r : rows)
+        if (!polys.count(r.file)) {
+            std::ifstream pin(r.file);
+            PolyPair p;
+            std::string err;
+            int k;
+            while ((k = read_poly_block(pin, p, err, ReadMode::Strict)) > 0)
+                polys[r.file].push_back(p);
+            if (k < 0)
+                fprintf(stderr, "%s: %s\n", r.file.c_str(), err.c_str());
+            CHECK(k == 0);
+        }
+    std::vector<std::string> have(rows.size());
+#pragma omp parallel for schedule(dynamic) num_threads(threads())
+    for (size_t i = 0; i < rows.size(); i++) {
+        const std::vector<PolyPair> &v = polys[rows[i].file];
+        if ((size_t)rows[i].block >= v.size())
+            continue;
+        const msieve839::Analysis a = msieve839::best_skew(v[rows[i].block].f, v[rows[i].block].g);
+        char buf[96];
+        snprintf(buf, sizeof buf, "%.5f %.8e", a.skew, a.e);
+        have[i] = buf;
+    }
+    int bad = 0;
+    for (size_t i = 0; i < rows.size(); i++) {
+        const std::string want = rows[i].skew + " " + rows[i].e;
+        if (have[i] != want && bad++ < 5)
+            fprintf(stderr, "skewopt %s block %d: tracker %s, port %s\n", rows[i].file.c_str(), rows[i].block,
+                    want.c_str(), have[i].c_str());
+    }
+    CHECK(bad == 0 && !rows.empty());
+    printf("skewopt: %zu polynomials%s\n", rows.size(), bad ? "" : ", best skew and E as the tracker prints them");
+}
+
 } // namespace
 
 int main()
@@ -340,5 +398,6 @@ int main()
     check_polys("c188_final", N + "c188_final.dump.tsv", {N + "c188_final.poly"}, true);
     check_polys("c194_final", N + "c194_final.dump.tsv", {N + "c194_final.poly"}, true);
     check_stats_text(N + "c188_e0_sample.txt");
+    check_skewopt(N + "skewopt.tsv");
     return check_done("test_numeric");
 }

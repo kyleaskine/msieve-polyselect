@@ -1,0 +1,17 @@
+target 1.35e+09 raw relations, qmax/qmin <= 6.5; sieved q 6e+07 .. 1.6e+09, 17 windows of 20000
+settings: lim 200000000,300000000 lpb 33,34 mfb 64,96 logI 16 J 32768 side a
+union: tightest band 115.4M .. 749.9M (ratio 6.50), 42.12 GPU days, 371 rel/s
+       least time      115.6M .. 750.2M (ratio 6.49), 42.12 GPU days
+       at   115.4M:  51.35 rel/pair,  114.5 ms/pair
+       at   294.1M:  44.93 rel/pair,  114.3 ms/pair
+       at   749.9M:  35.51 rel/pair,  111.8 ms/pair
+last2: tightest band 113.7M .. 739.2M (ratio 6.50), 41.62 GPU days, 375 rel/s
+       least time      114.0M .. 739.6M (ratio 6.49), 41.63 GPU days
+       at   113.7M:  56.74 rel/pair,  115.8 ms/pair
+       at   289.9M:  46.01 rel/pair,  114.5 ms/pair
+       at   739.2M:  34.42 rel/pair,  111.5 ms/pair
+last2/union: GPU days to the target 0.9882 (tightest bands), 0.9883 (least-time starts)
+from a common qmin 115.4M: union reaches it at 749.9M (ratio 6.50) in 42.12 GPU days; last2 reaches it at 742.2M (ratio 6.43) in 41.69 GPU days
+last2/union yield over 115.4M .. 749.9M (union's tightest band): 1.0096 [1.0044, 1.0147]
+last2/union yield over 80.0M .. 500.0M (the ropt job band): 1.0347 [1.0287, 1.0408]
+last2/union yield over 60.0M .. 1600.0M (the sieved range): 0.9909 [0.9873, 0.9945]

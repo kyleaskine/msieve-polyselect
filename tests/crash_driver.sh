@@ -60,6 +60,29 @@ if ! pipeline; then
 fi
 snapshot > "$work/want"
 echo "crash_driver: uninterrupted run in $(($(date +%s) - start)) s, $(grep -c checkpoints/ "$work/want") steps"
+# best.poly opens with its msieve-style comment, and polyselect annotate, which writes
+# that comment into runs exported before it, gives the export's bytes; a best.poly that
+# isn't the winner's is refused
+best=$run/results/best.poly
+cp "$best" "$work/best.export"
+if ! head -n 2 "$best" | grep -Eq '^# C[0-9]+ window [0-9.e+]+ MurphyE ' ||
+    ! head -n 2 "$best" | grep -Eq '^# norm [0-9.e+-]+ alpha -?[0-9.]+ e [0-9.e+-]+ rroots [0-9]+ \(msieve SVN 839'; then
+    echo "crash_driver: best.poly doesn't open with its comment:"
+    head -n 2 "$best"
+    exit 1
+fi
+if ! "$bin" annotate --run-dir "$run" > "$work/annotate.out" 2>&1 || ! cmp -s "$best" "$work/best.export"; then
+    echo "crash_driver: polyselect annotate didn't rewrite best.poly as the export wrote it"
+    exit 1
+fi
+sed 's/^c0: /c0: 1/' "$work/best.export" > "$best"
+"$bin" annotate --run-dir "$run" > "$work/annotate.out" 2>&1
+status=$?
+cp "$work/best.export" "$best"
+if [ "$status" -ne 1 ] || ! grep -q "isn't summary.json's winner" "$work/annotate.out"; then
+    echo "crash_driver: polyselect annotate accepted another polynomial (status $status)"
+    exit 1
+fi
 steps=${STEPS:-$(cd "$run/checkpoints" && find . -name '*.json' | sed 's|^\./||; s|\.json$||' | LC_ALL=C sort)}
 
 fail=0 trials=0 killed=0

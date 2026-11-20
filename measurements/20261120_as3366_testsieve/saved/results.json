@@ -1,0 +1,1773 @@
+{
+  "settings": {
+    "polys": {
+      "union": "/home/kylea/msieve-polyselect/runs/as3366_c208_union/results/best.poly",
+      "last2": "/home/kylea/msieve-polyselect/runs/as3366_c208_last2/results/best.poly"
+    },
+    "rlim": 200000000,
+    "alim": 300000000,
+    "lpbr": 33,
+    "lpba": 34,
+    "mfbr": 64,
+    "mfba": 96,
+    "logI": 16,
+    "J": 32768,
+    "sq_side": 1,
+    "band": [
+      60000000,
+      1600000000
+    ],
+    "points": 17,
+    "width": 20000,
+    "q0s": [
+      60000000,
+      156248750,
+      252497500,
+      348746250,
+      444995000,
+      541243750,
+      637492500,
+      733741250,
+      829990000,
+      926238750,
+      1022487500,
+      1118736250,
+      1214985000,
+      1311233750,
+      1407482500,
+      1503731250,
+      1599980000
+    ],
+    "params": null,
+    "siever": "/home/kylea/code/cuda-sieve/bench",
+    "gpu_idle": 30.0,
+    "gpu_wait": 21600.0
+  },
+  "midpoints": [
+    60010000.0,
+    156258750.0,
+    252507500.0,
+    348756250.0,
+    445005000.0,
+    541253750.0,
+    637502500.0,
+    733751250.0,
+    830000000.0,
+    926248750.0,
+    1022497500.0,
+    1118746250.0,
+    1214995000.0,
+    1311243750.0,
+    1407492500.0,
+    1503741250.0,
+    1599990000.0
+  ],
+  "weights": [
+    2687566.526170085,
+    5101427.272825629,
+    4974879.373331092,
+    4893203.789076763,
+    4833318.383709266,
+    4786256.969767967,
+    4747616.217148482,
+    4714914.068259898,
+    4686616.776101112,
+    4661711.910643653,
+    4639497.001417689,
+    4619465.235252982,
+    4601239.282899659,
+    4584530.854871404,
+    4569114.864633235,
+    4554812.30430602,
+    2271211.1159582343
+  ],
+  "band": {
+    "union": {
+      "relations": 2803833468.5963783,
+      "se_relations": 3556249.2779917223,
+      "gpu_seconds": 8549179.09038791,
+      "gpu_days": 98.94883206467489,
+      "relations_per_second": 327.9652278835531
+    },
+    "last2": {
+      "relations": 2778754731.628686,
+      "se_relations": 3710355.2813978335,
+      "gpu_seconds": 8544675.987213623,
+      "gpu_days": 98.89671281497249,
+      "relations_per_second": 325.2030546022874
+    }
+  },
+  "ratios": {
+    "last2/union": {
+      "ratio": 0.9910555540303729,
+      "low": 0.9874847424110172,
+      "high": 0.9946392779460642
+    }
+  },
+  "throughput_ratios": {
+    "last2/union": 0.9915778471422391
+  },
+  "per_window": {
+    "last2/union": [
+      {
+        "q0": 60000000,
+        "ratio": 1.1433282321932232,
+        "low": 1.130696797116414,
+        "high": 1.1561007777361687,
+        "time": 1.0144205558468797
+      },
+      {
+        "q0": 156248750,
+        "ratio": 1.0700064516001369,
+        "low": 1.0571590642909485,
+        "high": 1.0830099699649511,
+        "time": 1.0078513478147082
+      },
+      {
+        "q0": 252497500,
+        "ratio": 1.0298553454587023,
+        "low": 1.0162741179589376,
+        "high": 1.043618069010704,
+        "time": 1.0024466969591053
+      },
+      {
+        "q0": 348746250,
+        "ratio": 1.005571079660357,
+        "low": 0.9926907028154158,
+        "high": 1.0186185821842202,
+        "time": 1.0008758868354208
+      },
+      {
+        "q0": 444995000,
+        "ratio": 0.9823590118885178,
+        "low": 0.9687187578764457,
+        "high": 0.9961913304477054,
+        "time": 0.9957776213933849
+      },
+      {
+        "q0": 541243750,
+        "ratio": 0.9829640356985676,
+        "low": 0.9684153045515576,
+        "high": 0.9977313358592986,
+        "time": 1.0041045774962079
+      },
+      {
+        "q0": 637492500,
+        "ratio": 0.9826759810450587,
+        "low": 0.9687186525734636,
+        "high": 0.9968344071393191,
+        "time": 0.9990182954038376
+      },
+      {
+        "q0": 733741250,
+        "ratio": 0.966461867552941,
+        "low": 0.9525012741061462,
+        "high": 0.9806270782266991,
+        "time": 0.9975849731663685
+      },
+      {
+        "q0": 829990000,
+        "ratio": 0.9575606205856171,
+        "low": 0.9432144975034878,
+        "high": 0.9721249456229031,
+        "time": 0.9980300859598853
+      },
+      {
+        "q0": 926238750,
+        "ratio": 0.9486534811937731,
+        "low": 0.9343881197872966,
+        "high": 0.9631366327580524,
+        "time": 0.9960559340265328
+      },
+      {
+        "q0": 1022487500,
+        "ratio": 0.9534001221642451,
+        "low": 0.9380991939272002,
+        "high": 0.9689506171917005,
+        "time": 1.001973979362943
+      },
+      {
+        "q0": 1118736250,
+        "ratio": 0.9500627381646162,
+        "low": 0.9342297923428119,
+        "high": 0.9661640143002799,
+        "time": 0.9970690114575007
+      },
+      {
+        "q0": 1214985000,
+        "ratio": 0.9585709130920688,
+        "low": 0.9434313694152792,
+        "high": 0.9739534058483271,
+        "time": 0.9882788402220851
+      },
+      {
+        "q0": 1311233750,
+        "ratio": 0.9569095130204299,
+        "low": 0.9402684834198982,
+        "high": 0.9738450583588056,
+        "time": 0.9986601161232692
+      },
+      {
+        "q0": 1407482500,
+        "ratio": 0.9662865918327124,
+        "low": 0.9502316437737779,
+        "high": 0.9826128014928195,
+        "time": 0.9960470757344354
+      },
+      {
+        "q0": 1503731250,
+        "ratio": 0.9463616681014609,
+        "low": 0.930894326700265,
+        "high": 0.9620860082222313,
+        "time": 0.9973033707865169
+      },
+      {
+        "q0": 1599980000,
+        "ratio": 0.9537560652606611,
+        "low": 0.9369956625866342,
+        "high": 0.9708162677192678,
+        "time": 1.0010786516853933
+      }
+    ]
+  },
+  "rows": [
+    {
+      "poly": "union",
+      "q0": 60000000,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1106,
+      "primes": 719,
+      "relations": 59053,
+      "unique_relations": 59048,
+      "duplicates": 5,
+      "ambiguous_special_q": 5,
+      "rel_per_pair": 53.388788426763114,
+      "se_rel_per_pair": 0.22051941272811182,
+      "ms_per_pair": 114.42,
+      "rel_per_second": 466.6036394578143,
+      "board_watts": 246.9206896551724,
+      "gpu_gate": {
+        "samples": [
+          40.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "72d83cd55a4210590e77c0908af58d5ccdbb7a7602454d39e40c979e8b2955e7"
+    },
+    {
+      "poly": "last2",
+      "q0": 60000000,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1100,
+      "primes": 703,
+      "relations": 67150,
+      "unique_relations": 67145,
+      "duplicates": 5,
+      "ambiguous_special_q": 5,
+      "rel_per_pair": 61.04090909090909,
+      "se_rel_per_pair": 0.23694350721934435,
+      "ms_per_pair": 116.07,
+      "rel_per_second": 525.8973816740681,
+      "board_watts": 246.66666666666666,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "3bb31bd4f8673ef922203c5171a4c662a3e23acaca4070d737849e82f22124a0"
+    },
+    {
+      "poly": "last2",
+      "q0": 156248750,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1093,
+      "primes": 701,
+      "relations": 58290,
+      "unique_relations": 58289,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 53.329368709972556,
+      "se_rel_per_pair": 0.23632800196656592,
+      "ms_per_pair": 115.53,
+      "rel_per_second": 461.6062382928465,
+      "board_watts": 246.75619834710744,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "54 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "10be9a11b64f813d466f7164f7c627cde3f7458135ce26179513db49fbd139e0"
+    },
+    {
+      "poly": "union",
+      "q0": 156248750,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1039,
+      "primes": 649,
+      "relations": 51785,
+      "unique_relations": 51784,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 49.840230991337826,
+      "se_rel_per_pair": 0.2134771450631141,
+      "ms_per_pair": 114.63,
+      "rel_per_second": 434.7922096426575,
+      "board_watts": 247.29285714285714,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "4b8b84a13cd529018ccedc2eefecaf93ca6ad350c1bf3da24ba8f972c273c4c2"
+    },
+    {
+      "poly": "union",
+      "q0": 252497500,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1022,
+      "primes": 634,
+      "relations": 47343,
+      "unique_relations": 47342,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 46.32289628180039,
+      "se_rel_per_pair": 0.2139407728766055,
+      "ms_per_pair": 114.44,
+      "rel_per_second": 404.7788909629535,
+      "board_watts": 247.02935779816514,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "57 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "1e111a5ec0b4c694a743f7a74faa8627a6c2928aa439575de02aff5307621b51"
+    },
+    {
+      "poly": "last2",
+      "q0": 252497500,
+      "width": 20000,
+      "order": 1,
+      "pairs": 935,
+      "primes": 604,
+      "relations": 44607,
+      "unique_relations": 44605,
+      "duplicates": 2,
+      "ambiguous_special_q": 2,
+      "rel_per_pair": 47.705882352941174,
+      "se_rel_per_pair": 0.23635394361337012,
+      "ms_per_pair": 114.72,
+      "rel_per_second": 415.8462548199196,
+      "board_watts": 247.32761904761907,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "48214f4ea1fe40b727dda542992a9a9f10a9f72dc5ab464166e4af3cb4760d34"
+    },
+    {
+      "poly": "last2",
+      "q0": 348746250,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1004,
+      "primes": 649,
+      "relations": 43513,
+      "unique_relations": 43513,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 43.33964143426295,
+      "se_rel_per_pair": 0.20416134881263195,
+      "ms_per_pair": 114.27,
+      "rel_per_second": 379.2740127265507,
+      "board_watts": 247.20925925925926,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "2c86898c270d93e28d5ace4af64dc738a32c2f8eb7e2530525b037f5cf5c9742"
+    },
+    {
+      "poly": "union",
+      "q0": 348746250,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1065,
+      "primes": 670,
+      "relations": 45902,
+      "unique_relations": 45901,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 43.099530516431926,
+      "se_rel_per_pair": 0.1978506782340889,
+      "ms_per_pair": 114.17,
+      "rel_per_second": 377.503113921625,
+      "board_watts": 247.32053571428574,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.3
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "11 %, 2912 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "7a45c2636d730f11097a4824ea9768e0b605b8de9698d307fc960beec8e63b44"
+    },
+    {
+      "poly": "union",
+      "q0": 444995000,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1014,
+      "primes": 650,
+      "relations": 41456,
+      "unique_relations": 41456,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 40.883629191321496,
+      "se_rel_per_pair": 0.20521266113821532,
+      "ms_per_pair": 113.68,
+      "rel_per_second": 359.6378359546226,
+      "board_watts": 247.59714285714287,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2916 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "d96112d401f60629c9fa1200af11fe301b70b1c600d6bc9a79cedcc13bf6da27"
+    },
+    {
+      "poly": "last2",
+      "q0": 444995000,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1016,
+      "primes": 652,
+      "relations": 40808,
+      "unique_relations": 40805,
+      "duplicates": 3,
+      "ambiguous_special_q": 4,
+      "rel_per_pair": 40.16240157480315,
+      "se_rel_per_pair": 0.2036044507657271,
+      "ms_per_pair": 113.2,
+      "rel_per_second": 354.7915333463175,
+      "board_watts": 247.7047619047619,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "f52f4eacf70552ba66f8d90043240923fa973868a44dd7fbd24c91eafcac5894"
+    },
+    {
+      "poly": "last2",
+      "q0": 541243750,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1002,
+      "primes": 629,
+      "relations": 38335,
+      "unique_relations": 38335,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 38.25848303393214,
+      "se_rel_per_pair": 0.20244081738440953,
+      "ms_per_pair": 112.53,
+      "rel_per_second": 339.98474214815724,
+      "board_watts": 247.90873786407766,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "a834214d4df7ec17cf12d389b197c1c9378d5d982854a683cf0cc587994c2eaf"
+    },
+    {
+      "poly": "union",
+      "q0": 541243750,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1007,
+      "primes": 633,
+      "relations": 39197,
+      "unique_relations": 39194,
+      "duplicates": 3,
+      "ambiguous_special_q": 3,
+      "rel_per_pair": 38.92154915590864,
+      "se_rel_per_pair": 0.2127679386359026,
+      "ms_per_pair": 112.07,
+      "rel_per_second": 347.2967712671424,
+      "board_watts": 247.14174757281552,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2927 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "59 %, 2927 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "bebd757347d6c6641ce0b33761a71e36539326c2ea34c1bc9f5388eb37663420"
+    },
+    {
+      "poly": "union",
+      "q0": 637492500,
+      "width": 20000,
+      "order": 0,
+      "pairs": 995,
+      "primes": 636,
+      "relations": 36789,
+      "unique_relations": 36789,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 36.97386934673367,
+      "se_rel_per_pair": 0.18218823941332948,
+      "ms_per_pair": 112.05,
+      "rel_per_second": 329.9765225054321,
+      "board_watts": 247.11960784313726,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "52 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "2658285893b0a129b5e1e9f1047c49185ca3c1881d1cf5990b8ae7fc38004ac7"
+    },
+    {
+      "poly": "last2",
+      "q0": 637492500,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1017,
+      "primes": 638,
+      "relations": 36951,
+      "unique_relations": 36951,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 36.333333333333336,
+      "se_rel_per_pair": 0.19563110419741692,
+      "ms_per_pair": 111.94,
+      "rel_per_second": 324.57864332082664,
+      "board_watts": 247.68942307692308,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "7bb0b6fc8ba02d492249877301631ff6f47cc20235098259bf920cf52b81b885"
+    },
+    {
+      "poly": "last2",
+      "q0": 733741250,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1006,
+      "primes": 629,
+      "relations": 34707,
+      "unique_relations": 34706,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 34.49900596421471,
+      "se_rel_per_pair": 0.18679223673254913,
+      "ms_per_pair": 111.53,
+      "rel_per_second": 309.32489880942086,
+      "board_watts": 247.06274509803924,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.3
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "53 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "a92c5dfaebe1f395fc85da19e4e10b0c03a9891ad4fac26f401d9caf27d5943f"
+    },
+    {
+      "poly": "union",
+      "q0": 733741250,
+      "width": 20000,
+      "order": 1,
+      "pairs": 971,
+      "primes": 636,
+      "relations": 34661,
+      "unique_relations": 34661,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 35.6961894953656,
+      "se_rel_per_pair": 0.18130347909660963,
+      "ms_per_pair": 111.8,
+      "rel_per_second": 319.2861314433417,
+      "board_watts": 247.9060606060606,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "8 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "e71089c0cd0a4e4969e300be6e8bfa6bd0b440761456cc514cb751116d4ce094"
+    },
+    {
+      "poly": "union",
+      "q0": 829990000,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1012,
+      "primes": 632,
+      "relations": 35009,
+      "unique_relations": 35009,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 34.59387351778656,
+      "se_rel_per_pair": 0.18011984280747506,
+      "ms_per_pair": 111.68,
+      "rel_per_second": 309.7588961119857,
+      "board_watts": 248.0368932038835,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "5b075c64967eaabca7ca0adaece22a70ff30f97c54724d9f5cdf07f76f92bb93"
+    },
+    {
+      "poly": "last2",
+      "q0": 829990000,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1026,
+      "primes": 631,
+      "relations": 33987,
+      "unique_relations": 33987,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 33.12573099415204,
+      "se_rel_per_pair": 0.1879968973287451,
+      "ms_per_pair": 111.46,
+      "rel_per_second": 297.19837604658215,
+      "board_watts": 247.98666666666665,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2927 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2927 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "956ef4dc0b5cb80f19ce0e9a302fbea2f11a3c3f4c2c2ea9d57699b5131ce970"
+    },
+    {
+      "poly": "last2",
+      "q0": 926238750,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1033,
+      "primes": 640,
+      "relations": 33116,
+      "unique_relations": 33116,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 32.05808325266215,
+      "se_rel_per_pair": 0.18758740784359645,
+      "ms_per_pair": 111.12,
+      "rel_per_second": 288.4996693004153,
+      "board_watts": 248.0452830188679,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "31 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "0429f4e9496015f7ae499eb521d4b99f24ef50841ddc7cc411ab398b585fd989"
+    },
+    {
+      "poly": "union",
+      "q0": 926238750,
+      "width": 20000,
+      "order": 1,
+      "pairs": 948,
+      "primes": 582,
+      "relations": 32037,
+      "unique_relations": 32036,
+      "duplicates": 1,
+      "ambiguous_special_q": 1,
+      "rel_per_pair": 33.79324894514768,
+      "se_rel_per_pair": 0.1707220082230329,
+      "ms_per_pair": 111.56,
+      "rel_per_second": 302.91546203968875,
+      "board_watts": 248.00309278350514,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2909 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "72ba55a003962a0d490d422d5e6f8edb85f73b2aa6eca7dc83ae200f98fd265c"
+    },
+    {
+      "poly": "union",
+      "q0": 1022487500,
+      "width": 20000,
+      "order": 0,
+      "pairs": 926,
+      "primes": 596,
+      "relations": 30312,
+      "unique_relations": 30312,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 32.734341252699785,
+      "se_rel_per_pair": 0.18490930645708079,
+      "ms_per_pair": 111.45,
+      "rel_per_second": 293.7132458743812,
+      "board_watts": 247.8557894736842,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2909 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2909 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "06739c599b244ceeb2005a91c5bad9e4ebb430c8e5e450ad399290c33d7eaf0c"
+    },
+    {
+      "poly": "last2",
+      "q0": 1022487500,
+      "width": 20000,
+      "order": 1,
+      "pairs": 986,
+      "primes": 617,
+      "relations": 30772,
+      "unique_relations": 30772,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 31.20892494929006,
+      "se_rel_per_pair": 0.18785545473299714,
+      "ms_per_pair": 111.67,
+      "rel_per_second": 279.47456746924024,
+      "board_watts": 247.95490196078433,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2909 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "4 %, 2866 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "8cccc0b5dfb4d46c9388884657665a4726a168ec78a2901242379ef336b600b2"
+    },
+    {
+      "poly": "last2",
+      "q0": 1118736250,
+      "width": 20000,
+      "order": 0,
+      "pairs": 885,
+      "primes": 587,
+      "relations": 26974,
+      "unique_relations": 26974,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 30.47909604519774,
+      "se_rel_per_pair": 0.19011902078408255,
+      "ms_per_pair": 112.26,
+      "rel_per_second": 271.5045077961673,
+      "board_watts": 247.95531914893616,
+      "gpu_gate": {
+        "samples": [
+          5.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.3
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2877 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2866 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "263f5c74dae4fcb705c7535c5ddaddaa6c0a377b177d371d091df06c197d065c"
+    },
+    {
+      "poly": "union",
+      "q0": 1118736250,
+      "width": 20000,
+      "order": 1,
+      "pairs": 912,
+      "primes": 568,
+      "relations": 29258,
+      "unique_relations": 29258,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 32.08114035087719,
+      "se_rel_per_pair": 0.18874024204795106,
+      "ms_per_pair": 112.59,
+      "rel_per_second": 284.93774181434577,
+      "board_watts": 247.82210526315788,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2878 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "49 %, 2882 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "82e1ced08fb1111e65709f98eecfcc99a12993ab9796bceb83ceac2e3d318781"
+    },
+    {
+      "poly": "union",
+      "q0": 1214985000,
+      "width": 20000,
+      "order": 0,
+      "pairs": 980,
+      "primes": 612,
+      "relations": 30601,
+      "unique_relations": 30601,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 31.225510204081633,
+      "se_rel_per_pair": 0.16384116945511515,
+      "ms_per_pair": 113.47,
+      "rel_per_second": 275.18736409695634,
+      "board_watts": 247.84190476190477,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          4.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "2 %, 2889 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "1 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "4f2a2130a993dc0cc41d5255df52b40ecbc958764da21d7bbd7d34f1e018864f"
+    },
+    {
+      "poly": "last2",
+      "q0": 1214985000,
+      "width": 20000,
+      "order": 1,
+      "pairs": 954,
+      "primes": 606,
+      "relations": 28555,
+      "unique_relations": 28555,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 29.931865828092242,
+      "se_rel_per_pair": 0.18558875204734432,
+      "ms_per_pair": 112.14,
+      "rel_per_second": 266.9151580889267,
+      "board_watts": 248.1080808080808,
+      "gpu_gate": {
+        "samples": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2924 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "37 %, 2890 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "0b2d710c5f3dcf8a1196849e5dc2a1cfd6e3dafbe0afd8220cb4220b85ea21a9"
+    },
+    {
+      "poly": "last2",
+      "q0": 1311233750,
+      "width": 20000,
+      "order": 0,
+      "pairs": 929,
+      "primes": 608,
+      "relations": 27039,
+      "unique_relations": 27039,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 29.105489773950485,
+      "se_rel_per_pair": 0.1874187601552976,
+      "ms_per_pair": 111.8,
+      "rel_per_second": 260.33532892621184,
+      "board_watts": 247.6291666666667,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2890 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2890 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "b3489d6cf3261dd6d99874f9e50e2dbe6a865c9135b553239e915977835b3b3b"
+    },
+    {
+      "poly": "union",
+      "q0": 1311233750,
+      "width": 20000,
+      "order": 1,
+      "pairs": 942,
+      "primes": 599,
+      "relations": 28652,
+      "unique_relations": 28652,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 30.416135881104033,
+      "se_rel_per_pair": 0.18910314301248082,
+      "ms_per_pair": 111.95,
+      "rel_per_second": 271.69393373027276,
+      "board_watts": 247.8237113402062,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2894 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2931 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "5a37832d588fe7f4002ae2388de315d7964aa5bf5276f8172c6978b317257c2c"
+    },
+    {
+      "poly": "union",
+      "q0": 1407482500,
+      "width": 20000,
+      "order": 0,
+      "pairs": 927,
+      "primes": 594,
+      "relations": 27496,
+      "unique_relations": 27496,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 29.661272923408845,
+      "se_rel_per_pair": 0.1682992192626901,
+      "ms_per_pair": 111.31,
+      "rel_per_second": 266.47446701472325,
+      "board_watts": 248.00105263157894,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.3
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2894 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2892 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "65581640cf8776e751262c7b8ca0e083bde75bed110b6c55b8043d182736ee44"
+    },
+    {
+      "poly": "last2",
+      "q0": 1407482500,
+      "width": 20000,
+      "order": 1,
+      "pairs": 930,
+      "primes": 587,
+      "relations": 26655,
+      "unique_relations": 26655,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 28.661290322580644,
+      "se_rel_per_pair": 0.1832563844073119,
+      "ms_per_pair": 110.87,
+      "rel_per_second": 258.5125852131383,
+      "board_watts": 247.28315789473686,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2903 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "0 %, 2892 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "ba84057177962a4a206159b318da64ec68043f2ade1392965edc7a2b826aeb0d"
+    },
+    {
+      "poly": "last2",
+      "q0": 1503731250,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1008,
+      "primes": 627,
+      "relations": 28065,
+      "unique_relations": 28065,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 27.842261904761905,
+      "se_rel_per_pair": 0.1673957641508192,
+      "ms_per_pair": 110.95,
+      "rel_per_second": 250.94422627095003,
+      "board_watts": 248.2242718446602,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2900 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "31 %, 2982 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "339f2c2ef536481065c95ed63ef1860285b78949df175f2a896ae454c4be7826"
+    },
+    {
+      "poly": "union",
+      "q0": 1503731250,
+      "width": 20000,
+      "order": 1,
+      "pairs": 1004,
+      "primes": 618,
+      "relations": 29538,
+      "unique_relations": 29538,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 29.4203187250996,
+      "se_rel_per_pair": 0.17291531370902416,
+      "ms_per_pair": 111.25,
+      "rel_per_second": 264.4523031469627,
+      "board_watts": 247.50588235294117,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2983 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "34 %, 2983 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "fd47797bf803a80b5e49a8e5ca9c4f7ec093bbf02afe8902d16ff84e6e81ef3c"
+    },
+    {
+      "poly": "union",
+      "q0": 1599980000,
+      "width": 20000,
+      "order": 0,
+      "pairs": 1021,
+      "primes": 627,
+      "relations": 29054,
+      "unique_relations": 29054,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 28.4564152791381,
+      "se_rel_per_pair": 0.179485820680445,
+      "ms_per_pair": 111.25,
+      "rel_per_second": 255.7880025091065,
+      "board_watts": 247.85865384615383,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2985 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "14 %, 2985 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "419cca33e2ea0b12a7b4fe4e7a23ea69b19ec33961a8845781b06ca39b4cc96b"
+    },
+    {
+      "poly": "last2",
+      "q0": 1599980000,
+      "width": 20000,
+      "order": 1,
+      "pairs": 961,
+      "primes": 604,
+      "relations": 26082,
+      "unique_relations": 26082,
+      "duplicates": 0,
+      "ambiguous_special_q": 0,
+      "rel_per_pair": 27.14047866805411,
+      "se_rel_per_pair": 0.1759780418121286,
+      "ms_per_pair": 111.37,
+      "rel_per_second": 243.69649517872057,
+      "board_watts": 247.447,
+      "gpu_gate": {
+        "samples": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "busy": false,
+        "limit": 30.0,
+        "waited_seconds": 2.2
+      },
+      "gpu_before": {
+        "apps": [],
+        "gpu": "0 %, 2942 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "gpu_after": {
+        "apps": [],
+        "gpu": "5 %, 2972 MiB",
+        "returncodes": [
+          0,
+          0
+        ]
+      },
+      "verified": true,
+      "relation_sha256": "bb7fbde34cec5cc11b64d497731caea82e3eebfc4b92f899e13337cc30029641"
+    }
+  ],
+  "verified_relations": 1253749,
+  "duplicates_removed": 24,
+  "busy_windows": 0,
+  "engine_commits": [
+    "334e4819-dirty"
+  ],
+  "caveat": "Yield intervals are 95%, clustered by special-q prime within each window and independent between windows. Timing is one unreplicated run per window. Projected relations do not remove duplicates between special-q of a full run.",
+  "raw_artifacts": "/home/kylea/msieve-polyselect/runs/as3366_testsieve"
+}

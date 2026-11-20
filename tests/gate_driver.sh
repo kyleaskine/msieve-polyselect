@@ -3,7 +3,8 @@
 # for each run, `polyselect import` of its inputs/source.raw, then `polyselect ropt` with
 # its params, lattice and q band (settings.json) and the reference's other settings, on
 # the GPU at nice 19. Byte for byte:
-#   results/best.poly and finalists.poly
+#   results/best.poly (after its two-line msieve-style comment, which the reference
+#     driver didn't write) and finalists.poly
 #   summary.json's canonical keys: n, input_polynomials, searches, objective, winner,
 #     finalists, final_scoring, partial_murphy_searches (the rest names paths and
 #     settings), and "policy" must be legacy-v1
@@ -117,7 +118,13 @@ for run in $runs; do
     for f in "$ref"/scores/*.poly "$ref"/scores/*.tsv "$ref"/scores/*.json; do
         same "$dir/scores/$(basename "$f")" "$f" "scores/$(basename "$f")"
     done
-    same "$dir/results/best.poly" "$ref/results/best.poly" "best.poly"
+    # best.poly less its two-line opening comment, which the reference driver didn't write
+    if [ "$(head -n 2 "$dir/results/best.poly" | grep -c '^# ')" -ne 2 ]; then
+        echo "gate_driver: $run: best.poly doesn't open with its two comment lines"
+        fail=$((fail + 1))
+    fi
+    tail -n +3 "$dir/results/best.poly" > "$work/$run.best"
+    same "$work/$run.best" "$ref/results/best.poly" "best.poly"
     same "$dir/results/finalists.poly" "$ref/results/finalists.poly" "finalists.poly"
     for key in n input_polynomials searches objective winner finalists final_scoring partial_murphy_searches; do
         section "$dir/results/summary.json" "$key" > "$work/$run.mine"

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "driver/rundir.h"
+#include "score/msieve_poly.h"
 
 namespace ps {
 
@@ -56,5 +57,16 @@ enum class PipelineInput { Import, Stream };
  * RunError for a problem with the run, std::runtime_error for the GPU or I/O. */
 void run_pipeline(RunDir &run, const PipelineSettings &s, const PipelineExec &x, const std::string &policy,
                   PipelineInput input);
+
+/* best.poly's opening comment, in msieve's style. The first line has the size (C<digits of
+ * n>) and the winner's scores under the run's ranking: the lattice band model's window
+ * score and MurphyE under the job's bounds, or MurphyE alone without --lattice. The second
+ * line is msieve's "# norm .. alpha .. e .. rroots .." from msieve SVN 839's analysis at
+ * its best skew (src/score/msieve_poly.h, a, from tracker_analysis): the aliquot tracker's
+ * skewopt, with e to its nine digits. The file's skew: line stays the pipeline's. */
+std::string best_poly_comment(const Json &winner, const std::string &params, const std::string &lattice,
+                              const std::string &qband, const msieve839::Analysis &a);
+/* that analysis of the winner's polynomial: msieve839::best_skew */
+msieve839::Analysis tracker_analysis(const Json &winner);
 
 } // namespace ps
