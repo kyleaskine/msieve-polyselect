@@ -1,0 +1,12 @@
+C214, the e0 best 1,000 (the resopt input):
+  effort 0 : 1000; |lambda| = 1 2.8%; quantiles 10/25/50/75/90/99%: [7, 42, 267, 1002, 3255, 30168]
+  effort 50: 1000; |lambda| = 1 2.8%; quantiles 10/25/50/75/90/99%: [7, 42, 267, 1002, 3255, 30168]
+  same lambda at both efforts: 996 of 1000; effort 50 larger: 2, smaller: 2
+  exp_E median: effort 0 60.28, effort 50 60.25
+  effort 50: of 972 lambda > 1, 393 are 13-smooth; random integers of the same sizes: 373
+C214, every 100th hit (unselected), effort 0:
+  effort 0 : 20750; |lambda| = 1 8.0%; quantiles 10/25/50/75/90/99%: [681, 6549, 21352, 89668, 219307, 473347]
+  effort 0 : of 19089 lambda > 1, 422 are 13-smooth; random integers of the same sizes: 546
+  exp_E deciles (best first): |lambda| = 1 share and median |lambda|:
+   1%/17304  1%/54683  1%/82072  1%/108727  1%/106771  6%/29272  12%/7181  17%/9822  19%/12452  23%/12556
+  by raw a_d (median |lambda|, share = 1): 1: 20461, 12%, 2: 20801, 9%, 3: 18585, 10%, 4: 21329, 8%, 5: 21885, 9%, 6: 19773, 8%, 7: 20299, 7%, 8: 22670, 7%, 9: 22788, 7%, 10: 21725, 7%, 11: 22651, 7%, 12: 21031, 7%, 13: 23354, 6%

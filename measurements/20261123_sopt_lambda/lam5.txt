@@ -1,0 +1,8 @@
+../build/sopt_lambda/c214_sample_e0.txt: 20750 polys, 51.1% with a real q2
+  by e0 exp_E decile (best first): share with a real q2; |lambda| = 1 share among those without
+   91%/4%  94%/4%  95%/6%  92%/9%  85%/7%  49%/11%  4%/12%  1%/17%  0%/19%  0%/23%
+  best 1%: 84% with a real q2
+c214/pipeline/resopt_output.txt: 1000 polys, 83.0% with a real q2
+as3366_c208_union/pipeline/resopt_output.txt: 1000 polys, 82.9% with a real q2
+backups/c210/pipeline/resopt_output.txt: 1000 polys, 82.8% with a real q2
+backups/c188/pipeline/resopt_output.txt: 1000 polys, 77.8% with a real q2

@@ -1,0 +1,13 @@
+Effort-50 seeds (each job's 300; content seeds left out) against their family's best breadth
+window: Spearman rho (window against minus the proxy), and the rank among the seeds of the
+job winner's seed (1 = the proxy's best); for the sign, the winner's raw sign.
+job                seeds  exp_E             lognorm           lognorm+alpha     exp_E+0.05 log2 lam exp_E+0.1 log2 lam exp_E+0.2 log2 lam opp sign         
+c156                 300  +0.39 (win 1)     -0.03 (win 17)    -0.05 (win 49)    +0.61 (win 1)     +0.69 (win 1)     +0.74 (win 1)     -0.24 (win opp)  
+c166                 300  +0.22 (win 4)     -0.11 (win 4)     -0.10 (win 25)    +0.53 (win 5)     +0.65 (win 5)     +0.72 (win 7)     -0.18 (win opp)  
+c170                 300  +0.38 (win 155)   -0.06 (win 22)    -0.04 (win 49)    +0.63 (win 103)   +0.72 (win 79)    +0.78 (win 52)    -0.23 (win opp)  
+c188                 300  +0.36 (win 5)     +0.08 (win 74)    +0.02 (win 37)    +0.55 (win 5)     +0.63 (win 5)     +0.67 (win 7)     -0.26 (win opp)  
+c207                 300  +0.44 (win 2)     +0.29 (win 3)     +0.21 (win 92)    +0.54 (win 2)     +0.56 (win 2)     +0.56 (win 2)     -0.31 (win opp)  
+as3366_c208_union    300  +0.41 (win 21)    +0.19 (win 2)     +0.22 (win 84)    +0.52 (win 18)    +0.55 (win 19)    +0.54 (win 17)    -0.32 (win opp)  
+as3366_c208_last2     75  +0.26 (win 3)     +0.01 (win 9)     +0.10 (win 4)     +0.54 (win 3)     +0.69 (win 2)     +0.76 (win 3)     -0.28 (win opp)  
+c210                 300  +0.46 (win 6)     +0.31 (win 8)     +0.22 (win 14)    +0.58 (win 8)     +0.61 (win 7)     +0.60 (win 13)    -0.25 (win same) 
+c214                 300  +0.46 (win 4)     +0.22 (win 8)     +0.14 (win 6)     +0.60 (win 3)     +0.63 (win 2)     +0.62 (win 1)     -0.19 (win same) 

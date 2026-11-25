@@ -217,5 +217,50 @@ for bad in "--qmin 4294967296" "--qmin 6000 --qmax 5000" "--qmin 4294967296 --qm
         fail=$((fail + 1))
     fi
 done
+# --no-q-bound: without an explicit --qmax it is refused before its settings are written;
+# with one, a window past every unit's size formula (which stops below 4e8 here) is
+# searched and recorded (its top as "qmax_absolute", which builds from before the flag
+# can't read), a resume naming only the run directory accepts it, and one with the same
+# arguments but not the flag, or with the flag but not --qmax, is refused as a mismatch
+trials=$((trials + 1))
+rm -rf "$work/bad"
+"$bin" stage1 --run-dir "$work/bad" --n "$n" --min-coeff 60 --max-coeff 120 --no-q-bound --aprog 1 --cpu-reference \
+    > "$work/bad.out" 2>&1
+status=$?
+cat "$work/bad.out" >> "$log"
+if [ "$status" -ne 1 ] || [ -e "$work/bad/stage1/settings.json" ] || ! grep -q "needs an explicit --qmax" "$work/bad.out"; then
+    echo "crash_stage1: --no-q-bound without --qmax wasn't refused before its settings were written (status $status)"
+    fail=$((fail + 1))
+fi
+nb=$work/nobound
+nbargs="--n $n --min-coeff 60 --max-coeff 120 --qmin 400000000 --qmax 400005000 --aprog 1 --cpu-reference"
+rm -rf "$nb"
+trials=$((trials + 1))
+# shellcheck disable=SC2086
+"$bin" stage1 --run-dir "$nb" $nbargs --no-q-bound >> "$log" 2>&1
+status=$?
+if [ "$status" -ne 0 ] || ! grep -q '"qmax_absolute": 400005000' "$nb/stage1/settings.json" ||
+    grep -q '"qmax"' "$nb/stage1/settings.json" ||
+    [ "$(grep -c 'specialq 400000000 - 400005000' "$nb/logs/stage1.log")" -ne 2 ]; then
+    echo "crash_stage1: a --no-q-bound run past the size formula's bound didn't search its window on both units (status $status)"
+    fail=$((fail + 1))
+fi
+trials=$((trials + 1))
+# --cpu-reference: if the first run left a unit undone, the resume stays off the GPU
+if ! "$bin" stage1 --run-dir "$nb" --cpu-reference >> "$log" 2>&1; then
+    echo "crash_stage1: a resume of the --no-q-bound run naming only its directory was refused"
+    fail=$((fail + 1))
+fi
+for resume in "$nbargs" "--no-q-bound --cpu-reference"; do
+    trials=$((trials + 1))
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$nb" $resume > "$work/nb.out" 2>&1
+    status=$?
+    cat "$work/nb.out" >> "$log"
+    if [ "$status" -ne 1 ] || ! grep -q "differ from the arguments" "$work/nb.out"; then
+        echo "crash_stage1: a resume of the --no-q-bound run with '$resume' wasn't refused as a settings mismatch (status $status)"
+        fail=$((fail + 1))
+    fi
+done
 echo "crash_stage1: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
 [ "$fail" -eq 0 ]

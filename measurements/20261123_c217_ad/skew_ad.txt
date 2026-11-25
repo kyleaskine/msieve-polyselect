@@ -1,0 +1,93 @@
+c214: job:33,34,16.5,95000000, lattice 17,32768 (I/J 4), q 95M-555M; realizable skew (I/J)q: 3.80e+08 at qmin, 2.22e+09 at qmax; 300 seeds
+  raw a_d   n  med lam  med c5    med sopt skew  med breadth skew  breadth skew > (I/J)qmin
+     360360  31  125.0     4.5e+07     6.72e+07        2.39e+08           32%
+     720720  22   76.0    5.48e+07     5.86e+07        3.42e+08           36%
+    1081080  17   35.0    3.78e+07     6.69e+07        2.96e+08           41%
+    1441440  14  491.5    7.08e+08     4.41e+07        1.34e+08           21%
+    1801800  23   77.0    1.39e+08     4.73e+07        2.41e+08           39%
+    2162160  39   67.0    1.45e+08     6.43e+07         2.7e+08           31%
+    2522520  11  297.0    7.49e+08     4.58e+07        1.27e+08            9%
+    2882880  36  230.0    6.63e+08     6.04e+07        1.51e+08           17%
+    3243240  11   44.0    1.43e+08      1.3e+08        2.31e+08           27%
+    3603600  27  153.0    5.51e+08     8.33e+07        1.38e+08           19%
+    3963960  24  102.0    4.04e+08     4.95e+07        1.53e+08           17%
+    4324320  28  215.5    9.32e+08     6.52e+07        1.43e+08           11%
+    4684680  17  165.0    7.73e+08     3.44e+07        1.62e+08           12%
+  log window = 28.467 -0.1246 exp_E: residual sd 8.73%
+  + log2(breadth skew): +1.80% a doubling of skew (se 0.34%), residual sd 8.36%
+  + log2(raw a_d):      +0.49% a doubling of a_d  (se 0.45%)
+  + log2(sopt c5):      -0.84% a doubling of c5   (se 0.14%)
+  log2 sopt skew vs log2 raw a_d: slope -0.104 (se 0.091)
+  log2 sopt skew vs log2 sopt c5: slope -0.186 (se 0.027)
+
+backups/c210: job:33,34,16.5,95000000, lattice 17,32768 (I/J 4), q 95M-555M; realizable skew (I/J)q: 3.80e+08 at qmin, 2.22e+09 at qmax; 300 seeds
+  raw a_d   n  med lam  med c5    med sopt skew  med breadth skew  breadth skew > (I/J)qmin
+     138600  27   51.0    7.07e+06     1.16e+08        3.12e+08           44%
+     277200  18  125.0    3.46e+07      7.2e+07        1.26e+08           28%
+     360360  50  162.5    5.86e+07     4.78e+07           2e+08           22%
+     720720  37  121.0    8.72e+07     4.64e+07        1.73e+08           22%
+    1021020  12   68.0    6.94e+07     3.26e+07        1.99e+08            8%
+    1081080  32   23.5    2.54e+07     4.37e+07        3.02e+08           41%
+    1441440  24   63.5    9.15e+07     3.69e+07        1.94e+08           17%
+    1801800  22  178.5    3.22e+08     3.31e+07        1.29e+08            5%
+    2042040  19   54.0     1.1e+08     4.86e+07        1.75e+08            5%
+    3063060  13   23.0    7.05e+07     3.79e+07        1.82e+08            0%
+    4084080  15   57.0    2.33e+08      2.7e+07         1.4e+08           13%
+    5105100  11  219.0    1.12e+09     2.88e+07        7.16e+07            0%
+    6126120  17   13.0    7.96e+07     5.57e+07        1.48e+08           12%
+    7147140   3    6.0    4.29e+07     2.23e+07        1.93e+08            0%
+  log window = 29.498 -0.1390 exp_E: residual sd 9.67%
+  + log2(breadth skew): +1.20% a doubling of skew (se 0.37%), residual sd 9.52%
+  + log2(raw a_d):      +1.85% a doubling of a_d  (se 0.34%)
+  + log2(sopt c5):      -0.56% a doubling of c5   (se 0.17%)
+  log2 sopt skew vs log2 raw a_d: slope -0.305 (se 0.066)
+  log2 sopt skew vs log2 sopt c5: slope -0.266 (se 0.028)
+
+as3366_c208_union: job:33,34,16,80000000, lattice 16,32768 (I/J 2), q 80M-500M; realizable skew (I/J)q: 1.60e+08 at qmin, 1.00e+09 at qmax; 300 seeds
+  raw a_d   n  med lam  med c5    med sopt skew  med breadth skew  breadth skew > (I/J)qmin
+     360360  29   72.0    2.59e+07     7.05e+07        1.91e+08           69%
+     720720  47  135.0    9.73e+07     4.62e+07        1.33e+08           45%
+    1081080  53   74.0       8e+07     3.82e+07        1.58e+08           49%
+    1441440  28   49.0    7.06e+07     3.67e+07        1.42e+08           36%
+    1801800  26   51.0    9.19e+07     3.98e+07        1.55e+08           42%
+    2162160  37   62.0    1.34e+08     3.08e+07        1.13e+08           32%
+    2522520  35  162.0    4.09e+08     2.64e+07        8.22e+07           31%
+    2882880  23   59.0     1.7e+08      3.3e+07        1.08e+08           39%
+    3243240  22   17.5    5.68e+07     3.07e+07        1.69e+08           50%
+  log window = 29.080 -0.1390 exp_E: residual sd 11.15%
+  + log2(breadth skew): -0.13% a doubling of skew (se 0.47%), residual sd 11.16%
+  + log2(raw a_d):      +0.35% a doubling of a_d  (se 0.69%)
+  + log2(sopt c5):      -0.73% a doubling of c5   (se 0.21%)
+  log2 sopt skew vs log2 raw a_d: slope -0.252 (se 0.122)
+  log2 sopt skew vs log2 sopt c5: slope -0.315 (se 0.032)
+
+backups/c207: job:33,34,16,80000000, lattice 16,32768 (I/J 2), q 80M-500M; realizable skew (I/J)q: 1.60e+08 at qmin, 1.00e+09 at qmax; 300 seeds
+  raw a_d   n  med lam  med c5    med sopt skew  med breadth skew  breadth skew > (I/J)qmin
+     360360  38  168.5    6.07e+07      3.6e+07        1.14e+08           37%
+     720720  43  143.0    1.03e+08     3.62e+07        1.22e+08           40%
+    1081080  68   81.5    8.81e+07     3.75e+07        1.19e+08           40%
+    1441440  69  191.0    2.75e+08     2.36e+07        9.29e+07           30%
+    1801800  54  128.5    2.32e+08     3.22e+07        1.15e+08           31%
+    2162160  28  252.5    5.46e+08     2.52e+07        7.38e+07           29%
+  log window = 29.417 -0.1440 exp_E: residual sd 10.81%
+  + log2(breadth skew): +0.92% a doubling of skew (se 0.41%), residual sd 10.74%
+  + log2(raw a_d):      -0.18% a doubling of a_d  (se 0.81%)
+  + log2(sopt c5):      -0.90% a doubling of c5   (se 0.19%)
+  log2 sopt skew vs log2 raw a_d: slope -0.143 (se 0.145)
+  log2 sopt skew vs log2 sopt c5: slope -0.274 (se 0.029)
+
+backups/c188: job:32,33,15,50000000, lattice 15,16384 (I/J 2), q 50M-240M; realizable skew (I/J)q: 1.00e+08 at qmin, 4.80e+08 at qmax; 300 seeds
+  raw a_d   n  med lam  med c5    med sopt skew  med breadth skew  breadth skew > (I/J)qmin
+      60060  75   30.0     1.8e+06     9.81e+06        5.43e+07           19%
+     138600  50   56.5    7.83e+06     1.27e+07        3.86e+07           12%
+     277200  46   34.5    9.56e+06     8.08e+06        3.45e+07            0%
+     415800  78   35.5    1.48e+07     7.68e+06        2.55e+07            8%
+     554400  33   21.0    1.16e+07     8.05e+06         3.4e+07            3%
+     693000  18   33.5    2.32e+07     7.34e+06        2.34e+07            0%
+  log window = 27.254 -0.1315 exp_E: residual sd 9.71%
+  + log2(breadth skew): +3.48% a doubling of skew (se 0.36%), residual sd 8.49%
+  + log2(raw a_d):      +0.25% a doubling of a_d  (se 0.45%)
+  + log2(sopt c5):      -1.67% a doubling of c5   (se 0.16%)
+  log2 sopt skew vs log2 raw a_d: slope -0.186 (se 0.077)
+  log2 sopt skew vs log2 sopt c5: slope -0.328 (se 0.026)
+

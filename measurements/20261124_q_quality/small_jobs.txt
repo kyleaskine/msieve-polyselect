@@ -1,0 +1,8 @@
+c156         median P/|nu|      215   10th pct     23.1   90th pct 2.54e+03   opposite signs 0.79
+c166         median P/|nu|       81   10th pct     11.3   90th pct      911   opposite signs 0.76
+c170         median P/|nu|     74.3   10th pct     8.26   90th pct      726   opposite signs 0.78
+c188         median P/|nu|       15   10th pct     1.64   90th pct      214   opposite signs 0.78
+c207         median P/|nu|    0.405   10th pct   0.0439   90th pct     6.84   opposite signs 0.84
+as3366_c208  median P/|nu|    0.325   10th pct   0.0336   90th pct     4.59   opposite signs 0.82
+c210         median P/|nu|    0.278   10th pct   0.0303   90th pct     3.86   opposite signs 0.82
+c214         median P/|nu|     0.23   10th pct   0.0237   90th pct     3.35   opposite signs 0.83

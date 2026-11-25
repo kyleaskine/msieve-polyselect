@@ -1,0 +1,8 @@
+backups/c207       best 1,000: opposite 826, median lambda 347, =1 1.5%; same 174, median lambda 23, =1 6.9%
+   300 seeds, 57 same-sign; window beyond e50 exp_E for opposite signs: -4.95% (se 1.57%); with log2 lambda: sign -3.23% (se 1.58%), lambda -0.83% a doubling (se 0.20%)
+as3366_c208_union  best 1,000: opposite 796, median lambda 183, =1 2.9%; same 204, median lambda 25, =1 5.4%
+   300 seeds, 60 same-sign; window beyond e50 exp_E for opposite signs: -5.56% (se 1.58%); with log2 lambda: sign -4.48% (se 1.60%), lambda -0.69% a doubling (se 0.22%)
+backups/c210       best 1,000: opposite 814, median lambda 231, =1 1.2%; same 186, median lambda 15, =1 8.1%
+   300 seeds, 51 same-sign; window beyond e50 exp_E for opposite signs: -4.98% (se 1.46%); with log2 lambda: sign -3.42% (se 1.40%), lambda -1.11% a doubling (se 0.18%)
+c214               best 1,000: opposite 816, median lambda 347, =1 1.6%; same 184, median lambda 24, =1 8.2%
+   300 seeds, 48 same-sign; window beyond e50 exp_E for opposite signs: -3.58% (se 1.36%); with log2 lambda: sign -0.95% (se 1.34%), lambda -1.00% a doubling (se 0.16%)

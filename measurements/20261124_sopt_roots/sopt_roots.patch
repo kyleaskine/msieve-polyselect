@@ -1,0 +1,124 @@
+--- src/sopt/sopt_exact.cpp
++++ sopt_exact_roots.cpp
+@@ -7,6 +7,8 @@
+ #include <cfloat>
+ #include <cstdint>
+ #include <cmath>
++#include <cstdlib>
++#include <initializer_list>
+ #include <vector>
+ 
+ #include "score/stats.h"
+@@ -15,6 +17,8 @@
+ 
+ namespace ps {
+ 
++thread_local int jit_nb_double = -1, jit_exact_sign = 0, jit_added = 0;
++
+ namespace {
+ 
+ uint64_t gcd_uint64(uint64_t a, uint64_t b)
+@@ -58,6 +62,71 @@
+     sopt_skew_mpz(skew, g.c[0], f.c[f.deg()], f.deg());
+ }
+ 
++/* experiment (measurements/20261124_sopt_roots/): the resultant's discriminant in exact
++   integers. PS_ROOTS=1 adds the exact real roots the double path missed; the counts of the
++   last call are left in jit_* for the driver. */
++int jit_roots_mode() { static const int v = getenv("PS_ROOTS") ? atoi(getenv("PS_ROOTS")) : 0; return v; }
++
++double mpz_ratio_d(const Mpz &num, const Mpz &den)
++{
++    /* num/den as a double: 2^80 num / den, then scaled */
++    Mpz t;
++    mpz_mul_2exp(t.get(), num.get(), 80);
++    mpz_tdiv_q(t.get(), t.get(), den.get());
++    return ldexp(mpz_get_d(t.get()), -80);
++}
++
++void exact_q2_roots(std::vector<double> &out, int &sign, const ZPoly &f, const ZPoly &g)
++{
++    const Mpz &a5 = f.c[5], &a4 = f.c[4], &a3 = f.c[3], &a2 = f.c[2], &g1 = g.c[1], &g0 = g.c[0];
++    Mpz r2, r1, r0, t, u, d;
++    /* r2 = (5 a5 g0 - a4 g1)^2 */
++    mpz_mul(t.get(), a5.get(), g0.get());
++    mpz_mul_ui(t.get(), t.get(), 5);
++    mpz_submul(t.get(), a4.get(), g1.get());
++    mpz_mul(r2.get(), t.get(), t.get());
++    /* r1 = 8 a4^3 g0 - 30 a3 a4 a5 g0 + 50 a2 a5^2 g0 - 2 a3 a4^2 g1 + 10 a3^2 a5 g1 - 10 a2 a4 a5 g1 */
++    auto term = [&](long c, std::initializer_list<const Mpz *> fs) {
++        mpz_set_si(u.get(), c);
++        for (const Mpz *x : fs)
++            mpz_mul(u.get(), u.get(), x->get());
++        return Mpz(u.get());
++    };
++    Mpz s1[] = {term(8, {&a4, &a4, &a4, &g0}), term(-30, {&a3, &a4, &a5, &g0}), term(50, {&a2, &a5, &a5, &g0}),
++                term(-2, {&a3, &a4, &a4, &g1}), term(10, {&a3, &a3, &a5, &g1}), term(-10, {&a2, &a4, &a5, &g1})};
++    mpz_set_ui(r1.get(), 0);
++    for (Mpz &x : s1)
++        mpz_add(r1.get(), r1.get(), x.get());
++    Mpz s0[] = {term(-3, {&a3, &a3, &a4, &a4}), term(8, {&a2, &a4, &a4, &a4}), term(10, {&a3, &a3, &a3, &a5}),
++                term(-30, {&a2, &a3, &a4, &a5}), term(25, {&a2, &a2, &a5, &a5})};
++    mpz_set_ui(r0.get(), 0);
++    for (Mpz &x : s0)
++        mpz_add(r0.get(), r0.get(), x.get());
++    /* d = r1^2 - 4 r2 r0 */
++    mpz_mul(d.get(), r1.get(), r1.get());
++    mpz_mul(t.get(), r2.get(), r0.get());
++    mpz_submul_ui(d.get(), t.get(), 4);
++    sign = mpz_sgn(d.get());
++    out.clear();
++    if (sign < 0 || mpz_sgn(r2.get()) == 0)
++        return;
++    Mpz sq, num, den;
++    mpz_sqrt(sq.get(), d.get());
++    mpz_mul_ui(den.get(), r2.get(), 2);
++    for (int pm = -1; pm <= 1; pm += 2) {
++        mpz_neg(num.get(), r1.get());
++        if (pm < 0)
++            mpz_sub(num.get(), num.get(), sq.get());
++        else
++            mpz_add(num.get(), num.get(), sq.get());
++        const double q = mpz_ratio_d(num, den);
++        if (fabs(q) <= SOPT_MAX_VALUE_FOR_Q_ROOTS)
++            out.push_back(q);
++        if (sign == 0)
++            break;
++    }
++}
++
+ /* good values of k such that f(x+k) has small coefficients of degree 3 and 2 */
+ void find_translations_deg5(std::vector<Mpz> &list_k, const ZPoly &f, const ZPoly &g,
+                             unsigned sopt_effort)
+@@ -76,8 +145,30 @@
+     dp_cleandeg(res, 2);
+ 
+     double roots_q2[DP_MAX];
+-    const unsigned nb_q2roots =
++    unsigned nb_q2roots =
+         dp_compute_all_roots_with_bound(roots_q2, res, SOPT_MAX_VALUE_FOR_Q_ROOTS);
++    {
++        std::vector<double> ex;
++        exact_q2_roots(ex, jit_exact_sign, f, g);
++        jit_nb_double = (int)nb_q2roots;
++        jit_added = 0;
++        if (jit_roots_mode() == 2) {
++            /* exact roots only: the missed ones added, the spurious ones dropped */
++            nb_q2roots = 0;
++            for (double e : ex)
++                roots_q2[nb_q2roots++] = e;
++        } else if (jit_roots_mode() == 1)
++            for (double e : ex) {
++                bool found = false;
++                for (unsigned i = 0; i < nb_q2roots; i++)
++                    if (fabs(roots_q2[i] - e) <= 1e-6 * (fabs(e) > 1 ? fabs(e) : 1.0))
++                        found = true;
++                if (!found && nb_q2roots < DP_MAX) {
++                    roots_q2[nb_q2roots++] = e;
++                    jit_added++;
++                }
++            }
++    }
+ 
+     DPoly C;
+     int a = 1, b = 1;

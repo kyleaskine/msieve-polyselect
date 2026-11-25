@@ -1,0 +1,9 @@
+backups/c156           winner lambda   1; best 1,000: median   49, winner at percentile  3.4; 300 seeds: median   33, percentile  3.9
+backups/c166           winner lambda  10; best 1,000: median   68, winner at percentile 18.2; 300 seeds: median   46, percentile 21.4
+backups/c170           winner lambda   3; best 1,000: median   78, winner at percentile  6.2; 300 seeds: median   44, percentile  6.9
+backups/c188           winner lambda   6; best 1,000: median   68, winner at percentile 13.6; 300 seeds: median   38, percentile 19.8
+backups/c207           winner lambda   2; best 1,000: median  278, winner at percentile  3.0; 300 seeds: median  143, percentile  4.9
+backups/c210           winner lambda  24; best 1,000: median  161, winner at percentile 27.0; 300 seeds: median   86, percentile 32.5
+as3366_c208            winner lambda   4; best 1,000: median  187, winner at percentile  5.8; 300 seeds: median  101, percentile  9.7
+as3366_c208_last2      winner lambda  40; best 1,000: median  201, winner at percentile 25.8; 300 seeds: median  124, percentile 26.6
+c214                   winner lambda   1; best 1,000: median  267, winner at percentile  1.4; 300 seeds: median  126, percentile  1.8

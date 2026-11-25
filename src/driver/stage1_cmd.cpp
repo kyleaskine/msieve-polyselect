@@ -3,7 +3,7 @@
  *
  *   polyselect stage1 --run-dir DIR [--policy P] [--n N] [--min-coeff A] [--max-coeff B]
  *                     [--coeff-mult M | --coeff-list FILE] [--num-polys K]
- *                     [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N]
+ *                     [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N]
  *                     [--cpu-reference] [--allow-other-build]
  *
  * The work unit is one leading coefficient a_d; the run's sequence of them is fixed by
@@ -23,10 +23,15 @@
  * hits.ms. --qmin/--qmax/--aprog are msieve-s's stage1_qmin/qmax/aprog audit controls,
  * which bound the work for tests and parity slices. A --qmax above 2^32 - 1 also lifts
  * msieve's 2^32 - 1 clamp on special-q up to it (64-bit special-q, this project's; the
- * coefficient's size formula still bounds it). --cpu-reference runs the exact host
- * reference instead of the GPU (for tests; slow). --policy names the ordering policy of
- * a run directory this starts (stage 1 itself doesn't depend on it; polyselect import
- * then ranks by it).
+ * coefficient's size formula still bounds it). --no-q-bound (this project's) makes an
+ * explicit --qmax absolute: each coefficient searches the whole window, past the size
+ * formula's bound too; the run's settings record it by naming the window's top
+ * "qmax_absolute" in "audit" in place of "qmax", so a build from before the flag, which
+ * would apply the bound, refuses the run (even with --allow-other-build) instead of
+ * searching less than its window. The default, the formula's bound, writes "qmax" as
+ * before. --cpu-reference runs the exact host reference instead of the GPU (for tests;
+ * slow). --policy names the ordering policy of a run directory this starts (stage 1
+ * itself doesn't depend on it; polyselect import then ranks by it).
  *
  * Ctrl-C once: finish the coefficient in progress, then stop; twice: stop at the next
  * batch (that coefficient is redone on the rerun). Exit status 0 when the sequence is
@@ -69,7 +74,8 @@ const long long kStage1QLimit = 1LL << 62;
 
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
-    "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--aprog K] [--dev N] [--lanes K] [--gpu-wait poll|block]\n";
+    "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
+    "  [--gpu-wait poll|block]\n";
 
 namespace {
 
@@ -188,8 +194,13 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
     if (qmin > qmax)
         throw RunError("--qmin " + std::to_string(qmin) + " is above --qmax " + std::to_string(qmax) +
                        (a.qmax > 0 ? "" : " (msieve's 2^32 - 1: a window above it needs --qmax)"));
+    if (a.no_q_bound && a.qmax <= 0)
+        throw RunError("--no-q-bound makes --qmax absolute, so it needs an explicit --qmax");
     q.set("qmin", Json::integer(qmin));
-    q.set("qmax", Json::integer(qmax));
+    /* without the bound the top is named qmax_absolute, a key older builds don't read: they
+       stop at a missing "qmax" rather than apply the bound to the units left. The default
+       writes "qmax", so older runs' settings stand */
+    q.set(a.no_q_bound ? "qmax_absolute" : "qmax", Json::integer(qmax));
     q.set("aprog", Json::integer(a.aprog > 0 ? a.aprog : 0));
     s.set("audit", q);
     Json batch = Json::object();
@@ -224,7 +235,7 @@ bool any_given(const Stage1Args &a)
 {
     return !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() || !a.coeff_list.empty() ||
            !a.stage1_norm.empty() || a.num_polys >= 0 || a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 ||
-           a.aprog >= 0;
+           a.aprog >= 0 || a.no_q_bound;
 }
 
 } // namespace
@@ -257,6 +268,8 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= kStage1QLimit;
     else if (s == "--qmax" && has)
         ok = num(a.qmax) && a.qmax >= 1 && a.qmax <= kStage1QLimit;
+    else if (s == "--no-q-bound")
+        a.no_q_bound = true;
     else if (s == "--aprog" && has)
         ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
     else if (s == "--dev" && has)
@@ -314,10 +327,18 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
                 b.n = n_.str();
             Mpz n2;
             double norm2;
-            if (make_settings(b, n2, norm2) != settings)
-                throw RunError("this run's stage 1 settings (" + run_.path(settings_rel) +
-                               ") differ from the arguments; rerun without them to resume, or use a new "
-                               "run directory");
+            /* arguments a new run would refuse (--no-q-bound without --qmax) don't match
+               either: the mismatch, with the reason */
+            bool same = false;
+            std::string why;
+            try {
+                same = make_settings(b, n2, norm2) == settings;
+            } catch (const RunError &e) {
+                why = std::string(" (") + e.what() + ")";
+            }
+            if (!same)
+                throw RunError("this run's stage 1 settings (" + run_.path(settings_rel) + ") differ from the arguments" +
+                               why + "; rerun without them to resume, or use a new run directory");
         }
         ads_ = unit_sequence(settings, n_);
     } else {
@@ -329,9 +350,21 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
     }
     target_ = (uint64_t)settings.at("num_polys").as_int();
     so_.stage1_norm = norm_;
-    so_.qmin = (uint64_t)settings.at("audit").at("qmin").as_int();
-    so_.qmax = (uint64_t)settings.at("audit").at("qmax").as_int();
-    so_.aprog = (uint32_t)settings.at("audit").at("aprog").as_int();
+    const Json &audit = settings.at("audit");
+    so_.qmin = (uint64_t)audit.at("qmin").as_int();
+    if (const Json *top = audit.find("qmax_absolute")) {
+        so_.qmax = (uint64_t)top->as_int();
+        so_.q_bound = false;
+    } else {
+        so_.qmax = (uint64_t)audit.at("qmax").as_int();
+    }
+    so_.aprog = (uint32_t)audit.at("aprog").as_int();
+    /* --no-q-bound's first record (2026-11-24, before qmax_absolute): "bound": "none" */
+    if (const Json *bound = audit.find("bound")) {
+        if (bound->as_string() != "none")
+            throw RunError(run_.path(settings_rel) + ": unknown special-q bound '" + bound->as_string() + "'");
+        so_.q_bound = false;
+    }
     so_.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
     so_.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
     if (!have)

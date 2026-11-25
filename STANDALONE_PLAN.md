@@ -977,6 +977,145 @@ for the final polynomial. Two things matter more:
 - **sopt and ropt speed** is valued as funnel width (more seeds, more depth), judged
   by test sieving. In msieve-s the depth pilots gave +7–11% yield (C179, C192, C196).
 
+## Quality proxies: what predicts a good final polynomial (2026-11-24)
+
+This section collects the user's questions of 2026-11-23/24: a degree-5 C217 plan, skew,
+sopt's multiplier λ, special-q, and the stage-1 norm.
+- **What the pipeline does:** each stage cuts the candidates by a proxy for the final
+  sieving speed, and the test sieve is the judge.
+- **How to read the evidence:** ρ is Spearman's rank correlation with the next stage's
+  order, and paths are under `measurements/`.
+- **ν** = c3 + c2·Y1/|Y0| is the c3 left after the real x²·g rotation that zeroes c2.
+  - To first order it is stage 1's per-collision `coeff`.
+  - Opposite signs of ν and c5 predict a real translation and rotation that cancel c3
+    and c2 together. Seven of the 263 same-sign hits in the C148's e0 best 1,000 also
+    have a real solution. See `20261124_sopt_roots/`.
+  - **Exact test.** Write g(x) = P·x − m, with P = Y1 and m = −Y0. For these stage-1
+    hits m = |Y0|. Eliminating r from f(x+k) + r·x²·g(x+k) gives A·k² + B·k + C = 0,
+    where A = 10m·c5 + 2P·c4, B = 4m·c4 + 2P·c3 and C = m·c3 + P·c2.
+    For A ≠ 0 a real solution exists exactly when Dk = B² − 4AC ≥ 0. When A = 0,
+    use B·k + C = 0 directly. At large sizes Dk/m² is approximately −40·c5·ν.
+  - Write S = 5c5·c3 − 2c4². For A ≠ 0, a translation root gives the ideal rotation
+    through A·r = 4S·k + 2(5c5·c2 − c4·c3). The rotation resultant in
+    `src/sopt/sopt_exact.cpp` has leading coefficient (A/2)², so its discriminant is
+    S²·Dk. For S ≠ 0, Dk gives its sign directly. Both identities were checked on all
+    20,750 sampled C214 hits.
+  - On that sample the double solver missed real roots on 141 hits (0.68%) and
+    reported roots on 157 with negative exact discriminant (0.76%). Its decision
+    disagreed with the exact test on 298 of 20,750 hits (1.44%).
+
+| stage | number | what it predicts | evidence | used for |
+|---|---|---|---|---|
+| choosing the work | a_d | Per hit, the e0 best 10,000's share falls about 10% a doubling: 1.20–1.27 at 360360 × 1, 0.70–0.81 at the largest. a_d with 7², 3⁴, 11², 13² are weakest. | `20261123_c217_ad/` | coefficient allocation |
+| | special-q | More high-q hits reach the e0 cutoff on large jobs. On matched C208 hits, a common set of candidate spreads narrowed the low/high-q mean e0 gap from 0.216 to 0.026 nats. At the job's best-10,000 cutoff the shares were 1.00% and 1.27% (69 and 89 hits). The measured trend is flat on small jobs. | `20261124_q_quality/` | compare candidate spreads |
+| | stage-1 norm B | Nothing directly, since stage 1 keeps every collision. Through the geometry it does change quality per hit. p_max ∝ (m0/B)^(2/3), and \|ν\| ≲ m0/max(p1, p2)², which is coeff_max/2048 ∝ B^(4/3) at p_max. The formula's q bound is 2·B^(10/3)/m0^(7/3); where the 2^32 − 1 clamp binds, q stops there. | `20261124_proxies/`, `20261115_funnel/` | where stage 1 searches |
+| raw hit, before sopt | raw lognorm or sup norm; raw \|c3\| on small jobs; a_d | Nothing: ρ 0.01–0.07 against e0. | `20261124_proxies/`; msieve-s's 2026-10-19 audit | nothing |
+| | sign of ν·c5 | The strongest: ρ 0.67–0.79 against e0. Opposite-sign hits are half of all hits and 74–83% of the e0 best 1,000. | `20261124_proxies/` | nothing: 3 of 11 winners came from same-sign hits |
+| | \|ν\|; P/\|ν\|; a lookup of sign, \|ν\| and P/\|ν\| | ρ 0.20–0.25 and 0.15–0.20; the lookup ρ 0.70–0.78, AUC 0.70–0.75 for the e0 best 1%. P/\|ν\| is the sopt artifact. | `20261124_proxies/` | could order work; not a filter |
+| effort-0 sopt | e0, exp_E: the lognorm at the combined skew, plus projective alpha, plus the affine alpha expected from the rotation space | The main cut: winners at e0 rank 2–7 in 7 of 9 runs, 16 for the C208 union (in its own input) and 145 for the C170. Every winner survived the cuts by construction, so these ranks can't show the margin. | `20261115_funnel/`, `20261124_proxies/` | e0 best 1,000 → effort 50 |
+| effort-50 seeds | exp_E | ρ 0.22–0.46 against the family's best breadth window. | `20261124_proxies/` | best 300 → seeds |
+| | lognorm alone; lognorm plus the current alpha | ρ −0.11 to 0.31 and −0.10 to 0.22. The norm alone is a poor proxy, and ropt replaces the current alpha. | `20261124_proxies/` | nothing |
+| | exp_E + 0.05–0.2 nats a doubling of λ | ρ 0.52–0.78 on all nine jobs (in-sample, one parameter). | `20261123_sopt_lambda/`, `20261124_proxies/` | candidate seed key, untested downstream |
+| breadth ropt | the family's best breadth window | Its leader won 4 of 6 backups. Depth lifted another family by 8.5–9.4% on the C170 and C210; breadth alone would have cost 4.7% and 0.65%. On the C170 the breadth-rank-15 family ended 0.012% behind the winner after depth, so the cut at 16 is close to binding. | `20261115_funnel/` | 16 families → depth |
+| final | the window: MurphyE's ρ model over the lattice siever's q band | Right sign on the C208 test-sieve pair but understated: +0.47% for +3.5% in its band and +1.0% at the target band. In msieve-s it matched 30 test-sieve points within 0.04 in yield ratio. | `20261120_as3366_testsieve/` | best.poly |
+| | MurphyE at the job's bounds; skewopt (msieve's E, the tracker's scale) | Wrong sign on that pair: −3.6% and −6.4%. They overrate skews above about (I/J)·q. | `20261120_as3366_testsieve/` | reporting |
+| judge | test sieve | | | finalists |
+
+**What follows.**
+- **Stage 1 can't eliminate fewer: it already keeps every hit.** On the C208 above 2^32
+  and on a small job, every collision was admitted and none were over the norm.
+  - The norm chooses where stage 1 searches, not what it keeps.
+  - Open: a sweep of the norm or the p range at one a_d, in good hits per GPU hour. A
+    larger p gives a smaller |ν|, better per hit; the opposite-sign |ν| quintiles span
+    about 4× in best-10k share. But each special-q root costs more, roughly in
+    proportion to the number of p.
+  - Compare the norm or p settings over the same special-q bands with one sopt
+    configuration. Report unique hits crossing a fixed e0 cutoff per GPU hour in each
+    band. Y1 still enters the integer rotation lattice and the rational polynomial.
+- **No filter before sopt.**
+  - Sign and |ν| carry real signal. But keeping the predicted-best half would lose
+    15–26% of the e0 best 1,000, including the original lower-band C214 winner (a
+    same-sign hit at the lookup's 80th percentile).
+  - What a filter would save depends on job size. e0 sopt is under 1% of stage 1's time
+    on the C208, but 35% on the C148 (218 s against 626 s). On small jobs the time is
+    real, but so is the risk: the C146's winner was a same-sign hit at the lookup's 54th
+    percentile.
+- **The cuts that matter are the e0 funnel's: 1,000, then 300, then 16.**
+  - The winners' ranks can't show how much margin these widths have: the C170's winner
+    was e0 rank 145 and seed 156, and msieve-s's C146 winner was seed rank 84.
+  - The closest call is depth's: the C170's breadth-rank-15 family. A trial deepening
+    families 17–32 on a finished job would test that cut.
+- **Three sopt and seed experiments.** Test root recovery first among the changes to
+  sopt. The λ seed trial can use the saved stock effort-50 output independently.
+  1. **Exact root recovery in sopt's candidate generator** (`20261124_sopt_roots/`). Add
+     missing real rotations within sopt's bound (|r| ≤ 10¹⁰) to the ones the double
+     solver returns. Pass them through the existing rational approximation and integer
+     translation steps.
+     - On the 141 missed-root hits, mean e0 fell by 0.406 nats. Changes exceeded 0.005
+       nats on 83 improved hits and one worsened hit. Four met the stock sample's
+       best-1% cutoff before recovery and nine met that same cutoff after it.
+     - Removing the spurious roots made 30 of the 157 affected hits worse by more than
+       0.005 nats. The mean loss was 0.186 nats over all 157.
+     - Both CPU timings were about 42 s on eight threads. The benchmark patch calls
+       `exact_q2_roots` on every hit in both modes, so those timings measure only the
+       extra candidate evaluations. The stock-versus-recovery GPU replay below measures
+       the full cost.
+  2. **An exp_E + λ seed key,** frozen at e50 + 0.1·log2 |λ|. The absolute value matters:
+     sopt flips c5's sign on 472 of the C214's 1,000.
+     - On the original lower-band C214 run (`runs/c214`), the key admits 82 new parents
+       of 300. Run their breadth searches from that run's saved effort-50 pool and reuse
+       the scores of the 218 common parents. Give both selections the same depth budget,
+       test-sieve the finalists, then validate the frozen weight on another N.
+     - The one test sieve that bears on λ, the C208 pair, favored the larger λ (40 against
+       4) by 1.2%, a skew effect.
+  3. **Y1-free candidate translations** (`20261124_q_quality/`). On matched C208 samples:
+     0.14–0.33 nats of mean e0, at about 10× effort-0 sopt time on opposite-sign hits.
+     - Add them only where P/|ν| is small. Small jobs are already saturated, and there e0
+       is 35% of stage 1.
+     - Compare candidate sets at equal GPU time, judged by their finalists over the
+       sieving band.
+- **The C217's allocation** (`20261123_c217_ad/`, "Checked against the C208 union").
+  At the C208 union's best-1,000 cutoff, plan B (fewer a_d over 1..2^33) yielded 10.13
+  unique hits per recorded stage-1 hour and plan A yielded 10.02, a difference of about 1%.
+  - Start with 360360 × 1, 2, 4.
+  - Reallocate by the number of unique hits crossing one fixed e0 threshold per
+    stage-1 GPU hour in the first units.
+- **Why exp_E beats the norm,** as the user remembered: it adds the alpha ropt can be
+  expected to find, from the size of the rotation space. Ranking seeds by their lognorm
+  alone gives ρ about 0.1.
+  - msieve's own stage 2, a size optimization ranked by msieve's norm, isn't measured
+    here. msieve-s replaced it with CADO's sopt.
+
+### C214 replay for root recovery
+
+Implement add-only recovery in the GMP host path (`find_translations_deg5`) and the
+shared CPU/GPU port (`translations_deg5`). Use the existing GMP fallback when a
+fixed-width calculation or candidate list exceeds the port's capacity. Check the
+recovered rotations and e0 against the 20,750-hit CPU sample. On the c146 and C188
+fixtures, check port/GMP agreement at efforts 0 and 50 and record gains and regressions
+against stock in full-precision exp_E.
+[CPU replay results](measurements/20261124_sopt_roots/roots.txt)
+
+The two saved C214 inputs can be replayed from stage 2. In order, they are
+`runs/c214/import/hits.poly` (2,074,991 records) and `runs/c214_band/import/hits.poly`
+(1,509,472). They share 13,887 raw polynomials. Keeping the first occurrence in that
+order gives **3,570,576 distinct inputs**. The SHA-256 of the resulting `hits.poly` is
+`6e85dcc716cab683fdaa814fa5eea1ec253e226ede7148375db4e3ede8610202`.
+
+1. When the GPU is available, time the unmodified stock build and the add-only build
+   on the same GPU and ordered union, in fresh run directories. Use the saved C214
+   `legacy-v1` settings for both, including effort 0 over the union, effort 50 on the
+   best 1,000, the stock seed key, 300 seeds and 16 depth families.
+2. Record e0 wall time, hits per second and host fallbacks for each build. Use the
+   stock union's 1,000th e0 score as a fixed cutoff for both. Count the raw parents
+   gained and lost at that cutoff and in the actual top 1,000 after tie-breaking.
+   Compare each run's best window score after the same breadth and depth budgets.
+3. Test-sieve the distinct finalists against the stock union winner and the current
+   upper-band winner, `runs/c214_band/results/best.poly` (window 1.905621e9, 7.7%
+   above the lower-band winner). Use the same lattice settings and q windows across the
+   C214 sieving band (95M–555M). Compare relations per second over that band.
+   [C214 settings and band results](measurements/20261117_c214/README.md)
+
 ## Risks
 
 - **Bit-exactness of alpha, exp_E and MurphyE, and the quantization around them.** A
@@ -1105,3 +1244,15 @@ for the final polynomial. Two things matter more:
 | 2026-11-18 | after M7 (4a) | **Third review of 64-bit special-q: 10 fixes** (`measurements/20261115_wide_q/`, "Third review"). The user's `/code-review xhigh` found no correctness bug and 11 smaller items. Fixed: a new stage 1 run whose q window misses every unit's special-q range is refused (status 1, before its settings are written), and a run that misses some names each on stdout and counts them; `check_wide_transforms` now also runs tiles of 1–11 special-q, and builds q next to neighbours with the same residue mod p or the same low word, compared against msieve's kernels through distinct 32-bit stand-ins (two kernel mutations, a tile-relative index and grouping by the low word, now fail it); the generator's draws are sequenced; the high words are kept only for windows past 2^32 − 1, and a batch is wide when it has a q of 2^32 or more; `s1_gcd_q<kWide>`, so the narrow transforms are msieve's code with `gcd32` (240–256 SASS lines shorter); `mpz_get_u128` throws out of range; `funnel.py`'s depth border from `depth.json`; `geometry.py` refuses outside the norm table; plan item 4a. Not changed: the wide reduction's doubling loop runs over at most 10 bits for any q the formula allows. `make test` 11, 0 failed; crash_stage1 38 trials, 0 failed; `make test-gpu` 3, 0 failed; `make gate-stage1` 0 failures; A/B on the C194 slice against the second review's build −0.2% ± 0.4%, hits identical |
 | 2026-11-20 | after M7 (4a) | **AS3366's C208: test sieve of the two winners** (`measurements/20261120_as3366_testsieve/`). The user's settings for a C208 (lpb 33/34, mfb 64/96, lims 200M/300M, algebraic side, logI 16 J 32768), msieve-s's `pair_testsieve.py` over 17 matched windows of q 60M–1.6B, 1,253,749 verified relations in 1 h 10 min, the GPU idle before every window. last2's polynomial (window 1.813213e9, from a hit above 2^32) against the union's (1.804737e9): yield +14% at 60M, +7% at 156M, even near 350M, −2% to −5% above. At the user's target, 1.35B raw relations with qmax/qmin ≤ 6.5 (`target.py`), the bands are 113.7M–739.2M and 115.4M–749.9M, and last2 needs 0.988 of the GPU days (41.62 against 42.12), yield 1.0096 [1.0044, 1.0147] over the union's band. The window had the right sign (+0.47%, measured +3.5% over its 80M–500M); MurphyE (−3.6%) and skewopt (−6.4%) had the wrong one, the low-q skew effect msieve-s found. Stage 1 above 2^32 bought about 12 GPU hours of sieving for its 55.7 |
 | 2026-11-20 | after M7 | **best.poly opens with an msieve-style comment** (the user: "at minimum CXXX, the window murphy, and the entire (skewopt) murphy"). Line 1: C<digits>, the window score and MurphyE under the run's ranking, and the settings; line 2: msieve's "# norm .. alpha .. e .. rroots .." at its best skew, e to skewopt's nine digits. `src/score/msieve_poly.cpp` is msieve SVN 839's analysis (public domain; the file the aliquot tracker's skewopt builds), with a skew search of its own that evaluates skewopt's points; report.txt gives the same E. `tests/test_numeric.cpp` matches the tracker's binary on 694 polynomials (`fixtures/numeric/skewopt.tsv`, `tools/skewopt_golden.py`): best skew and E as it prints them, all equal; two mutations (search precision, msieve's SIZE_EPS) fail it. `polyselect annotate --run-dir DIR` writes the comment into runs exported earlier, from summary.json, and refuses a best.poly that isn't the winner (done for `runs/as3366_c208_union` and `runs/as3366_c208_last2`). `gate-driver` compares best.poly after the comment; `crash_driver.sh` checks the comment, annotate's bytes against the export's, and the refusal. `make test` 11, 0 failed; crash_driver 74 trials, 0 failed; check-standalone clean |
+| 2026-11-23 | after M7 | **Which a_d for a degree-5 C217** (`measurements/20261123_c217_ad/`; CPU only, read only, from the run directories). Per hit, the e0 best 10,000 fall with a_d on the C208 and C214 (360360 × 1: 1.20 and 1.27; ×7, ×9, ×11, ×13, which add 7², 3⁴, 11², 13²: 0.69–0.91). Per GPU hour, the C208 (the one job timed per coefficient) keeps the order: hits per root are flat (1.13–1.25e-3) and roots/s rise about 3% a doubling, so ×1..×4 run at 1.08–1.12 of the mean and ×7 at 0.82. Winners' raw a_d (final c5 / λ, λ = Res(f, g)/N) on the five jobs above 187 digits: 138,600 to 2,882,880. None came from the C210's 17-chain up to 7.1M or from the C214's ×7..×13. The C217's geometry (geometry.py's port), projected: 2.1–2.3 times the C208's entries per special-q, so about 2,000–2,500 roots/s and 16–20 h a coefficient on the 5070, and about 155k hits each. The same collision model gives the C214's hits per root to within 3%. Suggested: 360360 × k best first (1, 2, 4, 3, 6, 8, 5, 10, 12; skip 7, 9, 11, 13), then special-q 2^32..2^33 on ×1, ×2, ×4 before going further up in a_d. a_d is a second-order lever (about ±15% per hour) |
+| 2026-11-23 | after M7 | **Skew at low q against a_d** (`measurements/20261123_c217_ad/`, "Skew at low q"; the user asked whether too small an a_d makes the skew crush low-q yield). Raw a_d moves skew only weakly. Effort-50 sopt multiplies f by λ (median 6–490 per coefficient), so the seeds' skew falls only 7–19% a doubling of raw a_d. In the window model (each seed's best breadth row, yield at the job's 7 q points), y(qmin)/y(qmax) falls 5.6–6.5% a doubling of skew at I/J = 2 (C207, C208) and 2.4–2.6% at I/J = 4 (C210, C214; flat up to about 2 (I/J) qmin), but moves only 0.5–1.5% a doubling of raw a_d. On the C208 test-sieve pair the model has 87% of the measured low-q slope, 2–4 points low throughout. Where skew bites: the C214 winner (skew 1.12e9 from λ = 1) is about 17% short at qmin relative to its qmax yield, against a typical seed, and wins the window on high q. So check the finalists' low-q profile and test-sieve a tilted winner. a_d's order stands |
+| 2026-11-23 | after M7 | **When sopt multiplies the leading coefficient** (`measurements/20261123_sopt_lambda/`; CPU only: `polyselect sopt -cpu` at effort 0 on every 100th C214 hit and on the e0 best 1,000, plus the resopt pairs and seeds of eight jobs). λ = Res(f_opt, g_opt)/N = c5_opt/c5_raw is the denominator that realizes the real x²·g rotation q2 which, with a translation, zeroes c3 and c2 (`find_translations_deg5`, then LLL). On the C214's best 1,000, ‖λ·q2‖ has median 1.9e-6, against 0.25 for a random λ of the same size. The sign of raw c3·c5 agreed with the floating-point root test on 98.5% of the C214 sample. The exact condition uses the translation discriminant in Quality proxies above. The best 1% of hits are 84% opposite-sign, and on the C207–C214 the best 1,000 are 80–83%. Typical hits need λ in the tens of thousands (median 21,352), the best 1,000 68–267, and same-sign good hits 15–25. Effort 0 and 50 give the same λ on 996 of 1,000, and the raw a_d doesn't predict it. After breadth, given effort-50 exp_E, each doubling of λ costs 0.8–2.9% of the window on all eight jobs. Every winner's λ is 1–40, at the 1st–27th percentile of its job's best 1,000. Model scores only. The C208 test sieve preferred λ 40 to λ 4 (a skew effect). A λ-aware seed key is untested |
+| 2026-11-23 | after M7 | **Skew against c5 and the norm** (`measurements/20261123_sopt_lambda/`, "Skew"). After ropt, log s = −0.38 to −0.44 · log c5 + 0.47 to 0.54 · lognorm on five jobs (residual ×1.4–1.5), the balanced model s = (K/c5)^(2/5). So at a given c5 a lower skew means a lower norm (about ×0.6 a nat). On the C214, two families with c5 1.1–1.25e8 and equal breadth scores have skews 3.5e8 and 1.2e8 at lognorms 66.96 and 65.18. The best 1% of breadth rows sit ×0.78–0.95 of the c5-only line, and the top families ×0.50–1.42. With λ, raw a_d and sopt skew in one fit over the seeds, given exp_E, per doubling: λ −1.2% to −2.2% (se about 0.2), raw a_d −0.7% to +1.3% (not significant), skew −0.4% to −2.0%. So the λ effect is not a c5-size effect, and a small raw a_d doesn't conflict with it. Suggests test-sieving a low-skew, low-norm finalist against a high-skew window winner (C214: lognorm 65.18, skew 1.2e8, 3.2% behind in the window) |
+| 2026-11-24 | after M7 | **C217: the band 2^32..2^33 in the first pass** (`measurements/20261123_c217_ad/`, "The band in the first pass"; the user's question). The allocation model projected more good hits per GPU hour from fewer coefficients over 1..2^33. Its B/A estimate was 1.05–1.06 if the band is only equal per hit, and 1.08–1.10 with its C208 edge, for 4–9 base units (`plans.py`). Most of the gain comes from staying on ×1, ×2, ×4 (1.10–1.24 per hit) instead of moving on to ×3, ×6, ×8 (1.00–1.06). About half as many coefficients for the time (each is 1.86 base units, 30–37 h of 5070 projected). Run directories per (coefficient, band) keep units at 16–20 h. The C214's band (running) checks the edge. Expected gain is small: a fraction of a percent of sieving time |
+| 2026-11-24 | after M7 | **Why hits from a larger special-q score better** (`measurements/20261124_q_quality/`; the user's question; CPU only). Across the sampled C208 q bands, the median \|ν\| (the c3 left after the real x²·g rotation that zeroes c2) is the same in every band, as are the sign split and the a_d mix. Only P = Y1 grows against \|ν\| (median 0.007 at q ≈ 3e7, 0.41 at 1e9.5). The gain is all in the opposite-sign hits that sopt translates (best10k/hit 1.52 → 1.76; same signs flat; the C214 the same). In sopt's candidate translations, Y1 multiplies each rational approximation's error. Small Y1 clusters the candidates near the same translation and LLL often returns the same λ. Y1 also enters the integer rotation lattice and the rational polynomial. Test (a patched copy of the exact sopt, matched C208 samples): shrinking the high-q hits' spread to low q's makes them score as low q (mean e0 61.557 against 61.579, median λ 80k against 84k), and widening low q's matches high q (61.363 against 61.363). The common candidate spreads narrowed the mean e0 gap to 0.026 nats (61.251 against 61.225). The shares reaching the job's best-10,000 cutoff were 1.00% and 1.27%. Both samples gained 0.33 and 0.14 nats, +23% and +10% in the best 10,000, at about 10× sopt time. It saturates near P/\|ν\| ≈ 1: the small jobs' best hits are at 15–215 (hence the flat C170), the C208's band above 2^32 at 0.64. Not a production change: it needs the port and GPU kernels, gate-sopt, a funnel run and a test sieve. |
+| 2026-11-24 | after M7 | **Quality proxies, stage by stage** (`measurements/20261124_proxies/`; the user's question and follow-up; CPU only; written up as "Quality proxies" above). Stage 1 rejects nothing: on the C208 above 2^32 and on a small job, every collision is admitted, 0 over the norm. So it can't eliminate fewer; the norm only sets the geometry (p_max ∝ (m0/B)^(2/3), \|ν\| scale coeff_max/2048). Before sopt, against e0: a_d, the raw sup norm and raw \|c3\| on small jobs have ρ 0.01–0.07. The sign of ν·c5 has 0.67–0.79 (C146, C161, C208, C214); 74–83% of the e0 best 1,000 are opposite-sign. A lookup of sign, \|ν\| and P/\|ν\| has 0.70–0.78, AUC 0.70–0.75 for the e0 best 1%. It is no filter: 3 of 11 winners are same-sign hits, and the C214's sits at the lookup's 80th percentile. Over each job's 300 seeds, against the best breadth window: effort-50 exp_E 0.22–0.46, lognorm alone −0.11 to 0.31, exp_E + 0.05–0.2 nats a doubling of λ 0.52–0.78 on all nine jobs (in-sample). Winners were e0 rank 2–7 on 8 of 9 jobs, 145 on the C170. |
+| 2026-11-24 | after M7 | **`--no-q-bound`: special-q past msieve's size formula** (`measurements/20261124_q_past_cap/`; the user's question about the C148's 7.4e7 bound, and a plan from another session). The formula's q_max = 2·norm^(10/3)/m0^(7/3) comes from the stage 1 norm (constant 1.04e11 from about C198, where the m0 cap sets the norm), and msieve-s's ×64 p range makes it a work budget, not a correctness limit. New opt-in `--no-q-bound` (stage1 and run): an explicit `--qmax` is absolute; recorded as `"bound": "none"` in `stage1/settings.json`'s audit (a resume must match); the default unchanged and writing nothing new. Without the bound the q factor base reaches min(q_hi, 200000). Tests: `test_stage1` `check_no_q_bound`, 4 new `crash_stage1.sh` trials (42/0), `gate_stage1.sh` step `nobound` (C157 a_d 420 at 10–10.7× its bound: 7,153 hits all valid; GPU = CPU reference at 10×, 17 hits); `make test` 11/0, `make test-gpu` 3/0, `gate_stage1.sh` 0 failures. C166 (AS9336) a_d 2520 and 5040, below the bound against bound to 10×: hits per root 1.015 and 1.001 times, the same roots/s, 0 of 225,442 collisions rejected; e0 per hit neutral within about 5% (the band below 1.05 ±0.02 in the pooled best 10,000, 0.99 in the best 1,000, 0.84 in the best 100). The C148 rerun (a_d 420, 840, 1260 to q 1.2e9) recovered the same below-bound winner. Its best above-bound family placed third. The C214 upper band was subsequently scored on its own with stock sopt. No default changed |
+| 2026-11-24 | after M7 | **A review of the plan by GPT Astra, checked** (pasted in by the user; CPU only). Reproduced: (1) the exact condition for cancelling c3 and c2 together, (10c5 + 2t·c4)k² + (4c4 + 2t·c3)k + ν = 0 with t = Y1/\|Y0\|. The translation and rotation discriminants had the same sign on all 20,750 C214 sample hits, and on the C148, 7 of the e0 best 1,000's same-sign hits have a real solution. (2) The double solver missed real roots on 141 hits (0.68%) and reported spurious roots on 157 (0.76%), for 1.44% disagreement. Recovery lowered mean e0 by 0.406 nats on the 141. Removing spurious roots raised mean e0 by 0.186 nats over all 157, with 30 worse by more than 0.005. Both CPU timings included the exact-root calculation (`measurements/20261124_sopt_roots/`). The first sopt trial compares stock and add-only recovery on the C214 union. (3) On the C208 union, plan B (×1, ×2 to 2^33) gets 10.13 best-1,000 hits a stage-1 hour against plan A's (×1–×4 to 2^32) 10.02: about 1%, not plans.py's 5–10%. For the C217, start with 360360 × 1, 2, 4 and reallocate from measured rates. (4) The λ key e50 + 0.1 log2 \|λ\| admits 82 new parents of 300 on the C214; sopt flips c5's sign on 472 of 1,000. (5) e0 sopt is 35% of stage 1 on the C148 (218 s against 626 s), and under 1% on the C208. (6) The C208 union's winner is e0 rank 16 in its own input. Corrected in the READMEs and "Quality proxies": the proxies' AUC sample (now uniform; figures moved by 0.04 at most); the Y1 effect (candidate spread explains most of the matched mean e0 gap); "raw a_d has no effect" (no consistent effect; the C210 alone +1.27%, se 0.33); and "the widths have margin" (survivorship; the C170's breadth-rank-15 family ended 0.012% behind; a trial deepening families 17–32 would test it). |
+| 2026-11-24 | after M7 | **`tests/gpu_free.sh`: matrix builds aren't linear algebra.** The user: msieve's `all_matbuild=1` and `only_matbuild=1` build matrices on the CPU and stop, so they shouldn't hold up GPU work (twice today their `-nc1 -nc2 ... all_matbuild=1` paused a run). gpu_free.sh now leaves out any line with either option, saying so on stderr; any other `-nc2`/`-nc3` msieve or bwc still refuses. Checked with stand-in processes: an `only_matbuild=1` and the user's live `all_matbuild=1` pass, an `-nc2 -nc3` refuses. `GPU_FREE_IGNORE_PIDS` stays for other processes the user clears |
+| 2026-11-24 | after M7 | **C214: the band 2^32..2^33 wins** (`measurements/20261117_c214/`, "The band 2^32..2^33"). The user's RTX 5080 searched 11 of the 13 coefficients over 2^32..2^33 (92 GPU hours, 1,561,353 hits, all valid, 1.16e-3 a root as below 2^32). Stage 2/3 on the band alone (a union would redo `runs/c214`; no scoring change since): window **1.905621e9 against 1.769938e9 (+7.7%)**, MurphyE +5.3%, skewopt 7.8229e-16 against 7.2764e-16 (+7.5%), +5.6% over the tracker's local line (was −1.9%). The winner is a_d 1081080 at q 1.28 × 2^32, the band's e0 rank 1 and breadth leader; the band's second family (1.8051e9) also beats the old winner. Model ranking only |
+| 2026-11-24 | after M7 | **Code review fixes for `--no-q-bound` and the gpu_free.sh matrix builds** (`/code-review xhigh` of the working tree, 8 findings, all fixed). **gpu_free.sh:** a matrix build counts only as msieve's own process (argv[0] `msieve...`) without `-ncr` or `skip_matbuild=1`; a shell or wrapper whose command line holds the build (it may chain linear algebra after it) refuses again. Checked with stand-ins: two msieve builds pass, a `bash -c '... all_matbuild=1 && ./msieve -nc2 ...'` and an `-ncr all_matbuild=1` refuse. **Settings:** `--no-q-bound` now records the window's top as `"qmax_absolute"` in place of `"qmax"`, so a build from before the flag stops at the missing key (even with `--allow-other-build`) instead of applying the bound to the units left; the first record, `"bound": "none"` beside `"qmax"` (`runs/as33733380_nobound`), is still read (checked on a copy: the window searched). A resume whose arguments a new run would refuse (`--no-q-bound` without `--qmax`) is now refused as a settings mismatch, with the reason. **Tests:** `check_no_q_bound` requires admitted collisions and a polynomial (the old window, 300 wide, had none: now 3000 wide, 125 roots, 1 polynomial); the crash trials check the key, run the directory-only resume with `--cpu-reference`, and require the mismatch refusal for two resumes (43 trials, 0 failed); `qroots --window-nobound` builds the unbounded factor base. Docs: CLAUDE.md and the Makefile list the `nobound` gate step. `test_stage1` ok; `gate_stage1.sh nobound` not rerun (CUDA linear algebra was running) |

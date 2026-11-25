@@ -1,0 +1,11 @@
+20750 hits: 141 with real roots (exact discriminant > 0) that the double path missed (141 of them found none);
+  157 with roots in double where the exact discriminant is negative; 0 with it exactly 0
+missed roots added: on the 141 hits mean -0.406 nats, better by > 0.005 on 83, worse on 1; other hits changed: 0
+  gain quantiles: 10% -0.000, median 0.149, 90% 1.255, max 2.882
+  their e0 percentile in the sample (0 = best): median 16.1 before, 7.7 after
+  in the sample's best  1%:   4 before,   9 after
+  in the sample's best  5%:  30 before,  50 after
+  in the sample's best 10%:  54 before,  87 after
+  in the sample's best 25%:  84 before, 125 after
+exact roots only (spurious ones dropped): on the 157 hits mean +0.186 nats, better by > 0.005 on 0, worse on 30; other hits changed: 91
+exact roots only, on the missed-root hits: on the 141 hits mean -0.406 nats, better by > 0.005 on 83, worse on 1; other hits changed: 30

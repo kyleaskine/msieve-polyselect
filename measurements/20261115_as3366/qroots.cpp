@@ -10,6 +10,10 @@
 //   build/qroots N_FILE A_D [A_D ...]
 //   build/qroots N_FILE --window LO HI A_D [A_D ...]   the roots in [LO, HI] only (LO and HI
 //                                                     may pass 2^32: 64-bit special-q)
+//   build/qroots N_FILE --window-nobound LO HI A_D ... the same as --no-q-bound searches it:
+//                                                     the whole window, past the size
+//                                                     formula's bound too
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -26,12 +30,13 @@ using namespace ps::s1;
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "usage: qroots N_FILE [--window LO HI] A_D [A_D ...]\n");
+        fprintf(stderr, "usage: qroots N_FILE [--window LO HI | --window-nobound LO HI] A_D [A_D ...]\n");
         return 2;
     }
     int first = 2;
     uint64_t wlo = 0, whi = 0;
-    if (std::string(argv[2]) == "--window" && argc >= 6) {
+    const bool nobound = std::string(argv[2]) == "--window-nobound";
+    if ((std::string(argv[2]) == "--window" || nobound) && argc >= 6) {
         wlo = strtoull(argv[3], nullptr, 10);
         whi = strtoull(argv[4], nullptr, 10);
         first = 5;
@@ -52,10 +57,14 @@ int main(int argc, char **argv)
         if (whi) {
             o.qmin = wlo;
             o.qmax = whi;
+            o.q_bound = !nobound;
         }
         const CoeffRanges r = coefficient_ranges(c, o);
+        /* search_coefficient's factor base: up to the formula's bound, or without it up to
+           the window's top too */
+        const uint64_t fb_top = o.q_bound ? r.special_q_max : std::max(r.special_q_max, r.q_hi);
         AprogFactory q_fb;
-        q_fb.init(c, 2, r.special_q_max < 200000 ? (uint32_t)r.special_q_max : 200000, 1, c.degree, true);
+        q_fb.init(c, 2, fb_top < 200000 ? (uint32_t)fb_top : 200000, 1, c.degree, true);
         if (whi) {
             const uint64_t cnt = r.q_lo <= r.q_hi ? q_fb.count(r.q_lo, r.q_hi, c.degree, kMaxRoots) : 0;
             printf("%s\twindow\t%llu\t%llu\t%llu\n", argv[k], (unsigned long long)r.q_lo, (unsigned long long)r.q_hi,

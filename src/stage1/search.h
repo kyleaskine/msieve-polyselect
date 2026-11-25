@@ -98,6 +98,11 @@ struct SearchOptions {
        coefficient_ranges) */
     uint64_t qmin = 1, qmax = 0xffffffffu;
     uint32_t aprog = 0;                     /* stage1_aprog: offsets per progression, 0 auto */
+    /* msieve's size formula bounds special-q (coefficient_ranges). false (--no-q-bound,
+       this project's) makes [qmin, qmax] absolute: the window may pass the formula's
+       bound and, with qmax above 2^32 - 1, msieve's clamp too. The hits are still
+       checked as always (the c_{d-2} bound, Kleinjung's check) */
+    bool q_bound = true;
 };
 
 /* a coefficient's outcome */
@@ -121,7 +126,8 @@ struct CoeffResult {
    special_q_max is msieve's: the size formula's, at most MAX_SPECIAL_Q = 2^32 - 1.
    q_formula is the formula's bound alone; a window with qmax above 2^32 - 1 is cut to
    it instead (this project's special-q above 2^32). Both depend on the coefficient
-   only; q_lo and q_hi on the window too. */
+   only; q_lo and q_hi on the window too. Without the bound (SearchOptions::q_bound
+   false) q_hi is the window's qmax. */
 struct CoeffRanges {
     uint64_t special_q_max = 0, q_formula = 0, q_lo = 0, q_hi = 0;
     uint32_t p_min = 0, p_max = 0;

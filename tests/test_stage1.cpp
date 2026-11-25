@@ -605,6 +605,70 @@ void check_host_search()
            (unsigned long long)r1.batches);
 }
 
+/* --no-q-bound (SearchOptions::q_bound false): an explicit qmax is absolute. On the C157
+   at a_d 420 it passes the size formula's 135631423 and msieve's clamp, while the default
+   still stops at the formula. With a norm whose formula stops below 200000, a window past
+   it searches special-q with factors past that bound too (the factor base reaches the
+   window's top), where the default skips the coefficient, and the host reference finds
+   hits there, all valid. */
+void check_no_q_bound()
+{
+    Mpz n;
+    CHECK(n.set_str(kC157));
+    Coeff c;
+    mpz_set_ui(c.high_coeff.get(), 420);
+    const double norm = default_stage1_norm(n);
+    coeff_bounds(c, n, norm);
+    SearchOptions o;
+    o.stage1_norm = norm;
+    const CoeffRanges r0 = coefficient_ranges(c, o);
+    CHECK(r0.special_q_max == 135631423u && r0.q_formula == 135631423u);
+    o.q_bound = false;
+    o.qmax = 10 * r0.special_q_max;
+    const CoeffRanges r = coefficient_ranges(c, o);
+    CHECK(r.q_lo == 1 && r.q_hi == o.qmax && r.special_q_max == r0.special_q_max && r.q_formula == r0.q_formula);
+    CHECK(r.p_min == r0.p_min && r.p_max == r0.p_max);
+    o.qmin = 1ull << 32;
+    o.qmax = 1ull << 40;
+    const CoeffRanges w = coefficient_ranges(c, o);
+    CHECK(w.q_lo == 1ull << 32 && w.q_hi == 1ull << 40);
+    o.q_bound = true;
+    const CoeffRanges d = coefficient_ranges(c, o);
+    CHECK(d.q_hi == 135631423u && d.q_lo > d.q_hi); /* the default: the formula's bound, an empty window */
+
+    /* a norm 0.09 of msieve's puts the formula's bound near 5e4 */
+    Coeff s;
+    mpz_set_ui(s.high_coeff.get(), 420);
+    SearchOptions so;
+    so.stage1_norm = norm * 0.09;
+    coeff_bounds(s, n, so.stage1_norm);
+    const CoeffRanges sr = coefficient_ranges(s, so);
+    CHECK(sr.special_q_max > 10000 && sr.special_q_max < 100000);
+    /* 125 q roots, about 6 s, 1 polynomial: hits are rare at this norm (300 wide gave none) */
+    so.qmin = sr.special_q_max + 20000;
+    so.qmax = so.qmin + 3000;
+    AprogFactory wide, msieve;
+    wide.init(s, 2, (uint32_t)so.qmax, 1, s.degree, true);
+    msieve.init(s, 2, (uint32_t)sr.special_q_max, 1, s.degree, true);
+    const uint64_t want = wide.count(so.qmin, so.qmax, s.degree, kMaxRoots);
+    CHECK(want > msieve.count(so.qmin, so.qmax, s.degree, kMaxRoots));
+    std::unique_ptr<CollisionBackend> b = make_host_backend();
+    CoeffResult bounded, unbounded;
+    CHECK(search_coefficient(n, s, *b, so, bounded, nullptr));
+    CHECK(bounded.skipped && bounded.records.empty());
+    so.q_bound = false;
+    CHECK(search_coefficient(n, s, *b, so, unbounded, nullptr));
+    CHECK(!unbounded.skipped && unbounded.qroots_total == want && unbounded.qroots_done == want);
+    CHECK(unbounded.special_q_min == so.qmin && unbounded.special_q_max == so.qmax);
+    /* past the bound the search admits collisions and writes polynomials, all of them valid */
+    CHECK(unbounded.admitted > 0 && !unbounded.records.empty());
+    CHECK(unbounded.crap == 0 && unbounded.not_coprime == 0);
+    printf("no q bound: C157 a_d 420 to 10x the formula's 135631423 and past 2^32; at norm x0.09 (bound %llu) the "
+           "window %llu-%llu: %llu q roots, %zu polynomials, all valid\n",
+           (unsigned long long)sr.special_q_max, (unsigned long long)so.qmin, (unsigned long long)so.qmax,
+           (unsigned long long)want, unbounded.records.size());
+}
+
 /* one host backend over consecutive coefficients with the same p range, on a C115 (the
    32-bit kernels): the 1-root group's p don't depend on a_d, so its size repeats, and a
    backend that kept the last coefficient's roots would search stale ones. Each search
@@ -780,6 +844,7 @@ int main(int, char **argv)
     check_ad_sequence();
     check_hitlog();
     check_host_search();
+    check_no_q_bound();
     check_host_backend_reuse();
     check_host_lanes();
     return check_done("test_stage1");

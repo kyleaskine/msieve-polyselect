@@ -1,0 +1,60 @@
+--- src/sopt/sopt_exact.cpp
++++ sopt_exact_spread.cpp
+@@ -7,6 +7,7 @@
+ #include <cfloat>
+ #include <cstdint>
+ #include <cmath>
++#include <cstdlib>
+ #include <vector>
+ 
+ #include "score/stats.h"
+@@ -58,6 +59,10 @@
+     sopt_skew_mpz(skew, g.c[0], f.c[f.deg()], f.deg());
+ }
+ 
++double jit_spread() { static const double v = getenv("PS_SPREAD") ? atof(getenv("PS_SPREAD")) : 1.0; return v; }
++bool jit_multi() { static const bool v = getenv("PS_MULTI") && atoi(getenv("PS_MULTI")); return v; }
++bool jit_add() { static const bool v = getenv("PS_SPREAD_ADD") && atoi(getenv("PS_SPREAD_ADD")); return v; }
++
+ /* good values of k such that f(x+k) has small coefficients of degree 3 and 2 */
+ void find_translations_deg5(std::vector<Mpz> &list_k, const ZPoly &f, const ZPoly &g,
+                             unsigned sopt_effort)
+@@ -111,7 +116,37 @@
+             C.deg = 2;
+             C.c[2] = 10.0 * a5;
+             C.c[1] = 4.0 * a4;
+-            C.c[0] = g1 * q2_rat + a3;
++            /* experiment: scale each approximation's error by PS_SPREAD (emulates a
++               larger g1 for the candidates only); PS_SPREAD_ADD=1 keeps the original
++               candidate too */
++            if (i < nb_q2roots && jit_multi()) {
++                /* Y1-free spreads: the approximation error times S |w|, w the ideal c3 */
++                const double w = g1 * roots_q2[i] + a3;
++                static const double S[] = {0.03, 0.1, 0.3, 1.0, 3.0};
++                for (double sv : S) {
++                    C.deg = 2; C.c[2] = 10.0 * a5; C.c[1] = 4.0 * a4;
++                    C.c[0] = w + sv * fabs(w) * (q2_rat - roots_q2[i]);
++                    dp_cleandeg(C, 2);
++                    double rk[DP_MAX];
++                    const unsigned nk = dp_compute_all_roots(rk, C);
++                    for (unsigned l = 0; l < nk; l++)
++                        append_rounded(list_k, rk[l]);
++                }
++                C.deg = 2; C.c[2] = 10.0 * a5; C.c[1] = 4.0 * a4;
++                C.c[0] = g1 * q2_rat + a3;
++            } else if (i < nb_q2roots && jit_spread() != 1.0) {
++                if (jit_add()) {
++                    C.deg = 2; C.c[2] = 10.0 * a5; C.c[1] = 4.0 * a4; C.c[0] = g1 * q2_rat + a3;
++                    dp_cleandeg(C, 2);
++                    double rk[DP_MAX];
++                    const unsigned nk = dp_compute_all_roots(rk, C);
++                    for (unsigned l = 0; l < nk; l++)
++                        append_rounded(list_k, rk[l]);
++                    C.deg = 2; C.c[2] = 10.0 * a5; C.c[1] = 4.0 * a4;
++                }
++                C.c[0] = g1 * (roots_q2[i] + jit_spread() * (q2_rat - roots_q2[i])) + a3;
++            } else
++                C.c[0] = g1 * q2_rat + a3;
+             dp_cleandeg(C, 2);
+             const unsigned nb_k_roots = dp_compute_all_roots(double_roots_k, C);
+             for (unsigned l = 0; l < nb_k_roots; l++)

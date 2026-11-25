@@ -1,0 +1,35 @@
+c214: breadth rows; median lognorm 67.60; c5-only line slope -0.340
+   score 1.749e+09  c5 2.16e+06  skew 8.65e+08  lognorm 66.24: skew / c5-only line x0.91; / c5+lognorm line x1.43
+   score 1.713e+09  c5 4.68e+07  skew 4.5e+08  lognorm 65.88: skew / c5-only line x1.35; / c5+lognorm line x2.88
+   score 1.706e+09  c5 4.54e+07  skew 3.33e+08  lognorm 66.68: skew / c5-only line x0.99; / c5+lognorm line x1.44
+   score 1.694e+09  c5 1.12e+08  skew 3.52e+08  lognorm 66.96: skew / c5-only line x1.42; / c5+lognorm line x1.89
+   score 1.693e+09  c5 1.25e+08  skew 1.18e+08  lognorm 65.18: skew / c5-only line x0.50; / c5+lognorm line x1.54
+   seeds: window beyond exp_E, per doubling: lambda -1.19% (se 0.16), raw a_d +0.55% (se 0.41), sopt skew -0.78% (se 0.29)
+backups/c210: breadth rows; median lognorm 66.26; c5-only line slope -0.370
+   score 2.606e+09  c5 2.45e+07  skew 1.48e+08  lognorm 64.15: skew / c5-only line x0.56; / c5+lognorm line x1.56
+   score 2.556e+09  c5 1.23e+07  skew 3e+08  lognorm 65.00: skew / c5-only line x0.88; / c5+lognorm line x1.58
+   score 2.548e+09  c5 1.39e+06  skew 4.95e+08  lognorm 64.61: skew / c5-only line x0.65; / c5+lognorm line x1.36
+   score 2.49e+09  c5 7.96e+07  skew 1.41e+08  lognorm 64.84: skew / c5-only line x0.82; / c5+lognorm line x1.66
+   score 2.452e+09  c5 1.02e+07  skew 1.9e+08  lognorm 63.97: skew / c5-only line x0.52; / c5+lognorm line x1.56
+   seeds: window beyond exp_E, per doubling: lambda -1.45% (se 0.18), raw a_d +1.27% (se 0.33), sopt skew -1.26% (se 0.30)
+as3366_c208_union: breadth rows; median lognorm 65.62; c5-only line slope -0.403
+   score 1.793e+09  c5 2.42e+08  skew 9.26e+07  lognorm 64.37: skew / c5-only line x1.06; / c5+lognorm line x2.10
+   score 1.792e+09  c5 4.32e+06  skew 3.05e+08  lognorm 64.85: skew / c5-only line x0.69; / c5+lognorm line x0.92
+   score 1.77e+09  c5 9.73e+06  skew 1.99e+08  lognorm 63.17: skew / c5-only line x0.62; / c5+lognorm line x2.05
+   score 1.763e+09  c5 3.24e+06  skew 3.94e+08  lognorm 64.67: skew / c5-only line x0.79; / c5+lognorm line x1.14
+   score 1.727e+09  c5 3.03e+07  skew 2.07e+08  lognorm 64.94: skew / c5-only line x1.02; / c5+lognorm line x1.39
+   seeds: window beyond exp_E, per doubling: lambda -1.40% (se 0.24), raw a_d -0.22% (se 0.66), sopt skew -1.82% (se 0.35)
+backups/c207: breadth rows; median lognorm 65.53; c5-only line slope -0.381
+   score 2.113e+09  c5 1.44e+06  skew 6.06e+08  lognorm 63.63: skew / c5-only line x1.01; / c5+lognorm line x2.44
+   score 1.97e+09  c5 7.21e+06  skew 1.79e+08  lognorm 63.72: skew / c5-only line x0.55; / c5+lognorm line x1.33
+   score 1.902e+09  c5 4.86e+07  skew 1.86e+08  lognorm 64.68: skew / c5-only line x1.18; / c5+lognorm line x1.83
+   score 1.856e+09  c5 9.01e+07  skew 1.66e+08  lognorm 64.70: skew / c5-only line x1.33; / c5+lognorm line x2.07
+   score 1.849e+09  c5 1.08e+07  skew 2.61e+08  lognorm 65.05: skew / c5-only line x0.93; / c5+lognorm line x1.12
+   seeds: window beyond exp_E, per doubling: lambda -1.52% (se 0.21), raw a_d -0.70% (se 0.74), sopt skew -2.00% (se 0.34)
+backups/c188: breadth rows; median lognorm 58.66; c5-only line slope -0.383
+   score 1.076e+09  c5 1.66e+06  skew 4.34e+07  lognorm 57.73: skew / c5-only line x0.79; / c5+lognorm line x1.16
+   score 1.066e+09  c5 1.11e+06  skew 5.89e+07  lognorm 57.95: skew / c5-only line x0.91; / c5+lognorm line x1.19
+   score 1.057e+09  c5 1.39e+05  skew 1.26e+08  lognorm 56.97: skew / c5-only line x0.88; / c5+lognorm line x1.70
+   score 1.045e+09  c5 4.99e+06  skew 4.36e+07  lognorm 57.84: skew / c5-only line x1.20; / c5+lognorm line x1.74
+   score 1.042e+09  c5 1.11e+06  skew 8.4e+07  lognorm 58.24: skew / c5-only line x1.30; / c5+lognorm line x1.49
+   seeds: window beyond exp_E, per doubling: lambda -2.17% (se 0.21), raw a_d +0.06% (se 0.38), sopt skew -0.39% (se 0.34)

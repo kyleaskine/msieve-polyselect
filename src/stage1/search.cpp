@@ -279,7 +279,7 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
     /* msieve's randomization of the special-q range needs more than 51 pieces of at most
        50, so never happens; then the audit window */
     r.q_lo = 1 > o.qmin ? 1 : o.qmin;
-    const uint64_t q_top = o.qmax > kMaxSpecialQ ? r.q_formula : r.special_q_max;
+    const uint64_t q_top = !o.q_bound ? o.qmax : o.qmax > kMaxSpecialQ ? r.q_formula : r.special_q_max;
     r.q_hi = q_top < o.qmax ? q_top : o.qmax;
     return r;
 }
@@ -314,7 +314,10 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     /* the factories: special-q from small factors (fb_only), progressions p from p_i in
        [100, 5000] and large primes */
     AprogFactory q_fb, p_fb;
-    const uint32_t special_q_fb_max = special_q_max < 200000 ? (uint32_t)special_q_max : 200000;
+    /* msieve's: the factor base stops at min(special_q_max, 200000). Without the bound a
+       window past a special_q_max below 200000 needs the factors up to its own top */
+    const uint64_t q_fb_top = o.q_bound ? special_q_max : std::max(special_q_max, special_q_max2);
+    const uint32_t special_q_fb_max = q_fb_top < 200000 ? (uint32_t)q_fb_top : 200000;
     q_fb.init(c, 2, special_q_fb_max, 1, degree, true);
     p_fb.init(c, 100, 5000, 1, degree, false);
     if (logfile) {

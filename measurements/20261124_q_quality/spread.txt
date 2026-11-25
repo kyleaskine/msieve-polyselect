@@ -1,0 +1,37 @@
+e0 thresholds: best 1,000 58.740, best 10,000 59.661
+
+Unmatched samples (2,000 opposite-sign hits each, 500 same-sign): replace = the
+candidates of a hit with F times its Y1; add = those and the original ones.
+sample  P/|nu|     run        mean e0  mean change  better  worse  <=best10k  median |lambda|
+low     < 0.03    as now        61.683    +0.0000       0      0     0.35%      66913
+low     < 0.03    replace x3    61.618    -0.0651     343     97     0.45%      56545
+low     < 0.03    replace x10   61.562    -0.1213     545    119     0.45%      43419
+low     < 0.03    replace x30   61.519    -0.1646     702    103     0.60%      34997
+low     < 0.03    replace x100   61.479    -0.2038     782    144     0.65%      28985
+low     < 0.03    replace x300   61.459    -0.2245     835    174     0.60%      24965
+low     < 0.03    add x30       61.512    -0.1708     699     11     0.60%      35221
+
+high    0.3-1     as now        61.265    +0.0000       0      0     1.60%      43277
+high    0.3-1     replace x3    61.235    -0.0298     485    361     1.60%      34771
+high    0.3-1     replace x10   61.225    -0.0399     544    375     1.55%      31094
+high    0.3-1     replace x30   61.220    -0.0443     563    408     1.55%      27470
+high    0.3-1     replace x100   61.228    -0.0368     546    489     1.60%      24768
+high    0.3-1     add x30       61.173    -0.0919     559      8     1.60%      25703
+
+same    0.3-1     as now        63.446    +0.0000       0      0     0.00%       7551
+same    0.3-1     replace x30   63.446    +0.0000       0      0     0.00%       7551
+
+Matched samples (opposite signs, log10 |nu| 24.64-24.82): low q = all 6,932 with
+P/|nu| < 0.02, high q = 7,000 with P/|nu| 0.3-1, reweighted to the low-q sample's
+(a_d, sixth of |nu|) strata.
+q     candidates        mean e0   1st pct  <=best10k  <=60.0  <=60.3  median |lambda|
+low   as now             61.579   59.760     0.81%    1.90%    3.64%     83906
+low   add x100           61.363   59.685     0.94%    2.48%    4.85%     35473
+low   Y1-free set        61.251   59.669     1.00%    2.64%    5.57%     22658
+
+high  replace x0.03      61.557   59.641     1.03%    2.22%    3.99%     79852
+high  replace x0.3       61.428   59.658     1.02%    2.45%    4.80%     50695
+high  as now             61.363   59.615     1.15%    2.55%    5.19%     37218
+high  add x100           61.258   59.597     1.24%    2.82%    6.00%     20855
+high  Y1-free set        61.225   59.586     1.27%    2.86%    6.07%     21916
+

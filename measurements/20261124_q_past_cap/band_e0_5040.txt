@@ -1,0 +1,5 @@
+5040 below the bound     14814 hits; best 43.97; 0.1% 44.87; 1% 45.72; 10% 46.74; median 47.85
+5040 bound to 10x       109837 hits; best 42.69; 0.1% 44.85; 1% 45.78; 10% 46.77; median 47.89
+pooled best   100 (exp_E <= 44.79): 5040 below the bound 11 (enrichment 0.93), 5040 bound to 10x 89 (enrichment 1.01)
+pooled best  1000 (exp_E <= 45.69): 5040 below the bound 140 (enrichment 1.18), 5040 bound to 10x 860 (enrichment 0.98)
+pooled best 10000 (exp_E <= 46.66): 5040 below the bound 1262 (enrichment 1.06), 5040 bound to 10x 8738 (enrichment 0.99)

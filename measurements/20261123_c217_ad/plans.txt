@@ -1,0 +1,6 @@
+budget 4 base units: A (to 2^32) x1,x2,x4,x3 mean 1.145 | B (to 2^33, band x1.00) x1,x2,x4 mean 1.205 | B/A 1.052
+budget 4 base units: A (to 2^32) x1,x2,x4,x3 mean 1.145 | B (to 2^33, band x1.08) x1,x2,x4 mean 1.246 | B/A 1.089
+budget 6 base units: A (to 2^32) x1,x2,x4,x3,x6,x8 mean 1.102 | B (to 2^33, band x1.00) x1,x2,x4,x3 mean 1.167 | B/A 1.059
+budget 6 base units: A (to 2^32) x1,x2,x4,x3,x6,x8 mean 1.102 | B (to 2^33, band x1.08) x1,x2,x4,x3 mean 1.207 | B/A 1.096
+budget 9 base units: A (to 2^32) x1,x2,x4,x3,x6,x8,x5,x10,x12 mean 1.074 | B (to 2^33, band x1.00) x1,x2,x4,x3,x6 mean 1.125 | B/A 1.047
+budget 9 base units: A (to 2^32) x1,x2,x4,x3,x6,x8,x5,x10,x12 mean 1.074 | B (to 2^33, band x1.08) x1,x2,x4,x3,x6 mean 1.165 | B/A 1.084

@@ -28,6 +28,7 @@ struct Stage1Args {
                             (Stage1GpuOptions::lanes), one for the CPU reference */
     int gpu_wait = -1;   /* --gpu-wait: 1 poll, 0 block, -1 the default (Stage1GpuOptions) */
     bool cpu = false, test_caps = false;
+    bool no_q_bound = false; /* --no-q-bound: --qmax is absolute (SearchOptions::q_bound) */
     int test_reverse = 0;
 };
 

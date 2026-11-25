@@ -1,0 +1,8 @@
+C214 e0 best 1,000, effort 50: 830 polys
+  ||lambda q2||   quantiles 10/50/90%: 2.02e-07 1.86e-06 2.51e-05
+  ||lambda' q2|| for a random lambda' of the same size: 2.86e-02 2.48e-01 4.49e-01
+  lambda * ||lambda q2|| median 0.000379 (below 1 for continued-fraction convergents); share below 1: 95%
+C214 unselected sample, effort 0 (first 4,000): 4000 polys
+  ||lambda q2||   quantiles 10/50/90%: 2.34e-05 4.20e-04 3.68e-03
+  ||lambda' q2|| for a random lambda' of the same size: 3.15e-02 2.02e-01 4.11e-01
+  lambda * ||lambda q2|| median 36.1 (below 1 for continued-fraction convergents); share below 1: 16%

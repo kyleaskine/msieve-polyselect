@@ -1,0 +1,12 @@
+../build/sopt_lambda/c214_sample_e0.txt: 20750; real q2 <=> c3*c5 < 0 on 20440 (98.51%); opposite signs 50.4%
+  opposite signs: n 10456, e0 exp_E median 63.45, 1% best 61.59; share of the best 1% of all: 84%
+  same     signs: n 10294, e0 exp_E median 65.79, 1% best 62.37; share of the best 1% of all: 16%
+  same signs by |c3| quartile (smallest first): e0 exp_E median 65.20, 65.79, 65.96, 66.20
+  opposite signs by |c3| quartile:          e0 exp_E median 63.20, 63.44, 63.51, 63.69
+c214/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 950 (95.00%); opposite signs 81.6%
+backups/c156/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 579 (57.90%); opposite signs 49.3%
+backups/c170/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 566 (56.60%); opposite signs 54.3%
+backups/c188/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 645 (64.50%); opposite signs 58.1%
+backups/c207/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 937 (93.70%); opposite signs 82.6%
+as3366_c208_union/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 913 (91.30%); opposite signs 79.6%
+backups/c210/pipeline/resopt_output.txt: 1000; real q2 <=> c3*c5 < 0 on 950 (95.00%); opposite signs 81.4%

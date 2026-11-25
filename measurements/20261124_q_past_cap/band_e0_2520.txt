@@ -1,0 +1,5 @@
+2520 below the bound     12151 hits; best 44.26; 0.1% 45.00; 1% 45.83; 10% 46.72; median 47.85
+2520 bound to 10x        88640 hits; best 43.66; 0.1% 44.91; 1% 45.72; 10% 46.73; median 47.87
+pooled best   100 (exp_E <= 44.92): 2520 below the bound 9 (enrichment 0.75), 2520 bound to 10x 91 (enrichment 1.03)
+pooled best  1000 (exp_E <= 45.73): 2520 below the bound 97 (enrichment 0.80), 2520 bound to 10x 903 (enrichment 1.03)
+pooled best 10000 (exp_E <= 46.73): 2520 below the bound 1244 (enrichment 1.03), 2520 bound to 10x 8756 (enrichment 1.00)

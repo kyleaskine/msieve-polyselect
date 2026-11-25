@@ -77,11 +77,12 @@ Read these first:
   fails if the run fell back to the CPU; gate-ropt and gate-driver run on the GPU and
   check the same way. gate-driver (import and ropt of the C188 and C194 inputs, about
   1.3 h of GPU each) keeps its run directories in `build/gate_driver`, so a rerun
-  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes wide"]` runs stage 1
-  on the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
+  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes wide nobound"]`
+  runs stage 1 on the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
   `tools/stage1_golden.sh`), with tiny capacities, against the CPU reference, on one
-  and three lanes, and with special-q above 2^32 (no golden there: Kleinjung's exact
-  check on every admitted collision, and a CPU-reference window). `make
+  and three lanes, with special-q above 2^32, and with `--no-q-bound` past the size
+  formula's bound (no golden for the last two: Kleinjung's exact check on every
+  admitted collision, and a CPU-reference window). `make
   gate-run [STEPS="stream batch nostream kills"]` runs `polyselect run --stream` on a
   bounded C194 search against the batch path and the default `polyselect run` (the e0
   after stage 1; streaming didn't pay, `measurements/20261114_run/`), and kills it
@@ -121,7 +122,10 @@ Read these first:
   (group, then root, then p) and `run_batch`'s per-group base, so a change to it must
   change all three. The CPU-reference step of `make gate-stage1` catches a mismatch.
   Special-q may pass msieve's 2^32 − 1 (only when `--qmax` asks:
-  `measurements/20261115_wide_q/`). q is 64-bit. q² and q's root mod q² keep their low
+  `measurements/20261115_wide_q/`). Below about C198 msieve's size formula stops q
+  long before that (q_max = 2·norm^(10/3)/m0^(7/3), about 7e7 on a C148);
+  `--no-q-bound` (opt-in, recorded in `stage1/settings.json`) makes an explicit
+  `--qmax` absolute, past that bound too (`measurements/20261124_q_past_cap/`). q is 64-bit. q² and q's root mod q² keep their low
   words in msieve's 24-byte `SpecialQ` (`pp_lo`, `root_lo`) and their high words in a
   separate `SpecialQHi` array, which only a batch with a q of 2^32 or more has. Device
   code reads them through `s1_q_pp`/`s1_q_root` and q through `s1_gcd_q`. The kernels'
@@ -159,9 +163,12 @@ Read these first:
   check stop the run: `sh tests/gpu_free.sh && <command>`. It refuses while CUDA linear
   algebra runs (msieve `-nc2`/`-nc3`, CADO bwc), then applies `tests/gpu_idle.sh`'s
   limits on utilization and memory. Printing `nvidia-smi` and running anyway is not a
-  check. `GPU_FREE_IGNORE_PIDS="pid"` leaves a process out of the linear-algebra check,
-  only when the user has said that process won't reach the GPU (2026-11-15: an msieve
-  `-nc2 ... all_matbuild=1` that builds matrices and stops).
+  check. An msieve matrix build (`all_matbuild=1` or `only_matbuild=1`) is CPU only: it
+  builds its matrices and stops, so gpu_free.sh doesn't count it (the user, 2026-11-24).
+  That is msieve's own process only: a shell or wrapper whose command line holds the
+  build may chain linear algebra after it, so it still counts, as does a `-ncr` line.
+  `GPU_FREE_IGNORE_PIDS="pid"` leaves another process out of the linear-algebra check,
+  only when the user has said that process won't reach the GPU.
   The user's `ecm_client.py` runs `ecm -gpu` unannounced. They may also have a live
   polyselect running (`pgrep -af msieve`) or sievers.
 - Bound kernel launches. The existing tools do it two ways:

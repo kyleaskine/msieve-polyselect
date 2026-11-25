@@ -1,0 +1,8 @@
+backups/c156         300 seeds: window vs exp_E, per doubling of lambda -2.60% (se 0.16%); exp_E vs log2 lambda +0.029 nats a doubling (se 0.008); seeds lambda<=8: 76, >=512: 10
+backups/c166         300 seeds: window vs exp_E, per doubling of lambda -2.59% (se 0.15%); exp_E vs log2 lambda +0.027 nats a doubling (se 0.007); seeds lambda<=8: 61, >=512: 14
+backups/c170         300 seeds: window vs exp_E, per doubling of lambda -2.87% (se 0.16%); exp_E vs log2 lambda +0.028 nats a doubling (se 0.008); seeds lambda<=8: 64, >=512: 19
+backups/c188         300 seeds: window vs exp_E, per doubling of lambda -2.04% (se 0.17%); exp_E vs log2 lambda +0.021 nats a doubling (se 0.007); seeds lambda<=8: 71, >=512: 21
+backups/c207         300 seeds: window vs exp_E, per doubling of lambda -0.93% (se 0.19%); exp_E vs log2 lambda +0.039 nats a doubling (se 0.007); seeds lambda<=8: 46, >=512: 80
+backups/c210         300 seeds: window vs exp_E, per doubling of lambda -1.19% (se 0.18%); exp_E vs log2 lambda +0.033 nats a doubling (se 0.008); seeds lambda<=8: 58, >=512: 54
+as3366_c208_union    300 seeds: window vs exp_E, per doubling of lambda -0.82% (se 0.21%); exp_E vs log2 lambda +0.027 nats a doubling (se 0.007); seeds lambda<=8: 62, >=512: 45
+c214                 300 seeds: window vs exp_E, per doubling of lambda -1.03% (se 0.15%); exp_E vs log2 lambda +0.029 nats a doubling (se 0.007); seeds lambda<=8: 48, >=512: 67

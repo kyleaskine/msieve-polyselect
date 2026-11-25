@@ -1,0 +1,35 @@
+c214
+  effort-50 sopt (1,000): log s = -0.222 log c5 +1.021 lognorm  (resid sd 0.80);  c5 alone: -0.209 (resid sd 1.21)
+  breadth rows (9984, post-ropt): log s = -0.384 log c5 +0.475 lognorm  (resid sd 0.42);  c5 alone: -0.340 (resid sd 0.53)
+    best 1%    skew vs the c5-only line: x0.86 (median), median lognorm 66.02
+    best 10%   skew vs the c5-only line: x1.02 (median), median lognorm 66.91
+    middle 50% skew vs the c5-only line: x1.07 (median), median lognorm 67.70
+    worst 25%  skew vs the c5-only line: x0.92 (median), median lognorm 68.00
+backups/c210
+  effort-50 sopt (1,000): log s = -0.229 log c5 +1.041 lognorm  (resid sd 0.82);  c5 alone: -0.217 (resid sd 1.25)
+  breadth rows (9888, post-ropt): log s = -0.388 log c5 +0.501 lognorm  (resid sd 0.41);  c5 alone: -0.370 (resid sd 0.55)
+    best 1%    skew vs the c5-only line: x0.91 (median), median lognorm 64.88
+    best 10%   skew vs the c5-only line: x0.98 (median), median lognorm 65.43
+    middle 50% skew vs the c5-only line: x1.08 (median), median lognorm 66.32
+    worst 25%  skew vs the c5-only line: x0.89 (median), median lognorm 66.58
+as3366_c208_union
+  effort-50 sopt (1,000): log s = -0.253 log c5 +1.060 lognorm  (resid sd 0.77);  c5 alone: -0.287 (resid sd 1.22)
+  breadth rows (10016, post-ropt): log s = -0.440 log c5 +0.521 lognorm  (resid sd 0.39);  c5 alone: -0.403 (resid sd 0.56)
+    best 1%    skew vs the c5-only line: x0.78 (median), median lognorm 64.39
+    best 10%   skew vs the c5-only line: x0.87 (median), median lognorm 64.98
+    middle 50% skew vs the c5-only line: x1.02 (median), median lognorm 65.64
+    worst 25%  skew vs the c5-only line: x1.05 (median), median lognorm 66.01
+backups/c207
+  effort-50 sopt (1,000): log s = -0.234 log c5 +1.065 lognorm  (resid sd 0.78);  c5 alone: -0.240 (resid sd 1.26)
+  breadth rows (9824, post-ropt): log s = -0.413 log c5 +0.537 lognorm  (resid sd 0.41);  c5 alone: -0.381 (resid sd 0.59)
+    best 1%    skew vs the c5-only line: x0.95 (median), median lognorm 63.96
+    best 10%   skew vs the c5-only line: x0.83 (median), median lognorm 64.86
+    middle 50% skew vs the c5-only line: x1.00 (median), median lognorm 65.61
+    worst 25%  skew vs the c5-only line: x1.07 (median), median lognorm 66.07
+backups/c188
+  effort-50 sopt (1,000): log s = -0.277 log c5 +0.908 lognorm  (resid sd 0.69);  c5 alone: -0.316 (resid sd 1.04)
+  breadth rows (10112, post-ropt): log s = -0.417 log c5 +0.470 lognorm  (resid sd 0.31);  c5 alone: -0.383 (resid sd 0.45)
+    best 1%    skew vs the c5-only line: x0.93 (median), median lognorm 57.80
+    best 10%   skew vs the c5-only line: x1.03 (median), median lognorm 58.10
+    middle 50% skew vs the c5-only line: x1.09 (median), median lognorm 58.73
+    worst 25%  skew vs the c5-only line: x0.90 (median), median lognorm 58.86

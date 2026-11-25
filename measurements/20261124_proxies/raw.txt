@@ -1,0 +1,20 @@
+as3366_c208 (uniform 1 in 4): 332854 of 1330524 hits in the uniform sample, 3407 of them in the corpus's best 1%; winner hit(s) found: 1
+  feature    rho(e0)   AUC best 1%   best 1,000 kept by the best half / quarter   winner pct
+  a_d        +0.012     0.536         63.8% /  35.7%                           29.9%
+  c3         +0.200     0.646         68.4% /  43.9%                           38.7%
+  nu         +0.202     0.648         68.4% /  43.2%                           29.6%
+  opp        +0.780     0.669         81.9% /  81.9%                            0.0%
+  P/nu       +0.172     0.630         64.3% /  41.1%                            9.6%
+  supnorm    +0.043     0.497         47.5% /  24.6%                           50.1%
+  lookup     +0.778     0.742         81.9% /  54.3%                            9.8%
+
+c214 (uniform 1 in 4): 519063 of 2074991 hits in the uniform sample, 5289 of them in the corpus's best 1%; winner hit(s) found: 1
+  feature    rho(e0)   AUC best 1%   best 1,000 kept by the best half / quarter   winner pct
+  a_d        +0.013     0.533         56.1% /  28.9%                           36.1%
+  c3         +0.202     0.643         71.1% /  47.1%                           57.7%
+  nu         +0.203     0.644         70.4% /  46.6%                           57.8%
+  opp        +0.788     0.674        100.0% /  83.0%                           49.9%
+  P/nu       +0.172     0.626         66.8% /  44.6%                           83.5%
+  supnorm    +0.035     0.496         47.7% /  25.7%                            0.0%
+  lookup     +0.784     0.746         84.0% /  57.2%                           78.7%
+

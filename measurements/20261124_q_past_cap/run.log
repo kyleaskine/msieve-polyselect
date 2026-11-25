@@ -1,0 +1,27 @@
+q_past_cap: no linear-algebra tune running (2026-11-24 15:52:11)
+wait_quiet: quiet for 3 minutes at 2026-11-24 15:55:11
+gpu: 0% utilization, 1972 MiB used
+q_past_cap: make test-gpu (2026-11-24 15:55:11)
+q_past_cap: gate_stage1 (2026-11-24 15:56:11)
+gate_stage1: nobound_10x: special-q 1356314230 - 1456314230, 7153 polynomials, 7153 admitted collisions, none sharing a factor with q or failing Kleinjung's check
+gate_stage1: nobound_ref: GPU and CPU reference identical at 10x the formula's bound (17 polynomials)
+gate_stage1: 0 failure(s)
+q_past_cap: stage 1 2520 below: 140 s wall; coeff 2520: 12151 polys in 123.2 s; 32579 batches, 5375406 q roots of 5375406, 12151 collisions (peak 5 per batch), 12151 admitted, 12151 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over the n (2026-11-24 16:11:56)
+q_past_cap: sopt 2520 below: 20 s wall (2026-11-24 16:12:16)
+q_past_cap: stage 1 2520 above: 881 s wall; coeff 2520: 88640 polys in 872.1 s; 234125 batches, 38630543 q roots of 38630543, 88640 collisions (peak 7 per batch), 88640 admitted, 88640 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over th (2026-11-24 16:26:57)
+q_past_cap: sopt 2520 above: 60 s wall (2026-11-24 16:27:57)
+2520 below the bound     12151 hits; best 44.26; 0.1% 45.00; 1% 45.83; 10% 46.72; median 47.85
+2520 bound to 10x        88640 hits; best 43.66; 0.1% 44.91; 1% 45.72; 10% 46.73; median 47.87
+pooled best   100 (exp_E <= 44.92): 2520 below the bound 9 (enrichment 0.75), 2520 bound to 10x 91 (enrichment 1.03)
+pooled best  1000 (exp_E <= 45.73): 2520 below the bound 97 (enrichment 0.80), 2520 bound to 10x 903 (enrichment 1.03)
+pooled best 10000 (exp_E <= 46.73): 2520 below the bound 1244 (enrichment 1.03), 2520 bound to 10x 8756 (enrichment 1.00)
+q_past_cap: stage 1 5040 below: 160 s wall; coeff 5040: 14814 polys in 143.9 s; 35818 batches, 6411341 q roots of 6411341, 14814 collisions (peak 7 per batch), 14814 admitted, 14814 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over the n (2026-11-24 16:30:37)
+q_past_cap: sopt 5040 below: 20 s wall (2026-11-24 16:30:57)
+q_past_cap: stage 1 5040 above: 1080 s wall; coeff 5040: 109837 polys in 1061.3 s; 265233 batches, 47476662 q roots of 47476662, 109837 collisions (peak 7 per batch), 109837 admitted, 109837 valid, 0 not coprime, 0 failed Kleinjung's check, 0 ov (2026-11-24 16:48:58)
+q_past_cap: sopt 5040 above: 80 s wall (2026-11-24 16:50:18)
+5040 below the bound     14814 hits; best 43.97; 0.1% 44.87; 1% 45.72; 10% 46.74; median 47.85
+5040 bound to 10x       109837 hits; best 42.69; 0.1% 44.85; 1% 45.78; 10% 46.77; median 47.89
+pooled best   100 (exp_E <= 44.79): 5040 below the bound 11 (enrichment 0.93), 5040 bound to 10x 89 (enrichment 1.01)
+pooled best  1000 (exp_E <= 45.69): 5040 below the bound 140 (enrichment 1.18), 5040 bound to 10x 860 (enrichment 0.98)
+pooled best 10000 (exp_E <= 46.66): 5040 below the bound 1262 (enrichment 1.06), 5040 bound to 10x 8738 (enrichment 0.99)
+q_past_cap: done; the GPU is free (2026-11-24 16:50:19)
