@@ -1,7 +1,7 @@
-/* polyselect sopt: CADO-compatible size optimization of a polynomial file, printing
- * s23_sopt's (and CADO sopt's) format (src/sopt/sopt_output.h):
+/* polyselect sopt: size optimization of a polynomial file in CADO's output format
+ * (src/sopt/sopt_output.h). Recovered rotation candidates are enabled by default:
  *
- *   polyselect sopt [-sopteffort E] [-t THREADS] [-batch N] [-rawstats]
+ *   polyselect sopt [-sopteffort E] [-t THREADS] [-batch N] [-rawstats] [--stock-sopt]
  *                   [-exact | -cpu | [-gpu] [-dev N] [-slice SECONDS] [-scratch FRACTION]]
  *                   (-inputpolys FILE | FILE)
  *
@@ -11,8 +11,9 @@
  * it stops with exit status 2, since that needs fixing (-cpu still works). -cpu runs the
  * port on CPU threads (src/sopt/sopt_batch.h, as s23_sopt -cpu). Every polynomial the
  * port flags or can't take is redone on the exact host path (src/sopt/sopt_exact.h) and
- * reported on stderr; -exact uses the exact path for everything. All three print the
- * same results (tests/gate_sopt.sh).
+ * reported on stderr; -exact uses the exact path for everything. --stock-sopt selects
+ * CADO's rotation candidates on each path. The gates check stock results against CADO
+ * and changes from root recovery against GMP (tests/gate_sopt.sh).
  *
  * Input is read with CADO's reader semantics and processed in batches of N (default
  * 4096, fewer if the GPU's memory is short), printed in input order, so memory stays
@@ -21,8 +22,8 @@
  * and -t threads while the GPU optimizes the next. A malformed block, or a polynomial
  * the optimization can't take, stops the run after the polynomials before it, with an
  * error and exit status 1; a CUDA failure during a batch stops it after the batches
- * before it, and a failed write stops it, with exit status 2. The first line names the implementation, as s23_sopt's
- * does; everything after it is byte-compatible. The batch loop is src/driver/sopt_run.h,
+ * before it, and a failed write stops it, with exit status 2. The first line records
+ * the implementation and candidate mode. The batch loop is src/driver/sopt_run.h,
  * which the pipeline's sopt steps share. */
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +50,8 @@ int cmd_sopt(int argc, char **argv)
             o.batch = (size_t)atol(argv[++i]);
         else if (!strcmp(argv[i], "-rawstats"))
             o.raw_stats = true;
+        else if (!strcmp(argv[i], "--stock-sopt"))
+            o.recover_roots = false;
         else if (!strcmp(argv[i], "-exact"))
             o.exact = true;
         else if (!strcmp(argv[i], "-cpu"))
@@ -68,7 +71,7 @@ int cmd_sopt(int argc, char **argv)
         else {
             fprintf(stderr,
                     "polyselect sopt: bad argument '%s'\n"
-                    "usage: polyselect sopt [-sopteffort E] [-t THREADS] [-batch N] [-rawstats]"
+                    "usage: polyselect sopt [-sopteffort E] [-t THREADS] [-batch N] [-rawstats] [--stock-sopt]"
                     "\n                       [-exact | -cpu | [-gpu] [-dev N] [-slice S] [-scratch F]] (-inputpolys FILE | FILE)\n",
                     argv[i]);
             return 2;

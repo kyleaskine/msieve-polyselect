@@ -94,9 +94,11 @@ extern const char *const kCanonicalV1;
  * unknown policy, or one other than the run's, is refused (RunError), and so is another
  * build unless allow_other_build. Then that build is added to config.json's
  * "continued_by" list (once) and the mix is said on stderr, so the run directory keeps
- * the record. */
+ * the record. An import can request stock sopt when creating the run or following
+ * standalone stage 1 before size optimization. Later commands inherit the choice. */
 std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
-                             bool allow_other_build);
+                             bool allow_other_build, bool stock_sopt = false);
+bool run_uses_stock_sopt(const RunDir &run);
 
 /* POLYSELECT_CRASH_AT's and POLYSELECT_INTERRUPT_AT's test hook (see above) */
 void crash_point(const std::string &step, const char *point);

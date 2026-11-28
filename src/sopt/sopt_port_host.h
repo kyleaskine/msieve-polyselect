@@ -47,10 +47,11 @@ template <int LP, int DEG> void sopt_store(PolyPair &o, const dev::SoptPoly<LP, 
 
 /* opt <- raw optimized on the exact path; if that fails too, error says why and opt is
  * raw */
-inline void sopt_redo_exact(PolyPair &opt, std::string &error, const PolyPair &raw, unsigned effort)
+inline void sopt_redo_exact(PolyPair &opt, std::string &error, const PolyPair &raw, unsigned effort,
+                            bool recover_roots = true)
 {
     try {
-        size_optimization(opt.f, opt.g, raw.f, raw.g, effort);
+        size_optimization(opt.f, opt.g, raw.f, raw.g, effort, recover_roots);
     } catch (const std::exception &e) {
         error = e.what();
         opt = raw;

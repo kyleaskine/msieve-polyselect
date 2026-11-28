@@ -76,8 +76,9 @@ Read these first:
   [RUNS=...]`, at nice 19. `SOPT_PATH=gpu` checks the GPU is idle before each step and
   fails if the run fell back to the CPU; gate-ropt and gate-driver run on the GPU and
   check the same way. gate-driver (import and ropt of the C188 and C194 inputs, about
-  1.3 h of GPU each) keeps its run directories in `build/gate_driver`, so a rerun
-  resumes them. `make gate-stage1 [STEPS="golden caps reference lanes wide nobound"]`
+  1.3 h of GPU each) uses `import --stock-sopt` for CADO parity and keeps its run
+  directories in `build/gate_driver_stock`, so a rerun resumes them.
+  `make gate-stage1 [STEPS="golden caps reference lanes wide nobound"]`
   runs stage 1 on the GPU against the msieve-s goldens in `fixtures/stage1/` (made by
   `tools/stage1_golden.sh`), with tiny capacities, against the CPU reference, on one
   and three lanes, with special-q above 2^32, and with `--no-q-bound` past the size

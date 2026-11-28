@@ -285,6 +285,9 @@ void Pipeline::load_import()
         }
     }
     const Json raw_info = Json::parse(read_file(run_.path("import/raw.json")));
+    const Json *stock = rec[1].at("signature").find("stock_sopt");
+    if (!stock || stock->as_bool() != run_uses_stock_sopt(run_))
+        throw RunError("the import's sopt mode is unknown or different; rerun polyselect import");
     if (rec[1].at("signature").at("input") != rec[0].at("outputs").at("import/hits.poly") ||
         rec[2].at("signature").at("input") != rec[1].at("outputs").at("import/e0.txt") ||
         rec[2].at("signature").at("expected") != raw_info.at("unique_count"))

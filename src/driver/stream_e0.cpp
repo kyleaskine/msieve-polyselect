@@ -61,8 +61,11 @@ E0Stream::E0Stream(RunDir &run, const Mpz &n, const s1::HitLog &hits, const std:
             uint64_t idx, count, first;
             if (have_e)
                 corrupt("two blocks in a row");
-            if (w.size() != 5 || w[0] != "E" || !parse_u64(w[1], idx) || !parse_u64(w[3], count) ||
-                !parse_u64(w[4], first))
+            if (w.size() == 5 && w[0] == "E")
+                throw RunError(path + " has unmarked rotation candidates; finish with the original build or "
+                                      "import the exported stage 1 hits into a new run");
+            if (w.size() != 6 || w[0] != "E" || !parse_u64(w[1], idx) || !parse_u64(w[3], count) ||
+                !parse_u64(w[4], first) || w[5] != "recovered")
                 corrupt("a bad block header");
             if (idx != units_.size())
                 corrupt("unit " + w[1] + " where unit " + std::to_string(units_.size()) + " was due");
@@ -432,7 +435,7 @@ bool E0Stream::round()
         u.count = p.texts.size();
         u.first = uniques_;
         std::string payload = "E " + std::to_string(u.idx) + " " + u.ad + " " + std::to_string(u.count) + " " +
-                              std::to_string(u.first) + "\n";
+                              std::to_string(u.first) + " recovered\n";
         size_t bytes = payload.size();
         for (size_t i = 0; i < u.count; i++)
             bytes += text[at + i].size();

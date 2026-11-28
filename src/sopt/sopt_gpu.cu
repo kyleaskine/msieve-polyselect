@@ -35,12 +35,13 @@ struct Ctx {
     Cand *cands;
     const unsigned *items;
     int maxk, effort;
+    bool recover_roots;
 };
 
 template <int PH> __device__ void run_item(const Ctx &c, unsigned i, Scratch &S)
 {
     if (PH == PH_PREPARE) {
-        dev::sopt_prepare<LP, LL, DEG>(c.polys[i], c.cands + (size_t)i * c.maxk, c.effort, S);
+        dev::sopt_prepare<LP, LL, DEG>(c.polys[i], c.cands + (size_t)i * c.maxk, c.effort, S, c.recover_roots);
     } else if (PH == PH_LLL) {
         const unsigned slot = c.items[i];
         dev::sopt_lll<LP, LL, DEG>(c.polys[slot / c.maxk], c.cands[slot], S);
@@ -228,7 +229,7 @@ class Gpu final : public SoptGpu {
             taken[i] = sopt_load(P[i], raws[at + i]);
             P[i].status = taken[i] ? dev::SOPT_OK : dev::SOPT_FAIL;
         }
-        const Ctx c = {polys_, cands_, items_, maxk_, (int)effort_};
+        const Ctx c = {polys_, cands_, items_, maxk_, (int)effort_, opt_.recover_roots};
         auto t0 = std::chrono::steady_clock::now();
         auto lap = [&](int ph) {
             auto t = std::chrono::steady_clock::now();
@@ -265,7 +266,7 @@ class Gpu final : public SoptGpu {
             if (P[i].status == dev::SOPT_OK)
                 sopt_store(opts[at + i], P[i]);
             else
-                sopt_redo_exact(opts[at + i], errors[at + i], raws[at + i], effort_);
+                sopt_redo_exact(opts[at + i], errors[at + i], raws[at + i], effort_, opt_.recover_roots);
         }
         for (size_t i = 0; i < n; i++)
             if (P[i].status != dev::SOPT_OK)

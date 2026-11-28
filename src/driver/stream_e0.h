@@ -4,8 +4,9 @@
  *
  * stream/e0.log holds, for each published unit in sequence order (driver/framelog.h's
  * frames):
- *   E  "E <idx> <a_d> <count> <first>\n" then the sopt pairs (s23_sopt's format) of the
- *      unit's polynomials that are new to the run, numbered from first
+ *   E  "E <idx> <a_d> <count> <first> recovered\n" then the sopt pairs (s23_sopt's
+ *      format) of the unit's new polynomials, numbered from first. The marker
+ *      prevents reusing results with unknown rotation mode across builds.
  *   F  "F <idx> <a_d> <count> <sha256 of the E payload>\n"
  * then fsync. A unit's polynomials are its hits.log records parsed as polyselect import
  * parses stage1/hits.ms (RawPolyReader), each kept if its CADO text isn't that of an

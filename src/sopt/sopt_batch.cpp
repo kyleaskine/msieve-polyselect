@@ -42,7 +42,7 @@ unsigned sopt_port_max_effort()
 
 void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
                     std::vector<std::string> &errors, unsigned effort, int threads,
-                    SoptBatchStats &stats)
+                    SoptBatchStats &stats, bool recover_roots)
 {
     const size_t n = raws.size();
     opts = raws;
@@ -62,7 +62,7 @@ void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &op
             bool taken = port_ok && S && sopt_load(P, raws[i]);
             if (taken) {
                 P.status = dev::SOPT_OK;
-                dev::sopt_prepare<LP, LL, DEG>(P, C.data(), (int)effort, *S);
+                dev::sopt_prepare<LP, LL, DEG>(P, C.data(), (int)effort, *S, recover_roots);
                 if (P.status == dev::SOPT_OK) {
                     nc += P.ncand;
                     for (int j = 0; j < P.ncand; j++)
@@ -82,7 +82,7 @@ void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &op
                 continue;
             }
             redo[i] = (int)(taken ? SoptRedo::flagged : SoptRedo::untaken);
-            sopt_redo_exact(opts[i], errors[i], raws[i], effort);
+            sopt_redo_exact(opts[i], errors[i], raws[i], effort, recover_roots);
         }
     }
     stats.candidates += nc;

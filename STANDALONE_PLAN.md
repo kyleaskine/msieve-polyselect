@@ -10,6 +10,11 @@ One program owns the whole sequence:
 
     stage 1 hits → size optimization → seed selection → root optimization → scoring → best.poly
 
+The longer-term goal is a selector that a YAFU/CADO-style factoring driver can call.
+The driver supplies the sieving job and starts collecting relations when the selector
+hands it a validated polynomial. M8 uses the expected time to reach that job's relation
+target to decide how much further selection is worth.
+
 Its only dependencies are GMP, the CUDA toolkit and the compiler's OpenMP. No msieve, no
 CADO-NFS, no shell scripts and no Python on the production path. Python may stay for tests
 and analysis.
@@ -892,36 +897,64 @@ for the final polynomial. Two things matter more:
        24 × 2^32 of msieve's formula predates the p widening.
   5. **M8**, built on 3 and sized by 2.
   6. **More scatter kernel work** last: likely less return than 2 and 4.
-- **M8: best so far, and stopping rules.**
-  - Online work: the e0 stream (M6), then resopt and breadth ropt of the leaders as
-    they change.
-  - A best-so-far best.poly at every commit point. It's an anytime result: stopping
-    at any point leaves the best so far.
-  - Stop rules, checked at commit points as `num_polys` is today, so kill and resume
-    stay byte-identical: a MurphyE target, a time budget, and later a
-    diminishing-returns rule fitted to the run's own record (stop when another hour of
-    stage 1 is expected to gain less than it costs). It also reports an estimated time
-    to the target.
-  - At the stop, the full stage 2/3 runs on the pool as now, with the online results
-    kept in it, so the final best.poly is at least the online best.
-  - Gate:
-    - deterministic, with kill and resume byte-identical;
-    - the final result no worse than the batch run's on the same hits;
-    - the cost measured on a C188-class run (A/B).
+- **M8 handoff from polynomial selection to sieving**
+  - As stage 1 commits work, size-optimize new hits, run breadth ropt on promising
+    seeds, and deepen selected families. Batch this work and reuse completed searches.
+    Once the first finalist is validated, checkpoint the best polynomial and its skew
+    with the evidence for choosing it. A stop decision hands that polynomial straight
+    to the siever. A fixed-budget research run can still finish the full funnel.
+  - Use the driver's sieve parameters, q band, relation target and available machines
+    to estimate the remaining sieve time with the current polynomial. At each decision
+    point estimate the return from searching more stage-1 hits and from refining
+    candidates already found. Continue if either is expected to save more sieving
+    time than it adds to the job. Estimate both the chance of beating the current
+    polynomial and the sieve time saved when that happens, using comparable jobs at
+    similar search effort and incumbent quality. Measure the extra elapsed time,
+    including GPU contention and any confirmation sieve, so overlap is counted once.
+  - A requested quality target or search budget can also trigger handoff. Use
+    msieve's historical 3–5% of anticipated sieve time as a starting budget and a
+    baseline for comparison. On the C208, the extra band cost 55.7 GPU-hours.
+    At the 1.35B raw-relation target, matched test sieves projected 42.12 GPU-days
+    with the previous winner and 41.62 with the new one, about 12 GPU-hours saved.
+    [Msieve's polynomial-selection guidance](https://github.com/azet/msieve/blob/master/Readme.nfs#L170-L175)
+    and [C208 test sieves](measurements/20261120_as3366_testsieve/README.md).
+  - During data collection, record where the policy would hand off and continue to
+    the planned budget. For example, at one quarter, one half and all of the planned
+    stage-1 work, save elapsed cost and the winner available from the hits seen so far.
+    Collect these snapshots in discovery order because the hit export sorts each
+    coefficient's records. Compare distinct winners on fresh, matched q windows.
+    Start with small jobs, where the C157 and C158 runs spent roughly 34–35 minutes
+    after stage 1 out of 62–63 minutes total. With the 420-only winners on the RTX
+    5070, the C157 took 2h 47m 25s of active sieving and the C158 took 3h 31m 56s.
+    Each needed a second chunk targeting another 5M raw relations. A 5% selection
+    budget on those totals would be 8m 22s and 10m 36s respectively. Use separate
+    numbers to evaluate the fitted rule. [Selection and two-chunk sieve timings](measurements/20261125_as1464_as3270_420/README.md#sieve-totals-on-2026-11-26)
+  - The completed factorization of AS9336 term 1309 (C144) used the November 27 pilot
+    polynomial. Stage 1 found 30,143 hits at `a_d=420` alone, and the selector wrote
+    `best.poly` in 212.08 s end to end. On the same RTX 5070, the production sieve used it at
+    its exported skew and collected 72,079,539 raw relations in one 4,108 s session
+    (17,546 relations/s). Selection took **5.16% of active sieve time**. The selector
+    ranked finalists at `logI=14, J=8192` and the production sieve used `logI=13, J=4096`.
+    [Selection log](runs/as9336_c144_5min.out) · [Production sieve log](../code/cuda-sieve/work/AS9336-1309/sieve.runlog)
+  - Check that a resumed run honors its committed decision and produces identical
+    output for the same recorded observations. Require the fixed-budget full funnel
+    to match or exceed the batch reference's best score on the same hits. Evaluate
+    adaptive handoff by selection time plus time to the relation target on held-out
+    jobs, and measure the overhead of interleaving on a C188-class run.
   - Open:
-    - The target's scale. msieve's fit, 10^-(0.0635·digits + 1.608) × 1.15 under
-      CUDA, is msieve's MurphyE with msieve's parameters, but this pipeline scores
+    - The scale of an explicit quality target. With CUDA, msieve's fit is
+      10^-(0.0635·digits + 1.608) × 1.15 on its own MurphyE scale. This pipeline scores
       with CADO's MurphyE and the job's parameters. So a target needs calibrating, or
       the user gives it.
       *Data, 2026-11-15* (`measurements/20261115_as3366/`):
       - The aliquot tracker's records give a calibration on msieve's scale (its
         skewopt, msieve SVN 839's public-domain routines). A regression of the best E
         per size over 150–216 digits falls 13.5% a digit with a residual sd of ×1.08.
-      - A target from that line needs msieve's MurphyE in this tree. skewopt's
-        `msieve_poly.cpp` is public domain, so a port would be allowed.
+      - The driver now writes the tracker's skewopt score to `results/best.poly`.
+        [Winner export](src/driver/pipeline_cmd.cpp)
       - The two scales can disagree by about 2% (two of the six jobs,
-        `measurements/20261115_backups/`), so the ranking should stay on the job
-        window and the target be checked on msieve's scale.
+        `measurements/20261115_backups/`). Check an explicit tracker target on
+        msieve's scale. Calibrate the automatic handoff against the job's test sieves.
     - Whether online depth ropt is needed, or a breadth score predicts the final well
       enough. *Leaning yes, 2026-11-15:* on two of six real jobs breadth's leader lost
       to a family that depth lifted. A breadth-only best so far would have been 4.7%
@@ -1015,9 +1048,9 @@ sopt's multiplier λ, special-q, and the stage-1 norm.
 | effort-0 sopt | e0, exp_E: the lognorm at the combined skew, plus projective alpha, plus the affine alpha expected from the rotation space | The main cut: winners at e0 rank 2–7 in 7 of 9 runs, 16 for the C208 union (in its own input) and 145 for the C170. Every winner survived the cuts by construction, so these ranks can't show the margin. | `20261115_funnel/`, `20261124_proxies/` | e0 best 1,000 → effort 50 |
 | effort-50 seeds | exp_E | ρ 0.22–0.46 against the family's best breadth window. | `20261124_proxies/` | best 300 → seeds |
 | | lognorm alone; lognorm plus the current alpha | ρ −0.11 to 0.31 and −0.10 to 0.22. The norm alone is a poor proxy, and ropt replaces the current alpha. | `20261124_proxies/` | nothing |
-| | exp_E + 0.05–0.2 nats a doubling of λ | ρ 0.52–0.78 on all nine jobs (in-sample, one parameter). | `20261123_sopt_lambda/`, `20261124_proxies/` | candidate seed key, untested downstream |
+| | exp_E + 0.05–0.2 nats per doubling of \|λ\| | ρ 0.52–0.78 on all nine jobs (in-sample, one parameter). At weight 0.1, every replacement fell below the depth cutoff on both C214 and C158. | `20261123_sopt_lambda/`, `20261124_proxies/`, `20261126_lambda_replays/` | keep exp_E for the 300-parent cut |
 | breadth ropt | the family's best breadth window | Its leader won 4 of 6 backups. Depth lifted another family by 8.5–9.4% on the C170 and C210; breadth alone would have cost 4.7% and 0.65%. On the C170 the breadth-rank-15 family ended 0.012% behind the winner after depth, so the cut at 16 is close to binding. | `20261115_funnel/` | 16 families → depth |
-| final | the window: MurphyE's ρ model over the lattice siever's q band | Right sign on the C208 test-sieve pair but understated: +0.47% for +3.5% in its band and +1.0% at the target band. In msieve-s it matched 30 test-sieve points within 0.04 in yield ratio. | `20261120_as3366_testsieve/` | best.poly |
+| final | the window: MurphyE's ρ model over the lattice siever's q band | On C208, +0.47% in the model for +3.5% in its band and +1.0% at the target band. On C214, both matched sieves favored the lower-scoring s0008. In msieve-s the model matched 30 test-sieve points within 0.04 in yield ratio. | `20261120_as3366_testsieve/`, `20261126_lambda_replays/` | model-ranked best.poly |
 | | MurphyE at the job's bounds; skewopt (msieve's E, the tracker's scale) | Wrong sign on that pair: −3.6% and −6.4%. They overrate skews above about (I/J)·q. | `20261120_as3366_testsieve/` | reporting |
 | judge | test sieve | | | finalists |
 
@@ -1045,12 +1078,12 @@ sopt's multiplier λ, special-q, and the stage-1 norm.
     was e0 rank 145 and seed 156, and msieve-s's C146 winner was seed rank 84.
   - The closest call is depth's: the C170's breadth-rank-15 family. A trial deepening
     families 17–32 on a finished job would test that cut.
-- **Three sopt and seed experiments.** Test root recovery first among the changes to
-  sopt. The λ seed trial can use the saved stock effort-50 output independently.
-  1. **Exact root recovery in sopt's candidate generator** (`20261124_sopt_roots/`). Add
-     missing real rotations within sopt's bound (|r| ≤ 10¹⁰) to the ones the double
-     solver returns. Pass them through the existing rational approximation and integer
-     translation steps.
+- **Sopt candidates and seed ranking.**
+
+  1. **Exact root recovery in sopt's candidate generator** (`20261124_sopt_roots/`).
+     The generator adds missing real rotations within sopt's bound (|r| ≤ 10¹⁰) to the
+     ones the double solver returns. It passes them through the existing rational
+     approximation and integer translation steps.
      - On the 141 missed-root hits, mean e0 fell by 0.406 nats. Changes exceeded 0.005
        nats on 83 improved hits and one worsened hit. Four met the stock sample's
        best-1% cutoff before recovery and nine met that same cutoff after it.
@@ -1058,16 +1091,16 @@ sopt's multiplier λ, special-q, and the stage-1 norm.
        0.005 nats. The mean loss was 0.186 nats over all 157.
      - Both CPU timings were about 42 s on eight threads. The benchmark patch calls
        `exact_q2_roots` on every hit in both modes, so those timings measure only the
-       extra candidate evaluations. The stock-versus-recovery GPU replay below measures
-       the full cost.
-  2. **An exp_E + λ seed key,** frozen at e50 + 0.1·log2 |λ|. The absolute value matters:
-     sopt flips c5's sign on 472 of the C214's 1,000.
-     - On the original lower-band C214 run (`runs/c214`), the key admits 82 new parents
-       of 300. Run their breadth searches from that run's saved effort-50 pool and reuse
-       the scores of the 218 common parents. Give both selections the same depth budget,
-       test-sieve the finalists, then validate the frozen weight on another N.
-     - The one test sieve that bears on λ, the C208 pair, favored the larger λ (40 against
-       4) by 1.2%, a skew effect.
+       extra candidate evaluations. The full C214 replay below also timed effort 0 on
+       the GPU, under different host loads.
+  2. **Effort-50 seed ranking.** The trial fixed the penalty at 0.1 nats per doubling
+     of |λ|, where λ = c5_opt/c5_raw. Sopt flipped c5's sign on 472 of the original
+     lower-band C214's 1,000 parents. The key would replace 82 of 300 on that pool.
+     The completed replays used the combined C214 pool and an independent C158.
+     [November 27 experiments](#november-27-experiments)
+
+     - The earlier C208 test-sieve pair favored the larger |λ| (40 against 4) by 1.2%,
+       a skew effect.
   3. **Y1-free candidate translations** (`20261124_q_quality/`). On matched C208 samples:
      0.14–0.33 nats of mean e0, at about 10× effort-0 sopt time on opposite-sign hits.
      - Add them only where P/|ν| is small. Small jobs are already saturated, and there e0
@@ -1088,33 +1121,114 @@ sopt's multiplier λ, special-q, and the stage-1 norm.
 
 ### C214 replay for root recovery
 
-Implement add-only recovery in the GMP host path (`find_translations_deg5`) and the
-shared CPU/GPU port (`translations_deg5`). Use the existing GMP fallback when a
-fixed-width calculation or candidate list exceeds the port's capacity. Check the
-recovered rotations and e0 against the 20,750-hit CPU sample. On the c146 and C188
-fixtures, check port/GMP agreement at efforts 0 and 50 and record gains and regressions
-against stock in full-precision exp_E.
-[CPU replay results](measurements/20261124_sopt_roots/roots.txt)
+The GMP host path and the shared CPU/GPU port implement add-only recovery, with GMP
+fallback when the port reaches its integer or candidate limits. The CPU port and GMP
+agreed on the 20,750-hit C214 sample and on the c146 and C188 fixture comparisons
+at efforts 0 and 50.
+[CPU comparisons and sample sizes](measurements/20261124_sopt_roots/README.md#add-only-implementation-and-cpu-validation)
 
-The two saved C214 inputs can be replayed from stage 2. In order, they are
-`runs/c214/import/hits.poly` (2,074,991 records) and `runs/c214_band/import/hits.poly`
-(1,509,472). They share 13,887 raw polynomials. Keeping the first occurrence in that
-order gives **3,570,576 distinct inputs**. The SHA-256 of the resulting `hits.poly` is
-`6e85dcc716cab683fdaa814fa5eea1ec253e226ede7148375db4e3ede8610202`.
+On November 25 the stock and recovery builds replayed `runs/c214/import/hits.poly`
+(2,074,991 records) followed by `runs/c214_band/import/hits.poly` (1,509,472).
+The bands shared 13,887 raw polynomials. Keeping the first occurrence gave **3,570,576
+distinct inputs**, SHA-256 `6e85dcc716cab683fdaa814fa5eea1ec253e226ede7148375db4e3ede8610202`.
+Both builds ran on the same RTX 5070 with the saved `legacy-v1` settings. Each sent
+its best 1,000 e0 hits to effort 50, took the best 300 parents by exp_E and deepened
+16 families.
 
-1. When the GPU is available, time the unmodified stock build and the add-only build
-   on the same GPU and ordered union, in fresh run directories. Use the saved C214
-   `legacy-v1` settings for both, including effort 0 over the union, effort 50 on the
-   best 1,000, the stock seed key, 300 seeds and 16 depth families.
-2. Record e0 wall time, hits per second and host fallbacks for each build. Use the
-   stock union's 1,000th e0 score as a fixed cutoff for both. Count the raw parents
-   gained and lost at that cutoff and in the actual top 1,000 after tie-breaking.
-   Compare each run's best window score after the same breadth and depth budgets.
-3. Test-sieve the distinct finalists against the stock union winner and the current
-   upper-band winner, `runs/c214_band/results/best.poly` (window 1.905621e9, 7.7%
-   above the lower-band winner). Use the same lattice settings and q windows across the
-   C214 sieving band (95M–555M). Compare relations per second over that band.
-   [C214 settings and band results](measurements/20261117_c214/README.md)
+Recovery gained two parents and lost zero at the stock e0 cutoff of 60.31. After
+tie-breaking, two entries in the top 1,000 and one of the 300 parents changed.
+The builds produced byte-identical `finalists.poly` and `best.poly`. The union's model
+winner, s0003, matched the earlier upper-band export (window 1.905621e9, 7.7% above
+the lower-band winner). Effort 0 took 2,894.5 s for stock and 2,617.4 s for recovery,
+with the same two GMP fallbacks.
+Heavier concurrent CPU work during the stock run confounds the timing comparison.
+[Full GPU replay](measurements/20261124_sopt_roots/README.md#full-gpu-replay-on-2026-11-25)
+
+### November 27 experiments
+
+**Effort-50 seed ranking.** On each number, both keys ranked that run's 1,000 saved
+effort-50 outputs. The trial took the 300 parents with the lowest
+`e50 + 0.1 log₂(|λ|)` and compared them with the 300 selected by exp_E alone.
+The 16th-highest family breadth score sets the cutoff for depth.
+
+| Saved pool | Parents replaced out of 300 | New breadth searches run | Best replacement | Depth cutoff | Shared finalist configurations |
+|---|---:|---:|---:|---:|---:|
+| Combined C214, recovery build | 80 | 24 | 1.627203e9 | 1.662183e9 | 376 |
+| AS1464 (C158), 420-only run | 72 | 72 | 7.179553e7 | 7.381826e7 | 338 |
+
+The earlier C214 band runs supplied 56 exact seed matches among the 80 replacements.
+The best of the 24 newly searched parents scored 1.482778e9. Across all replacements,
+the strongest fell 2.10% short of depth on C214 and 2.74% short on AS1464.
+Each trial selected the same 16 depth families and four Murphy refinement
+families as its baseline. All finalist polynomials and declared skews matched, and
+each `best.poly` was byte-identical to its baseline. Keep exp_E for seed selection
+at this funnel width. [Replay results and cache provenance](measurements/20261126_lambda_replays/README.md)
+
+**C214 finalist choice.** Both stock sopt and add-only recovery found s0008. The
+lattice model scored it 5.28% below s0003. The first matched sieve projected 2.89% more
+relations/s for s0008. The repeat used the same binaries, declared skews and lattice
+(`logI=17`, `J=32768`). It sampled seven fresh, 5,000-wide q windows near the
+original seven across 95M–555M. Each polynomial ran twice per window, reversing
+their order on the second pass. [Original four-family comparison](measurements/20261124_sopt_roots/README.md#matched-finalist-test-sieves)
+
+On the fresh windows s0008 projected **156.52 relations/s** against **154.84** for
+s0003, a **1.09%** lead (+1.07% and +1.10% on the individual passes). Its projected
+yield rose 1.69% (95% interval +0.61% to +2.79%, clustered by special-q prime),
+with 0.60% more time to cover the full band. The throughput projection has two
+timings per window and no reported confidence interval. Prefer s0008 for a C214
+relation target at this geometry and band.
+[Repeated sieve measurements](measurements/20261126_lambda_replays/README.md#1-c214-seed-ranking-and-test-sieves) · [s0008 polynomial at its tested skew](runs/c214_root_testsieve/sources/recovery_s0008.poly)
+
+**Small-job stage 1 allocation.** The controls searched multiples of 420 to each
+coefficient's usual q bound. The original runs extended q on `a_d=420` alone. Both
+arms aimed for about 400,000 written hits and used the same downstream settings on
+each composite.
+
+| Composite | Written hits, 420 only | Written hits, bounded multiples | Change in winner's lattice score for bounded multiples |
+|---|---:|---:|---:|
+| AS1464 (C158) | 395,375 | 437,522 | +3.37% |
+| AS3270 (C157) | 396,945 | 495,842 | −3.96% |
+
+MurphyE and tracker E agreed with the lattice ranking on both numbers. The bounded
+runs finished stage 1 sooner on both, with 10.7% and 24.9% more hits because the
+stop takes effect at a coefficient boundary. The arms ran on different nights and
+source builds. Only the 420-only winners have full sieve timings. Keep polylocal's
+bounded multiples as the reference. Compare the two saved winners for each number on
+matched windows across its production sieve range. On AS1464 the 5M top-up began at
+q=27.6M, already above the 25M upper bound used to score the finalists. Comparing
+the allocations themselves calls for a common stage-1 time budget on one build.
+[Allocation controls](measurements/20261126_lambda_replays/README.md#3-as1464-and-as3270-allocation-controls) · [Production sieve runs](measurements/20261125_as1464_as3270_420/README.md#sieve-totals-on-2026-11-26)
+
+### Command-line usability after the current experiments
+
+The standalone entry point is `polyselect N`. A new run picks a bounded search, shows
+its settings, and saves them in a run directory associated with N. Repeating the
+command resumes that run. At completion it writes `results/best.poly` and emits the
+same polynomial on stdout, so `polyselect "$N" > chosen.poly` also works.
+
+1. **Show progress through all three stages.** Stage 1 already counts completed and
+   total special-q roots for the current leading coefficient. Use those counts for its
+   percentage and the measured roots per second for its ETA, as in msieve-s. Label a
+   whole-run estimate separately once the work budget and measured rates support one.
+   In stage 2, show hits processed at effort 0 and the selected inputs processed at
+   effort 50. During streaming, show the backlog until the input total is known. In
+   stage 3, show breadth searches, depth families and final scoring in turn, with
+   completed counts and the leading score once available. Use one updating line on an
+   interactive terminal and occasional timestamped lines in redirected logs. Send
+   progress to stderr for the one-number command.
+2. **Save work within a leading coefficient.** Stage 1 currently commits hits after
+   the entire coefficient. Save validated hits and the matching resume position
+   together at deterministic boundaries within it, including intervals with zero hits.
+   Preserve the GPU batch boundaries and hit ordering. Aim for minutes of repeated GPU
+   work after a hard stop. Report the last durable checkpoint. Interrupt a run partway
+   through a coefficient and during a checkpoint write, then compare its resumed hits
+   and final polynomial with an uninterrupted run and measure the throughput cost.
+3. **Choose defaults from the measured size tiers.** Use the existing `run` pipeline.
+   Pick the stage-1 work target and coefficient range, the assumed sieving parameters
+   and q band, and the funnel settings. Show the work target up front, with a time
+   range when a comparable device has been measured. An explicit search budget or the
+   user's actual sieving parameters take precedence. An explicit run directory lets
+   the user start a second search on the same N.
 
 ## Risks
 
@@ -1256,3 +1370,9 @@ order gives **3,570,576 distinct inputs**. The SHA-256 of the resulting `hits.po
 | 2026-11-24 | after M7 | **`tests/gpu_free.sh`: matrix builds aren't linear algebra.** The user: msieve's `all_matbuild=1` and `only_matbuild=1` build matrices on the CPU and stop, so they shouldn't hold up GPU work (twice today their `-nc1 -nc2 ... all_matbuild=1` paused a run). gpu_free.sh now leaves out any line with either option, saying so on stderr; any other `-nc2`/`-nc3` msieve or bwc still refuses. Checked with stand-in processes: an `only_matbuild=1` and the user's live `all_matbuild=1` pass, an `-nc2 -nc3` refuses. `GPU_FREE_IGNORE_PIDS` stays for other processes the user clears |
 | 2026-11-24 | after M7 | **C214: the band 2^32..2^33 wins** (`measurements/20261117_c214/`, "The band 2^32..2^33"). The user's RTX 5080 searched 11 of the 13 coefficients over 2^32..2^33 (92 GPU hours, 1,561,353 hits, all valid, 1.16e-3 a root as below 2^32). Stage 2/3 on the band alone (a union would redo `runs/c214`; no scoring change since): window **1.905621e9 against 1.769938e9 (+7.7%)**, MurphyE +5.3%, skewopt 7.8229e-16 against 7.2764e-16 (+7.5%), +5.6% over the tracker's local line (was −1.9%). The winner is a_d 1081080 at q 1.28 × 2^32, the band's e0 rank 1 and breadth leader; the band's second family (1.8051e9) also beats the old winner. Model ranking only |
 | 2026-11-24 | after M7 | **Code review fixes for `--no-q-bound` and the gpu_free.sh matrix builds** (`/code-review xhigh` of the working tree, 8 findings, all fixed). **gpu_free.sh:** a matrix build counts only as msieve's own process (argv[0] `msieve...`) without `-ncr` or `skip_matbuild=1`; a shell or wrapper whose command line holds the build (it may chain linear algebra after it) refuses again. Checked with stand-ins: two msieve builds pass, a `bash -c '... all_matbuild=1 && ./msieve -nc2 ...'` and an `-ncr all_matbuild=1` refuse. **Settings:** `--no-q-bound` now records the window's top as `"qmax_absolute"` in place of `"qmax"`, so a build from before the flag stops at the missing key (even with `--allow-other-build`) instead of applying the bound to the units left; the first record, `"bound": "none"` beside `"qmax"` (`runs/as33733380_nobound`), is still read (checked on a copy: the window searched). A resume whose arguments a new run would refuse (`--no-q-bound` without `--qmax`) is now refused as a settings mismatch, with the reason. **Tests:** `check_no_q_bound` requires admitted collisions and a polynomial (the old window, 300 wide, had none: now 3000 wide, 125 roots, 1 polynomial); the crash trials check the key, run the directory-only resume with `--cpu-reference`, and require the mismatch refusal for two resumes (43 trials, 0 failed); `qroots --window-nobound` builds the unbounded factor base. Docs: CLAUDE.md and the Makefile list the `nobound` gate step. `test_stage1` ok; `gate_stage1.sh nobound` not rerun (CUDA linear algebra was running) |
+| 2026-11-25 | after M7 | **AS1464 (C158) and AS3270 (C157) with a_d 420 alone, past its bound** (`measurements/20261125_as1464_as3270_420/`). The user's choice in place of polylocal's tier (multiples of 420 to 400,000): `polyselect run --coeff-list` 420 with `--no-q-bound --qmax` set by `qroots` and a 25 s calibration window for about 400,000 polynomials (5.96e9 and 6.24e9, 35x and 46x the size formula's bound), with the user's C156 job parameters. 395,375 and 396,945 polynomials (calibration within 1.2%), every collision valid, about 63 min each on the 5070. Winners: tracker E 2.461e-12 (0.913 of the records' line) and 3.188e-12 (0.977), their hits at q = 2.43e9 and 5.17e9 (14x and 39x the bound; 96–97% of the roots were past it). The default arm, the control, was left for later (the user wants the GPU back). Runs trimmed to 55 MB each, hits kept as `hits.ms.xz`. Nothing submitted |
+| 2026-11-26 | after M7 | **C204 on the rented RTX 5080, done** (the user's run; `runs/c204` and `runs/c204_opt` are on the box). Stage 1: polylocal's C201–C215 tier (multiples of 360360, 2M target) with `--qmax 2^33`, six coefficients (360360–2162160); the target was crossed in the sixth, as `qroots` predicted on 2026-11-25 (about 1.30e-3 polys per root, 12,000 roots/s). Stage 2/3 there with `polyselect import` and `ropt`, the user's parameters `job:33,34,15.5,140000000`, lattice 16,16384, qband 140M–840M: 2,378,471 inputs; winner depth s0025, score 2.542754e9, MurphyE 7.080535e-09, tracker E 3.5574e-15 at skew 2.63e8, 0.983 of the records' line at log10 N 203.04 (3.620e-15, `measurements/20261115_as3366/tracker_fit.py`). Its stage 1 hit (c5 12972960 = 36 x 360360, the multiplier; Y1 628127231992114295717273) has q below 2^32 under every split of Y1 (2.2e9 to 3.4e9). `results/` copied here to `runs/c204_opt/results` (SOURCE.txt). Model ranking only |
+| 2026-11-27 | after M7 | **C192 (stdkmd 91999_282) on the rented RTX 5080, done** (the user's run; the run directory is on the box, `results/` copied to `runs/c192/results`, SOURCE.txt). `polyselect run`, all three stages: polylocal's C187–C200 tier (multiples of 138600, 1.6M target) with `--qmax 2^33` (the size formula allows about 1.5e10), the user's 15e parameters `job:32,33,15,50000000`, lattice 15,16384, qband 50M–240M. 1,989,471 unique polynomials (a fourth coefficient ran). Winner breadth s0003, score 7.410909e8, MurphyE 1.487426e-08, tracker E 1.9651e-14 at skew 1.08e8: 1.003 of the records' line at log10 N 191.87 (1.959e-14). Its hit's q is 4,784,530,711 = 17·41·211·32533 (1.11 x 2^32; the other splits of Y1 would need a q prime above the factor base's 200000), so from the band above 2^32, which held about 46% of the roots. Model ranking only |
+| 2026-11-27 | after M7 | **Seed ranking, C214 finalist choice and stage 1 allocation on the RTX 5070.** The frozen λ key reproduced the C214 and AS1464 finalists. Fresh matched windows favored C214's s0008 by 1.09% in projected relations/s. Bounded multiples of 420 won the model comparison on AS1464 and extended q on 420 won on AS3270. [Results and implications](#november-27-experiments) |
+| 2026-11-27 | after M7 | **AS1512 (C173) on the rented RTX 5080, done** (the user's run; `results/` copied to `runs/as1512/results`, SOURCE.txt). `polyselect run`, all three stages: polylocal's C173–C186 tier (multiples of 27720 to 1.2M polynomials, q to each coefficient's bound, all below 2^32) with the user's C170 parameters `job:30,31,14,25000000`, lattice 14,8192, qband 25M–105M. 1,326,849 unique polynomials. Winner murphy s0001, score 1.664351e8, MurphyE 2.938792e-08, tracker E 3.1724e-13 at skew 9.08e6: 0.992 of the records' line at log10 N 172.74 (3.199e-13). Its hit is a_d 166320's at q = 1.42e9 (0.88 of the bound), times −2 in size optimization. AS2712 (C188) follows on the box. Model ranking only |
+| 2026-11-28 | after M7 | **AS2712 (C188) on the rented RTX 5080, done** (the user's run; `results/` copied to `runs/as2712/results`, SOURCE.txt). `polyselect run`, all three stages: polylocal's C187–C200 tier (multiples of 138600 to 1.6M) with `--qmax 2^33` (138600's bound 6.8e9), the user's C188 parameters `job:32,33,15,50000000`, lattice 15,16384, qband 50M–240M. 1,680,441 unique polynomials. Winner murphy s0043, score 1.01132e9, MurphyE 2.049872e-08, tracker E 3.3333e-14 at skew 7.77e7: 0.901 of the records' line at log10 N 187.53 (3.700e-14; the records scatter about x1.06), the lowest of this week's jobs against it. Its hit's q is 3.6e8–8.7e8 under every valid split of Y1, far below 2^32. Model ranking only |

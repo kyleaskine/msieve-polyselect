@@ -345,22 +345,44 @@ PS_HD_CALL bool divmod_floor(SzInt<L> &q, SzInt<L> &r, const SzInt<L> &a, const 
 }
 
 /* from the two's-complement Int<L> (whose magnitude always fits L limbs) */
-template <int L> PS_HD void from_int(SzInt<L> &r, const Int<L> &a)
+template <int L, int N> PS_HD void from_int(SzInt<L> &r, const Int<N> &a)
 {
+    static_assert(L >= N, "the destination must hold the magnitude");
     const bool negative = is_neg(a);
     if (!negative) {
-        for (int i = 0; i < L; i++)
+        for (int i = 0; i < N; i++)
             r.d[i] = a.w[i];
     } else {
         uint64_t c = 1;
-        for (int i = 0; i < L; i++) {
+        for (int i = 0; i < N; i++) {
             c += (uint64_t)(~a.w[i]);
             r.d[i] = (uint32_t)c;
             c >>= 32;
         }
     }
-    const int n = normalized(r.d, L);
+    const int n = normalized(r.d, N);
     r.sz = negative ? -n : n;
+}
+
+/* Truncating mantissa and binary exponent, as mpz_get_d_2exp. */
+template <int L> PS_HD double fraction(const SzInt<L> &a, int &exponent)
+{
+    const int n = iabs(a.sz);
+    if (!n) {
+        exponent = 0;
+        return 0.0;
+    }
+    exponent = 32 * n - clz32(a.d[n - 1]);
+    const int shift = exponent > 53 ? exponent - 53 : 0;
+    uint64_t top = 0;
+    for (int i = n - 1; i >= shift / 32; --i) {
+        if (i == shift / 32)
+            top = (top << (32 - shift % 32)) | (a.d[i] >> (shift % 32));
+        else
+            top = (top << 32) | a.d[i];
+    }
+    const double value = ldexp((double)top, shift - exponent);
+    return a.sz < 0 ? -value : value;
 }
 
 /* to the two's-complement Int<L>; false if it does not fit (|a| >= 2^(32L-1)) */

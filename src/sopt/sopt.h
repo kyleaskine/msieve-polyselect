@@ -15,10 +15,10 @@
  *   reduce   (per poly)      in list order, the first strictly lowest objective, starting
  *                            from the raw pair's (that objective is the exp_E sopt minimizes)
  *
- * This is CADO's sequential loop with its work split up: the result, ties included, is
- * the same. The candidates of one polynomial are independent until dedupe and reduce,
- * which keep CADO's order, so the drivers (msieve-s tools/s23_sopt.cu; here src/driver/sopt_cmd.cpp) run each phase over all
- * items of a batch in any order, on CPU threads or GPU warps.
+ * The phases keep CADO's translation and tie order. The default recovers additional
+ * rotation candidates. Stock mode uses only the original double solver.
+ * Candidates of one polynomial are independent until dedupe and reduce, so each
+ * phase can run over the batch in any order on CPU threads or GPU warps.
  *
  * Polynomials live in Int<LP> (a few hundred bits); the LLL and the discriminant use
  * Int<LL> (thousands of bits) in caller-provided scratch, since they are too large for
@@ -30,12 +30,13 @@
 #include <chrono>
 #include "sopt/alpha_proj.h"
 #include "sopt/norms_int.h"
+#include "sopt/rotation_roots.h"
 #include "sopt/sopt_lll.h"
 
 namespace ps { namespace dev {
 
 /* SOPT_FAIL: overflow, a dependent LLL basis, recursion or loop caps, non-finite values:
- * the caller redoes the polynomial with CADO */
+ * the caller redoes the polynomial with the GMP host path */
 enum { SOPT_OK = 0, SOPT_FAIL = 1 };
 #ifndef PS_SOPT_MAX_RECURSION
 #define PS_SOPT_MAX_RECURSION 128
@@ -43,8 +44,9 @@ enum { SOPT_OK = 0, SOPT_FAIL = 1 };
 #ifndef PS_SOPT_MAX_EFFORT
 #define PS_SOPT_MAX_EFFORT 100
 #endif
-/* translations_deg5 gives at most 2 roots k for each of 16 rational approximations of
- * each of the (at most 2) q2 roots and 16 Farey fractions per unit of effort; plus k = 0 */
+/* Keep the stock allocation: up to 2 translations for each of 16 rational
+ * approximations per stock rotation root or unit of effort, plus k = 0.
+ * If the additional roots overflow this list, GMP retries with a growable list. */
 enum {
     SOPT_MAX_EFFORT = PS_SOPT_MAX_EFFORT,
     SOPT_MAX_K = 2 * 16 * (2 + SOPT_MAX_EFFORT) + 1,
@@ -85,7 +87,7 @@ struct SoptScratch {
     int64_t list_k[SOPT_MAX_K];
 };
 
-/* the candidates a polynomial can have at this effort (translations_deg5's bound) */
+/* number of translation slots allocated per polynomial at this effort */
 PS_HD int sopt_max_cand(int effort)
 {
     return 2 * 16 * (2 + effort) + 1;
@@ -397,21 +399,6 @@ PS_HD double expected_rotation_gain(const Int<L> *f, const Int<L> *g, DiscScratc
     return proj_alpha + expected_alpha(sopt_log(S)) + incr;
 }
 
-PS_HD unsigned compute_rational_approximation(double *Q, double q, unsigned nb_approx, double bound)
-{
-    unsigned n = 0;
-    double best_e = 2.0;
-    for (double den = 1.0; n < nb_approx && den <= bound; den += 1.0) {
-        double num = floor(den * q + 0.5);
-        double e = fabs(q - num / den);
-        if (e >= best_e)
-            continue;
-        best_e = e;
-        Q[n++] = num / den;
-    }
-    return n;
-}
-
 PS_HD uint64_t gcd_u64(uint64_t a, uint64_t b)
 {
     while (b) {
@@ -432,36 +419,59 @@ PS_HD bool round_k(int64_t &k, double e)
     return true;
 }
 
+template <int L> struct SzRotationArith : SzArith<L> {
+    static_assert(L >= 2, "rotation bounds need two limbs");
+    using T = SzInt<L>;
+    static PS_HD void set_si(T &r, int64_t value)
+    {
+        const uint64_t mag = value < 0 ? -static_cast<uint64_t>(value) : value;
+        r.d[0] = (uint32_t)mag;
+        r.d[1] = (uint32_t)(mag >> 32);
+        const int n = r.d[1] ? 2 : (r.d[0] != 0);
+        r.sz = value < 0 ? -n : n;
+    }
+    static PS_HD double fraction(const T &a, int &exponent) { return sz::fraction(a, exponent); }
+};
+
+template <int L>
+PS_HD_CALL bool recover_port_rotation_roots(double *roots, unsigned &count, unsigned capacity,
+                                            const Int<L> *f, const Int<L> *g)
+{
+    // Resultant products can be wider than the inputs. Test each operation for overflow.
+    SzInt<2 * L> fw[6], gw[2];
+    for (int i = 2; i <= 5; ++i)
+        sz::from_int(fw[i], f[i]);
+    for (int i = 0; i < 2; ++i)
+        sz::from_int(gw[i], g[i]);
+    return recover_rotation_roots<SzRotationArith<2 * L>>(roots, count, capacity, fw, gw);
+}
+
 /* sopt_find_translations_deg5: append candidate translations to list_k */
 template <int L>
-PS_HD bool translations_deg5(int64_t *list_k, int &len, int cap, const Int<L> *f, const Int<L> *g, int sopt_effort)
+PS_HD bool translations_deg5(int64_t *list_k, int &len, int cap, const Int<L> *f, const Int<L> *g,
+                            int sopt_effort, bool recover_roots)
 {
     double a5 = get_d(f[5]), a4 = get_d(f[4]), a3 = get_d(f[3]), a2 = get_d(f[2]);
     double g1 = get_d(g[1]), g0 = get_d(g[0]);
-    DPoly res;
     double roots_q2[DP_MAX];
-    res.c[2] = (5.0 * a5 * g0 - a4 * g1) * (5.0 * a5 * g0 - a4 * g1);
-    res.c[1] = 8.0 * a4 * a4 * a4 * g0 - 30.0 * a3 * a4 * a5 * g0 + 50.0 * a2 * a5 * a5 * g0 -
-               2.0 * a3 * a4 * a4 * g1 + 10.0 * a3 * a3 * a5 * g1 - 10.0 * a2 * a4 * a5 * g1;
-    res.c[0] = -3.0 * a3 * a3 * a4 * a4 + 8.0 * a2 * a4 * a4 * a4 + 10.0 * a3 * a3 * a3 * a5 -
-               30.0 * a2 * a3 * a4 * a5 + 25.0 * a2 * a2 * a5 * a5;
-    res.deg = 2;
-    dp_cleandeg(res, 2);
-    unsigned nb_q2roots = res.deg >= 0 ? dp_compute_all_roots_with_bound(roots_q2, res, 1e10) : 0;
+    unsigned nb_q2roots = stock_rotation_roots(roots_q2, a5, a4, a3, a2, g1, g0);
+    if (recover_roots && !recover_port_rotation_roots(roots_q2, nb_q2roots, DP_MAX, f, g))
+        return false;
 
+    double rationals[DP_MAX * sopt_rationals_per_root];
+    unsigned nrat = 0;
+    for (unsigned i = 0; i < nb_q2roots; ++i)
+        append_rotation_rationals(rationals, nrat, roots_q2[i]);
     DPoly C;
     int a = 1, b = 1;
-    for (unsigned i = 0; i < nb_q2roots + (unsigned)sopt_effort; i++) {
-        unsigned t;
-        double q2_rat_approx[16];
-        if (i < nb_q2roots)
-            t = compute_rational_approximation(q2_rat_approx, roots_q2[i], 16, 100.0);
-        else
-            t = 16;
+    for (int i = 0; i <= sopt_effort; i++) {
+        const unsigned t = i == 0 ? nrat : sopt_rationals_per_root;
         for (unsigned j = 0; j < t; j++) {
-            double q2_rat = q2_rat_approx[j];
+            double q2_rat;
             double double_roots_k[DP_MAX];
-            if (i >= nb_q2roots) {
+            if (i == 0)
+                q2_rat = rationals[j];
+            else {
                 q2_rat = (double)a / (double)b;
                 if (a > 0)
                     a = -a;
@@ -605,7 +615,8 @@ PS_HD double best_norm2(Int<LP> *fopt, Int<LP> *gopt, const Int<LP> *f_raw, cons
 /* Phase 1, per polynomial: the raw pair's objective and its translation candidates,
  * written to C[0 .. ncand-1].k (C has sopt_max_cand(effort) slots). */
 template <int LP, int LL, int DEG>
-PS_HD void sopt_prepare(SoptPoly<LP, DEG> &P, SoptCand<LP, DEG> *C, int effort, SoptScratch<LP, LL, DEG> &S)
+PS_HD void sopt_prepare(SoptPoly<LP, DEG> &P, SoptCand<LP, DEG> *C, int effort, SoptScratch<LP, LL, DEG> &S,
+                        bool recover_roots)
 {
     P.ncand = 0;
     if (P.status != SOPT_OK)
@@ -615,7 +626,7 @@ PS_HD void sopt_prepare(SoptPoly<LP, DEG> &P, SoptCand<LP, DEG> *C, int effort, 
         P.obj = L2_skew_lognorm(P.f, DEG) + expected_rotation_gain<LP, LL, DEG>(P.f, P.g, S.disc, ok);
     int len = 0;
     const int cap = sopt_max_cand(effort);
-    if (!ok || !translations_deg5<LP>(S.list_k, len, cap - 1, P.f, P.g, effort)) {
+    if (!ok || !translations_deg5<LP>(S.list_k, len, cap - 1, P.f, P.g, effort, recover_roots)) {
         P.status = SOPT_FAIL;
         return;
     }

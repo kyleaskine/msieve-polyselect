@@ -1,6 +1,8 @@
 #!/bin/sh
-# M2 gate for size optimization, byte for byte against the reference (needs
-# fixtures/large):
+# M2 gate for size optimization (needs fixtures/large). Without added rotations,
+# keep the byte comparison to CADO. With added rotations, check against GMP,
+# check the stock sopt objective, fail on an aggregate exp_E regression,
+# and warn on individual regressions greater than 0.005 nats.
 #   c146     the acceptance set: 13,000 polys at effort 0, 3,000 at effort 50
 #   resopt   the C188 and C194 effort-50 step: pipeline/top_input.ms through
 #            `polyselect sopt -sopteffort 50`, against pipeline/resopt_output.txt
@@ -15,8 +17,6 @@
 # (tests/gpu_free.sh) and failing if the program fell back to the CPU port. The default,
 # SOPT_PATH=cpu, runs c146 on both host paths and the others on the CPU port (-cpu).
 #
-# The first line of each output names its implementation ("# s23_sopt: effort 50, GPU,
-# ..." against "# polyselect sopt: ..."), so comparisons start at the line after it.
 # Runs at nice 19 on GATE_THREADS threads (default 4); BIN selects the build.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
@@ -61,15 +61,13 @@ for step in $steps; do
             nice -n 19 "$bin" sopt -sopteffort 50 -t "$threads" $path_flag "$dir/top_input.ms" \
                 > "$work/$run.resopt.txt" 2> "$work/$run.resopt.err"
             rc=$?
-            tail -n +2 "$work/$run.resopt.txt" > "$work/$run.resopt.got"
-            tail -n +2 "$dir/resopt_output.txt" > "$work/$run.resopt.want"
-            n=$(grep -c '^### Size' "$work/$run.resopt.want")
+            n=$(awk 'BEGIN { RS = "" } END { print NR }' "$dir/top_input.ms")
             if [ $rc -eq 0 ] && [ "$n" -gt 0 ] && ran_on_gpu "$work/$run.resopt.txt" &&
-                cmp -s "$work/$run.resopt.got" "$work/$run.resopt.want"; then
-                echo "gate_sopt: $run resopt (effort 50): $n polys identical"
+                PS_TEST_THREADS=$threads nice -n 19 "$build/tests/test_sopt" --audit-gate \
+                    "$work/$run.resopt.txt" "$dir/resopt_output.txt" 50 "$n" 0; then
+                echo "gate_sopt: $run resopt (effort 50): passed"
             else
-                echo "gate_sopt: $run resopt: DIFFERS"
-                diff "$work/$run.resopt.got" "$work/$run.resopt.want" | head -n 8
+                echo "gate_sopt: $run resopt: failed"
                 cat "$work/$run.resopt.err"
                 fail=1
             fi
@@ -80,7 +78,7 @@ for step in $steps; do
         # a copy of the read-only fixture is read-only too, so replace it rather than overwrite
         rm -f "$work/e0.input"
         if [ "$rows" -gt 0 ]; then
-            awk -v n="$rows" 'BEGIN { RS = ""; ORS = "\n\n" } NR <= n' "$dir/msieve.dat.deduped.ms" \
+            awk -v n="$rows" 'BEGIN { RS = ""; ORS = "\n\n" } NR > n { exit } { print }' "$dir/msieve.dat.deduped.ms" \
                 > "$work/e0.input"
         else
             cp "$dir/msieve.dat.deduped.ms" "$work/e0.input"
@@ -95,18 +93,14 @@ for step in $steps; do
         nice -n 19 "$bin" sopt -sopteffort 0 -t "$threads" $path_flag "$work/e0.input" \
             > "$work/e0.txt" 2> "$work/e0.err"
         rc=$?
-        tail -n +2 "$work/e0.txt" > "$work/e0.got"
-        lines=$(wc -l < "$work/e0.got" | tr -d ' ')
-        tail -n +2 "$dir/cado_sopt_unsorted.txt" | head -n "$lines" > "$work/e0.want"
-        # the golden must continue with a new pair (or end) right after the compared part
-        next=$(tail -n +2 "$dir/cado_sopt_unsorted.txt" | sed -n "$((lines + 1))p")
-        n=$(grep -c '^### Size' "$work/e0.got")
-        if [ $rc -eq 0 ] && [ "$n" -eq "$n_in" ] && [ -z "$next" ] && ran_on_gpu "$work/e0.txt" &&
-            cmp -s "$work/e0.got" "$work/e0.want"; then
-            echo "gate_sopt: c188 e0: first $n polys identical"
+        prefix=0
+        [ "$rows" -le 0 ] || prefix=1
+        if [ $rc -eq 0 ] && ran_on_gpu "$work/e0.txt" &&
+            PS_TEST_THREADS=$threads nice -n 19 "$build/tests/test_sopt" --audit-gate \
+                "$work/e0.txt" "$dir/cado_sopt_unsorted.txt" 0 "$n_in" "$prefix"; then
+            echo "gate_sopt: c188 e0: passed"
         else
-            echo "gate_sopt: c188 e0: DIFFERS (exit $rc, $n of $n_in polys out)"
-            diff "$work/e0.got" "$work/e0.want" | head -n 8
+            echo "gate_sopt: c188 e0: failed (sopt exit $rc, $n_in inputs)"
             cat "$work/e0.err"
             fail=1
         fi

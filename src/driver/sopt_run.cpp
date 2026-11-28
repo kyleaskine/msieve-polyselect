@@ -154,7 +154,9 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
     size_t batch = o.batch;
     std::unique_ptr<SoptGpu> device;
     if (!o.exact && !o.cpu) {
-        SoptGpuOpen opened = SoptGpu::open(o.effort, batch, o.gpu);
+        SoptGpuOptions gpu = o.gpu;
+        gpu.recover_roots = o.recover_roots;
+        SoptGpuOpen opened = SoptGpu::open(o.effort, batch, gpu);
         fputs(opened.report.c_str(), log);
         if (opened.broken) {
             fprintf(log, "polyselect sopt: %s; a toolkit or driver problem (-cpu runs on the CPU)\n",
@@ -174,9 +176,10 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
 
     /* s23_sopt's first line names itself ("# s23_sopt: effort E, GPU, batches of N");
      * readers skip it, and the gates compare from the first pair */
-    fprintf(o.header ? out : log, "# polyselect sopt: effort %u, %s, batches of %zu\n", o.effort,
+    fprintf(o.header ? out : log, "# polyselect sopt: effort %u, %s, batches of %zu, using %s rotation candidates\n",
+            o.effort,
             o.exact ? "exact host path" : device ? "GPU port with exact fallback" : "CPU port with exact fallback",
-            batch);
+            batch, o.recover_roots ? "recovered" : "stock");
     fflush(o.header ? out : log);
     unsigned long total = 0;
     long candidates = 0, kept = 0;
@@ -201,7 +204,8 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
 #pragma omp parallel for schedule(dynamic, 1) num_threads(o.threads)
                 for (size_t i = 0; i < b.raws.size(); i++) {
                     try {
-                        size_optimization(b.opts[i].f, b.opts[i].g, b.raws[i].f, b.raws[i].g, o.effort);
+                        size_optimization(b.opts[i].f, b.opts[i].g, b.raws[i].f, b.raws[i].g, o.effort,
+                                          o.recover_roots);
                     } catch (const std::exception &e) {
                         b.error[i] = e.what();
                     }
@@ -214,7 +218,7 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
                     break;
                 }
             } else {
-                sopt_batch_cpu(b.raws, b.opts, b.error, o.effort, o.threads, stats);
+                sopt_batch_cpu(b.raws, b.opts, b.error, o.effort, o.threads, stats, o.recover_roots);
             }
             candidates += stats.candidates;
             kept += stats.kept;

@@ -489,6 +489,14 @@ void check_policies()
         CHECK(check_run_config(run, "canonical-v1", "build-1", false) == "canonical-v1");
         CHECK(check_run_config(run, "", "build-1", false) == "canonical-v1" &&
               check_run_config(run, "canonical-v1", "build-1", false) == "canonical-v1");
+        CHECK(!run_uses_stock_sopt(run));
+        bool other_sopt = false;
+        try {
+            check_run_config(run, "", "build-1", false, true);
+        } catch (const RunError &) {
+            other_sopt = true;
+        }
+        CHECK(other_sopt && !run_uses_stock_sopt(run));
         bool other = false;
         try {
             check_run_config(run, "legacy-v1", "build-1", false);
@@ -501,7 +509,10 @@ void check_policies()
         CHECK(false);
     {
         RunDir run(dir);
+        CHECK(check_run_config(run, "", "build-1", false, true) == "legacy-v1");
+        CHECK(run_uses_stock_sopt(run));
         CHECK(check_run_config(run, "", "build-1", false) == "legacy-v1");
+        CHECK(run_uses_stock_sopt(run));
     }
     if (system(("rm -rf '" + dir + "'").c_str()) != 0)
         CHECK(false);

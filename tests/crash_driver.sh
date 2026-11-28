@@ -83,6 +83,27 @@ if [ "$status" -ne 1 ] || ! grep -q "isn't summary.json's winner" "$work/annotat
     echo "crash_driver: polyselect annotate accepted another polynomial (status $status)"
     exit 1
 fi
+
+# A pre-marker import must be rebuilt before ropt can use it. Both sopt stages
+# must replace their unmarked checkpoint even if the output bytes happen to agree.
+legacy=$work/legacy-sopt
+cp -r "$run" "$legacy"
+sed -i 's/"build": "[^"]*"/"build": "legacy-sopt"/' "$legacy/config.json"
+for step in sopt_e0 resopt; do
+    sed -zi 's/,\n    "stock_sopt": false//' "$legacy/checkpoints/$step.json"
+done
+legacy_log=$work/legacy-sopt.log
+"$bin" ropt --run-dir "$legacy" --cpu --allow-other-build > "$legacy_log" 2>&1
+status=$?
+if [ "$status" -ne 1 ] || ! grep -q "import's sopt mode is unknown" "$legacy_log" ||
+    ! "$bin" import --run-dir "$legacy" --cpu --allow-other-build >> "$legacy_log" 2>&1 ||
+    ! "$bin" ropt --run-dir "$legacy" --cpu --allow-other-build >> "$legacy_log" 2>&1 ||
+    ! grep -q '^rebuilding sopt_e0' "$legacy_log" || ! grep -q '^rebuilding resopt' "$legacy_log" ||
+    ! grep -q '"stock_sopt": false' "$legacy/checkpoints/sopt_e0.json" ||
+    ! grep -q '"stock_sopt": false' "$legacy/checkpoints/resopt.json"; then
+    echo "crash_driver: sopt checkpoint migration failed; see $legacy_log"
+    exit 1
+fi
 steps=${STEPS:-$(cd "$run/checkpoints" && find . -name '*.json' | sed 's|^\./||; s|\.json$||' | LC_ALL=C sort)}
 
 fail=0 trials=0 killed=0

@@ -21,9 +21,9 @@ struct SoptRunOptions {
     bool exact = false;       /* the exact host path for everything */
     bool cpu = false;         /* the CPU port */
     bool require_gpu = false; /* GPU path: stop (status 2) if the GPU is unusable, not use the CPU */
-    /* the first line, "# polyselect sopt: effort E, <path>, batches of N", goes to out
-       (s23_sopt's format); if false it goes to the log, so out depends on the input
-       alone and not on the path or on the batch size free VRAM allowed */
+    bool recover_roots = true;
+    /* the first line names the path, batch size and candidate mode. If false it
+       goes to the log so the output holds only the polynomial records. */
     bool header = true;
     SoptGpuOptions gpu;
 };

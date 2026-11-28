@@ -11,6 +11,7 @@
 
 #include "score/stats.h"
 #include "sopt/lll_integral.h"
+#include "sopt/rotation_roots.h"
 #include "sopt/sopt_skew.h"
 
 namespace ps {
@@ -34,23 +35,6 @@ void append_rounded(std::vector<Mpz> &l, double e)
     mpz_set_d(l.back(), e > 0 ? e + 0.5 : e - 0.5);
 }
 
-/* the (at most) nb_approx first best rational approximations of q with denominator
- * <= bound */
-unsigned compute_rational_approximation(double *Q, double q, unsigned nb_approx, double bound)
-{
-    unsigned n = 0;
-    double best_e = 2.0;
-    for (double den = 1.0; n < nb_approx && den <= bound; den += 1.0) {
-        double num = floor(den * q + 0.5);
-        double e = fabs(q - num / den);
-        if (e >= best_e)
-            continue;
-        best_e = e;
-        Q[n++] = num / den;
-    }
-    return n;
-}
-
 /* the skewness used for LLL: (|g0/ad|)^(1/d), truncated to an integer, and at least 1
  * (sopt/sopt_skew.h, which the port uses too) */
 void sopt_get_skewness(Mpz &skew, const ZPoly &f, const ZPoly &g)
@@ -60,40 +44,30 @@ void sopt_get_skewness(Mpz &skew, const ZPoly &f, const ZPoly &g)
 
 /* good values of k such that f(x+k) has small coefficients of degree 3 and 2 */
 void find_translations_deg5(std::vector<Mpz> &list_k, const ZPoly &f, const ZPoly &g,
-                            unsigned sopt_effort)
+                            unsigned sopt_effort, bool recover_roots)
 {
     const double a5 = mpz_get_d(f.c[5]), a4 = mpz_get_d(f.c[4]), a3 = mpz_get_d(f.c[3]),
                  a2 = mpz_get_d(f.c[2]), g1 = mpz_get_d(g.c[1]), g0 = mpz_get_d(g.c[0]);
 
-    /* res = Res(c2(k,q2), c3(k,q2)) in k, degree 2 in q2 (see CADO's comment) */
-    DPoly res;
-    res.deg = 2;
-    res.c[2] = (5.0 * a5 * g0 - a4 * g1) * (5.0 * a5 * g0 - a4 * g1);
-    res.c[1] = 8.0 * a4 * a4 * a4 * g0 - 30.0 * a3 * a4 * a5 * g0 + 50.0 * a2 * a5 * a5 * g0 -
-               2.0 * a3 * a4 * a4 * g1 + 10.0 * a3 * a3 * a5 * g1 - 10.0 * a2 * a4 * a5 * g1;
-    res.c[0] = -3.0 * a3 * a3 * a4 * a4 + 8.0 * a2 * a4 * a4 * a4 + 10.0 * a3 * a3 * a3 * a5 -
-               30.0 * a2 * a3 * a4 * a5 + 25.0 * a2 * a2 * a5 * a5;
-    dp_cleandeg(res, 2);
-
     double roots_q2[DP_MAX];
-    const unsigned nb_q2roots =
-        dp_compute_all_roots_with_bound(roots_q2, res, SOPT_MAX_VALUE_FOR_Q_ROOTS);
+    unsigned nb_q2roots = dev::stock_rotation_roots(roots_q2, a5, a4, a3, a2, g1, g0);
+    if (recover_roots)
+        recover_host_rotation_roots(roots_q2, nb_q2roots, f, g);
 
+    double rationals[DP_MAX * dev::sopt_rationals_per_root];
+    unsigned nrat = 0;
+    for (unsigned i = 0; i < nb_q2roots; ++i)
+        dev::append_rotation_rationals(rationals, nrat, roots_q2[i]);
     DPoly C;
     int a = 1, b = 1;
-    for (unsigned i = 0; i < nb_q2roots + sopt_effort; i++) {
-        unsigned t;
-        double q2_rat_approx[SOPT_NB_RAT_APPROX_OF_Q_ROOTS] = {};
-        if (i < nb_q2roots)
-            t = compute_rational_approximation(q2_rat_approx, roots_q2[i],
-                                               SOPT_NB_RAT_APPROX_OF_Q_ROOTS,
-                                               SOPT_MAX_DEN_IN_RAT_APPROX_OF_Q_ROOTS);
-        else
-            t = SOPT_NB_RAT_APPROX_OF_Q_ROOTS;
+    for (uint64_t i = 0; i <= sopt_effort; i++) {
+        const unsigned t = i == 0 ? nrat : dev::sopt_rationals_per_root;
         for (unsigned j = 0; j < t; j++) {
-            double q2_rat = q2_rat_approx[j];
+            double q2_rat;
             double double_roots_k[DP_MAX];
-            if (i >= nb_q2roots) {
+            if (i == 0)
+                q2_rat = rationals[j];
+            else {
                 /* Farey fractions a/b: 1/1, -1/1, 1/2, -1/2, 2/1 ... as CADO steps them */
                 q2_rat = (double)a / (double)b;
                 if (a > 0)
@@ -168,6 +142,17 @@ struct MpzArith {
     static void one(T &r) { mpz_set_ui(r, 1); }
     static void set(T &r, const T &a) { mpz_set(r, a); }
     static void exchange(T &a, T &b) { mpz_swap(a, b); }
+};
+
+struct MpzRotationArith : MpzArith {
+    static void set_si(T &r, int64_t value) { mpz_set_si(r, value); }
+    static double fraction(const T &a, int &exponent)
+    {
+        long exp;
+        const double val = mpz_get_d_2exp(&exp, a);
+        exponent = exp;
+        return val;
+    }
 };
 
 /* rows up to MAX_DEGREE_F (max_rot + 2 = d), columns up to d + 1 */
@@ -278,7 +263,7 @@ double best_norm2(ZPoly &fopt, ZPoly &gopt, const ZPoly &f_raw, const ZPoly &g_r
 }
 
 double size_optimization_aux(ZPoly &f_opt, ZPoly &g_opt, const ZPoly &f_raw, const ZPoly &g_raw,
-                             unsigned sopt_effort, int max_rot)
+                             unsigned sopt_effort, int max_rot, bool recover_roots)
 {
     if (f_raw.deg() < 2 || g_raw.deg() != 1)
         throw SoptError("size_optimization: need deg f >= 2 and a linear g");
@@ -291,7 +276,7 @@ double size_optimization_aux(ZPoly &f_opt, ZPoly &g_opt, const ZPoly &f_raw, con
     if (d == 6)
         throw SoptError("size_optimization: degree 6 is not ported");
     if (d == 5) {
-        find_translations_deg5(list_k, f_raw, g_raw, sopt_effort);
+        find_translations_deg5(list_k, f_raw, g_raw, sopt_effort, recover_roots);
         list_k.emplace_back(0L);
         std::sort(list_k.begin(), list_k.end(),
                   [](const Mpz &x, const Mpz &y) { return mpz_cmp(x, y) < 0; });
@@ -457,10 +442,17 @@ double sopt_local_descent(ZPoly &f_opt, ZPoly &g_opt, const ZPoly &f_raw, const 
     return logmu_opt;
 }
 
-double size_optimization(ZPoly &f_opt, ZPoly &g_opt, const ZPoly &f_raw, const ZPoly &g_raw,
-                         unsigned effort)
+void recover_host_rotation_roots(double *roots, unsigned &count, const ZPoly &f, const ZPoly &g)
 {
-    return size_optimization_aux(f_opt, g_opt, f_raw, g_raw, effort, f_raw.deg() - 2);
+    /* At most two stock roots and two recovered roots fit in DP_MAX. */
+    if (!dev::recover_rotation_roots<MpzRotationArith>(roots, count, DP_MAX, f.c.data(), g.c.data()))
+        throw SoptError("size_optimization: rotation root list overflow");
+}
+
+double size_optimization(ZPoly &f_opt, ZPoly &g_opt, const ZPoly &f_raw, const ZPoly &g_raw,
+                         unsigned effort, bool recover_roots)
+{
+    return size_optimization_aux(f_opt, g_opt, f_raw, g_raw, effort, f_raw.deg() - 2, recover_roots);
 }
 
 } // namespace ps

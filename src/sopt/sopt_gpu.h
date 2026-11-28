@@ -19,6 +19,7 @@ struct SoptGpuOptions {
     int dev = 0;
     double slice = 10;         /* seconds per launch */
     double scratch_frac = 0.5; /* of the VRAM free after the candidate slots */
+    bool recover_roots = true;
 };
 
 class SoptGpu;

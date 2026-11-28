@@ -33,6 +33,7 @@
  * with best.poly written, 3 interrupted, 1 a problem with the run, 2 the GPU or I/O. */
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <set>
 #include <string>
 
@@ -130,6 +131,8 @@ int cmd_run(int argc, char **argv)
 
     try {
         RunDir run(x.run_dir);
+        if (std::filesystem::exists(run.path("config.json")) && run_uses_stock_sopt(run))
+            throw RunError("this directory uses stock sopt for import and ropt; use a new directory for polyselect run");
         try {
             const double start = wall_now();
             const std::string policy = check_run_config(run, kCanonicalV1, source_hash(), x.allow_other_build);

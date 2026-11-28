@@ -1,6 +1,6 @@
 #!/bin/sh
 # M4 gate for the driver, against the reference run directories (needs fixtures/large):
-# for each run, `polyselect import` of its inputs/source.raw, then `polyselect ropt` with
+# for each run, `polyselect import --stock-sopt` of its inputs/source.raw, then `polyselect ropt` with
 # its params, lattice and q band (settings.json) and the reference's other settings, on
 # the GPU at nice 19. Byte for byte:
 #   results/best.poly (after its two-line msieve-style comment, which the reference
@@ -17,14 +17,14 @@
 #
 #   sh tests/gate_driver.sh [RUN...]      (default: c188 c194)
 #
-# Run directories go to WORK (default build/gate_driver) and are kept, so a rerun
+# Run directories go to WORK (default build/gate_driver_stock) and are kept, so a rerun
 # resumes them (delete one to start it again). FORCE_GPU=1 skips the idle-GPU check.
 # ALLOW_OTHER_BUILD=1 lets a rebuilt binary resume them (--allow-other-build), for
 # development only: the gate proper starts from empty run directories. BIN selects the
 # build.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
-work=${WORK:-build/gate_driver}
+work=${WORK:-build/gate_driver_stock}
 runs=${*:-c188 c194}
 mkdir -p "$work"
 fail=0
@@ -70,7 +70,7 @@ for run in $runs; do
     fi
     start=$(date +%s)
     # shellcheck disable=SC2086
-    if ! nice -n 19 "$bin" import --run-dir "$dir" --input "$ref/inputs/source.raw" --sopt-threads 8 $other_build \
+    if ! nice -n 19 "$bin" import --run-dir "$dir" --input "$ref/inputs/source.raw" --stock-sopt --sopt-threads 8 $other_build \
         > "$work/$run.import.out" 2>&1; then
         echo "gate_driver: $run: import failed; see $work/$run.import.out"
         fail=$((fail + 1))
@@ -145,6 +145,10 @@ for run in $runs; do
     # where it ran: both sopt steps on the device, every search's sieve (breadth, depth),
     # refinement and MurphyE stage (murphy) too, nothing redone on the host
     for log in "$dir/logs/sopt_e0.log" "$dir/logs/resopt.log"; do
+        if ! grep -q 'using stock rotation candidates' "$log"; then
+            echo "gate_driver: $run: $log: missing stock sopt mode"
+            fail=$((fail + 1))
+        fi
         if ! grep -q 'device log verified against host' "$log"; then
             echo "gate_driver: $run: $log: not on the GPU"
             fail=$((fail + 1))

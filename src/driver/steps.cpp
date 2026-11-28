@@ -10,9 +10,12 @@
 
 namespace ps {
 
-void run_sopt_step(RunDir &run, const std::string &step, const Json &sig, const std::string &input_rel,
+void run_sopt_step(RunDir &run, const std::string &step, const Json &input_sig, const std::string &input_rel,
                    const std::string &output_rel, unsigned effort, const SoptStepExec &x)
 {
+    const bool stock_sopt = run_uses_stock_sopt(run);
+    Json sig = input_sig;
+    sig.set("stock_sopt", Json::boolean(stock_sopt));
     if (run.done(step, sig, {output_rel}))
         return;
     run.status(step);
@@ -39,6 +42,7 @@ void run_sopt_step(RunDir &run, const std::string &step, const Json &sig, const 
     so.threads = x.threads;
     so.cpu = x.cpu;
     so.require_gpu = !x.cpu;
+    so.recover_roots = !stock_sopt;
     so.header = false;
     so.gpu.dev = x.dev;
     so.gpu.slice = x.slice;

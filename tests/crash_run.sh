@@ -110,6 +110,30 @@ else
     fail=$((fail + 1))
 fi
 
+# Standalone stage 1 can select stock mode at import. ropt inherits it, and
+# a refused integrated run from a different build must leave the config alone.
+trials=$((trials + 1))
+stock=$work/stock
+# shellcheck disable=SC2086
+if "$bin" stage1 --run-dir "$stock" --policy canonical-v1 $stage1_args --cpu-reference >> "$log" 2>&1 &&
+    "$bin" import --run-dir "$stock" --input "$stock/stage1/hits.ms" --cpu --stock-sopt >> "$log" 2>&1 &&
+    "$bin" ropt --run-dir "$stock" --cpu $ropt_args >> "$log" 2>&1 &&
+    grep -q '"stock_sopt": true' "$stock/checkpoints/sopt_e0.json" &&
+    grep -q '"stock_sopt": true' "$stock/checkpoints/resopt.json"; then
+    sed -i 's/"build": "[^"]*"/"build": "stock-sopt"/' "$stock/config.json"
+    cp "$stock/config.json" "$work/stock.config"
+    "$bin" run --run-dir "$stock" --cpu --allow-other-build > "$work/stock.refused" 2>&1
+    status=$?
+    if [ "$status" -ne 1 ] || ! grep -q 'uses stock sopt' "$work/stock.refused"; then
+        echo "crash_run: stock directory wasn't refused (status $status)"
+        fail=$((fail + 1))
+    fi
+    same "stock config after refusal" "$work/stock.config" "$stock/config.json"
+else
+    echo "crash_run: stage1 through stock import and ropt failed; see $log"
+    fail=$((fail + 1))
+fi
+
 # the default, the e0 after stage 1: the same files
 trials=$((trials + 1))
 rm -rf "$run"

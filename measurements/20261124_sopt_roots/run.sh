@@ -7,10 +7,13 @@
 set -e
 M=measurements/20261124_sopt_roots
 W=build/sopt_roots
-mkdir -p $W
+stock=4f87f16dd000c1ecbffa6f5d527c7eb00ed919d6
+mkdir -p $W/sopt
 make build/libps_host.a
-patch -o $W/sopt_exact_roots.cpp src/sopt/sopt_exact.cpp < $M/sopt_roots.patch
-F="-O2 -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Isrc -Ibuild"
+git show "$stock:src/sopt/sopt_exact.cpp" > $W/sopt_exact_stock.cpp
+git show "$stock:src/sopt/sopt_exact.h" > $W/sopt/sopt_exact.h
+patch -o $W/sopt_exact_roots.cpp $W/sopt_exact_stock.cpp < $M/sopt_roots.patch
+F="-O2 -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -I$W -Isrc -Ibuild"
 g++ $F -c $W/sopt_exact_roots.cpp -o $W/sopt_exact_roots.o
 g++ $F $M/driver.cpp $W/sopt_exact_roots.o build/libps_host.a -lgmp -lm -o $W/sopt_roots
 awk -v RS= -v ORS='\n\n' 'NR % 100 == 1' runs/c214/import/hits.poly > $W/c214_sample.poly

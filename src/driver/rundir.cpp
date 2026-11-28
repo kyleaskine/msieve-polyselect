@@ -214,8 +214,19 @@ std::string RunDir::output_digest(const std::string &step, const std::string &re
 const char *const kLegacyV1 = "legacy-v1";
 const char *const kCanonicalV1 = "canonical-v1";
 
+static bool uses_stock_sopt(const Json &config)
+{
+    const Json *stock = config.find("stock_sopt");
+    return stock && stock->as_bool();
+}
+
+bool run_uses_stock_sopt(const RunDir &run)
+{
+    return uses_stock_sopt(Json::parse(read_file(run.path("config.json"))));
+}
+
 std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
-                             bool allow_other_build)
+                             bool allow_other_build, bool stock_sopt)
 {
     if (!requested.empty() && requested != kLegacyV1 && requested != kCanonicalV1)
         throw RunError("unknown ordering policy " + requested + " (legacy-v1 or canonical-v1)");
@@ -226,20 +237,37 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
         Json c = Json::object();
         c.set("policy", Json::string(policy));
         c.set("build", Json::string(build));
+        if (stock_sopt)
+            c.set("stock_sopt", Json::boolean(true));
         run.write_atomic("config.json", c.dump() + "\n");
         return policy;
     }
     Json c;
+    bool configured_stock;
     try {
         c = Json::parse(read_file(file));
         c.at("policy").as_string();
         c.at("build").as_string();
+        configured_stock = uses_stock_sopt(c);
     } catch (const std::exception &e) {
         throw RunError(file + ": " + e.what());
     }
     const std::string policy = c.at("policy").as_string();
+    const bool set_stock = stock_sopt && !configured_stock;
+    /* A standalone stage 1 fixes the policy, then import may choose the sopt mode.
+       An import may have produced e0.txt before committing its checkpoint. The
+       integrated run fixes pipeline settings before doing any size optimization. */
+    if (set_stock &&
+        (!std::filesystem::exists(run.path("stage1/settings.json")) ||
+         std::filesystem::exists(run.path("import/e0.txt")) ||
+         std::filesystem::exists(run.path("checkpoints/sopt_e0.json")) ||
+         std::filesystem::exists(run.path("settings.json"))))
+        throw RunError("--stock-sopt requires a new run or a stage 1 directory before size optimization");
     if (!requested.empty() && requested != policy)
         throw RunError("the run uses ordering policy " + policy + ", not " + requested + "; use a new run directory");
+    bool changed = set_stock;
+    if (set_stock)
+        c.set("stock_sopt", Json::boolean(true));
     if (c.at("build").as_string() != build) {
         if (!allow_other_build)
             throw RunError("the run was made by polyselect source " + c.at("build").as_string() +
@@ -258,9 +286,11 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
             listed = listed || b.as_string() == build;
         if (!listed) {
             later->push(Json::string(build));
-            run.write_atomic("config.json", c.dump() + "\n");
+            changed = true;
         }
     }
+    if (changed)
+        run.write_atomic("config.json", c.dump() + "\n");
     return policy;
 }
 

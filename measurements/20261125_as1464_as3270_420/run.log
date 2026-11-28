@@ -1,0 +1,23 @@
+wait_quiet: quiet for 2 minutes at 2026-11-25 14:58:34
+gpu_free: not counting pid 472036 as linear algebra (msieve building matrices: all_matbuild=1 or only_matbuild=1)
+gpu: 0% utilization, 2949 MiB used
+as420: starting as1464: a_d 420, q 1 to 5960000000 (2026-11-25 14:58:34)
+as420: as1464: polyselect run exit 0, 3762 s wall (2026-11-25 16:01:16)
+Tracker's scale (msieve E at its best skew): 2.46138670e-12 at skew 13466449.96
+Polynomial: runs/as1464_420/results/best.poly
+Finalists: runs/as1464_420/results/finalists.poly
+Final validation: declared controls and skew proposals; fixed-skew scoring at 256,000 MurphyE angles; exact resultants checked.
+Model ranking; no test sieving performed.
+run: best.poly at 3750.5 s
+wait_quiet: quiet for 2 minutes at 2026-11-25 16:03:16
+gpu: 0% utilization, 2663 MiB used
+as420: starting as3270: a_d 420, q 1 to 6240000000 (2026-11-25 16:03:16)
+as420: as3270: polyselect run exit 0, 3727 s wall (2026-11-25 17:05:23)
+Tracker's scale (msieve E at its best skew): 3.18789538e-12 at skew 11628371.78
+Polynomial: runs/as3270_420/results/best.poly
+Finalists: runs/as3270_420/results/finalists.poly
+Final validation: declared controls and skew proposals; fixed-skew scoring at 256,000 MurphyE angles; exact resultants checked.
+Model ranking; no test sieving performed.
+run: best.poly at 3717.0 s
+2.0G	build
+22G	runs

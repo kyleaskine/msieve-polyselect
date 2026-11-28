@@ -4,7 +4,7 @@
  * otherwise:
  *
  *   polyselect import --run-dir DIR [--input FILE] [--policy P] [--sopt-threads N] [--dev N]
- *                     [--slice SECONDS] [--cpu] [--allow-other-build]
+ *                     [--slice SECONDS] [--cpu] [--stock-sopt] [--allow-other-build]
  *
  * Steps, each checkpointed (src/driver/rundir.h):
  *   raw       FILE (msieve -nps output or CADO raw polynomials) read up to its size when
@@ -52,13 +52,15 @@ struct ImportOptions {
     std::string run_dir, input, policy;
     int sopt_threads = 8, dev = 0;
     double slice = 10;
-    bool cpu = false, allow_other_build = false;
+    bool cpu = false, allow_other_build = false, stock_sopt = false;
 };
 
 void usage(FILE *f)
 {
     fprintf(f, "usage: polyselect import --run-dir DIR [--input FILE] [--policy legacy-v1|canonical-v1]\n"
-               "                         [--sopt-threads N] [--dev N] [--slice S] [--cpu] [--allow-other-build]\n");
+               "                         [--sopt-threads N] [--dev N] [--slice S] [--cpu]\n"
+               "                         [--stock-sopt] [--allow-other-build]\n"
+               "  --stock-sopt fixes the original rotation solver for import and ropt before size optimization.\n");
 }
 
 /* the source's identity: its absolute path, the bytes read and their sha256 */
@@ -257,6 +259,8 @@ int cmd_import(int argc, char **argv)
             o.slice = atof(argv[++i]);
         else if (a == "--cpu")
             o.cpu = true;
+        else if (a == "--stock-sopt")
+            o.stock_sopt = true;
         else if (a == "--allow-other-build")
             o.allow_other_build = true;
         else if (a == "-h" || a == "--help") {
@@ -276,7 +280,7 @@ int cmd_import(int argc, char **argv)
     try {
         RunDir run(o.run_dir);
         try {
-            const std::string policy = check_run_config(run, o.policy, source_hash(), o.allow_other_build);
+            const std::string policy = check_run_config(run, o.policy, source_hash(), o.allow_other_build, o.stock_sopt);
             step_raw(run, o);
             step_sopt_e0(run, o);
             step_index_e0(run, policy);
