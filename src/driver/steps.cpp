@@ -7,21 +7,28 @@
 #include <stdexcept>
 
 #include "driver/sopt_run.h"
+#include "driver/progress.h"
 
 namespace ps {
 
 void run_sopt_step(RunDir &run, const std::string &step, const Json &input_sig, const std::string &input_rel,
-                   const std::string &output_rel, unsigned effort, const SoptStepExec &x)
+                   const std::string &output_rel, unsigned effort, const SoptStepExec &x, size_t total)
 {
     const bool stock_sopt = run_uses_stock_sopt(run);
     Json sig = input_sig;
     sig.set("stock_sopt", Json::boolean(stock_sopt));
-    if (run.done(step, sig, {output_rel}))
+    RunProgress *ui = run.progress();
+    const char *label = "Stage 2 size optimization";
+    if (run.done(step, sig, {output_rel})) {
+        if (ui && total) {
+            ui->update(RunProgress::pipeline, label, true, "effort %u, %zu/%zu inputs (reused)", effort, total, total);
+            ui->finish(RunProgress::pipeline);
+        }
         return;
+    }
     run.status(step);
     const std::string log_path = run.path("logs/" + step + ".log");
-    printf("running %s (log: %s)\n", step.c_str(), log_path.c_str());
-    fflush(stdout);
+    run.say("running %s (log: %s)\n", step.c_str(), log_path.c_str());
     const double start = wall_now();
     std::ifstream in(run.path(input_rel));
     if (!in)
@@ -46,6 +53,16 @@ void run_sopt_step(RunDir &run, const std::string &step, const Json &input_sig, 
     so.header = false;
     so.gpu.dev = x.dev;
     so.gpu.slice = x.slice;
+    if (ui && total) {
+        ui->update(RunProgress::pipeline, label, true, "effort %u, 0/%zu inputs", effort, total);
+        so.progress = [&](size_t done, const char *phase, size_t items, size_t count) {
+            if (phase)
+                ui->update(RunProgress::pipeline, label, false, "effort %u, %zu/%zu inputs, %s %zu/%zu",
+                           effort, done, total, phase, items, count);
+            else
+                ui->update(RunProgress::pipeline, label, false, "effort %u, %zu/%zu inputs", effort, done, total);
+        };
+    }
     const int status = sopt_run(so, in, out, log);
     const bool closed = fclose(out) == 0;
     const bool log_closed = fclose(log) == 0;
@@ -53,8 +70,12 @@ void run_sopt_step(RunDir &run, const std::string &step, const Json &input_sig, 
         throw std::runtime_error(step + " failed on the GPU or writing its output; see " + log_path);
     if (status)
         throw RunError(step + " failed; see " + log_path);
-    printf("%s: %.1f s\n", step.c_str(), wall_seconds_since(start));
+    run.say("%s: %.1f s\n", step.c_str(), wall_seconds_since(start));
     run.commit(step, sig, {output_rel}, wall_seconds_since(start));
+    if (ui && total) {
+        ui->update(RunProgress::pipeline, label, true, "effort %u, %zu/%zu inputs", effort, total, total);
+        ui->finish(RunProgress::pipeline);
+    }
 }
 
 size_t check_sopt_output(const std::string &path, Mpz &n, bool have_n, long long expected,

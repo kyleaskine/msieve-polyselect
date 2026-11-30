@@ -212,13 +212,21 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
                 }
             } else if (device) {
                 try {
-                    device->run(b.raws, b.opts, b.error, o.threads, stats);
+                    SoptGpuProgress progress;
+                    if (o.progress)
+                        progress = [&](const char *phase, size_t done, size_t count) {
+                            o.progress(total, phase, done, count);
+                        };
+                    device->run(b.raws, b.opts, b.error, o.threads, stats, progress);
                 } catch (const std::exception &e) {
                     gpu_failure = e.what();
                     break;
                 }
             } else {
-                sopt_batch_cpu(b.raws, b.opts, b.error, o.effort, o.threads, stats, o.recover_roots);
+                std::function<void(size_t)> progress;
+                if (o.progress)
+                    progress = [&](size_t done) { o.progress(total + done, nullptr, 0, 0); };
+                sopt_batch_cpu(b.raws, b.opts, b.error, o.effort, o.threads, stats, o.recover_roots, progress);
             }
             candidates += stats.candidates;
             kept += stats.kept;
@@ -226,6 +234,8 @@ int sopt_run(const SoptRunOptions &o, std::istream &in, FILE *out, FILE *log)
             b.fallbacks = std::move(stats.fallbacks);
         }
         total += b.raws.size();
+        if (o.progress)
+            o.progress(total, nullptr, 0, 0);
         if (!printer.push(std::move(b)))
             break;
     }

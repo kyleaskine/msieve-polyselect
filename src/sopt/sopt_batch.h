@@ -5,6 +5,7 @@
  * (sopt/sopt_exact.h), so the result is always CADO's. Host only. */
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -35,10 +36,13 @@ struct SoptBatchStats {
 };
 
 /* opts[i] receives raws[i] optimized at the given effort (0..100). errors[i] is set
- * (and opts[i] left as raws[i]) if even the exact path fails. */
+ * (and opts[i] left as raws[i]) if even the exact path fails. An optional
+ * progress callback receives the number processed so far, serialized across
+ * workers. It must not throw. */
 void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
                     std::vector<std::string> &errors, unsigned effort, int threads,
-                    SoptBatchStats &stats, bool recover_roots = true);
+                    SoptBatchStats &stats, bool recover_roots = true,
+                    const std::function<void(size_t)> &progress = {});
 
 /* the largest effort the fixed-width port takes (its candidate arrays are sized for it) */
 unsigned sopt_port_max_effort();

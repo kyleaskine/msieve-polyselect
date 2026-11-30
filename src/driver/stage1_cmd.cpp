@@ -57,6 +57,7 @@
 #include "driver/build_info.h"
 #include "driver/commands.h"
 #include "driver/json.h"
+#include "driver/progress.h"
 #include "driver/rundir.h"
 #include "driver/stage1_run.h"
 #include "stage1/coeff.h"
@@ -432,7 +433,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         uint64_t s_idx;
         if (!hits.stopped() && hits.first_reaching(target_, s_idx)) {
             hits.write_stop(s_idx, ads_[s_idx]);
-            printf("reached %llu polynomials at a_d %s; stopping\n", (unsigned long long)target_, ads_[s_idx].c_str());
+            run_.say("reached %llu polynomials at a_d %s; stopping\n", (unsigned long long)target_, ads_[s_idx].c_str());
         }
     };
     decide_stop();
@@ -454,7 +455,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             /* one lane unless asked: each holds a batch's arrays, a gigabyte or two */
             const unsigned lanes = a_.lanes ? a_.lanes : 1;
             backend = s1::make_host_backend(lanes);
-            printf("stage 1 on the CPU (the exact host reference, %u lane%s)\n", lanes, lanes == 1 ? "" : "s");
+            run_.say("stage 1 on the CPU (the exact host reference, %u lane%s)\n", lanes, lanes == 1 ? "" : "s");
         } else {
             s1::Stage1GpuOptions go;
             go.dev = a_.dev;
@@ -482,11 +483,10 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             else
                 snprintf(lanes, sizeof lanes, "%u lane%s", opened.lanes, opened.lanes == 1 ? "" : "s");
             strncat(lanes, go.poll_waits ? ", polling waits" : ", blocking waits", sizeof lanes - strlen(lanes) - 1);
-            printf("stage 1 on %s, %s\n", opened.device.c_str(), lanes);
+            run_.say("stage 1 on %s, %s\n", opened.device.c_str(), lanes);
             fprintf(log_.get(), "GPU: %s, %s%s\n", opened.device.c_str(), lanes,
                     a_.test_caps ? " (test capacities)" : "");
         }
-        fflush(stdout);
     }
 
     Stage1Interrupts interrupts;
@@ -506,13 +506,48 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             e.set("units", Json::integer((long long)ads_.size()));
             return e;
         }());
+        RunProgress *ui = run_.progress();
+        std::function<void(uint64_t, uint64_t, double)> report;
+        const std::string &ad = ads_[idx];
+        if (ui) {
+            ui->update(RunProgress::stage1, "Stage 1", true, "a_d=%s, preparing special-q roots", ad.c_str());
+            report = [&](uint64_t done, uint64_t total, double seconds) {
+                if (!total)
+                    return;
+                const bool complete = done >= total;
+                const double percent = complete ? 100.0 : std::min(99.9, 100.0 * done / total);
+                if (done == 0 || (seconds < 0.5 && !complete)) {
+                    ui->update(RunProgress::stage1, "Stage 1", false, "a_d=%s %.1f%%, estimating ETA",
+                               ad.c_str(), percent);
+                    return;
+                }
+                double eta = complete ? 0.0 : seconds * (total - done) / done;
+                const char *unit = "s";
+                int precision = 0;
+                /* Promote a rounded 60 s or 60 min to the next unit. */
+                if (eta >= 3570) {
+                    eta /= 3600;
+                    unit = "h";
+                    precision = 1;
+                } else if (eta >= 59.5) {
+                    eta /= 60;
+                    unit = "min";
+                }
+                ui->update(RunProgress::stage1, "Stage 1", complete, "a_d=%s %.1f%%, ETA %.*f %s",
+                           ad.c_str(), percent, precision, eta, unit);
+            };
+        }
         s1::Coeff c;
         if (!c.high_coeff.set_str(ads_[idx]) || mpz_sgn(c.high_coeff.get()) <= 0)
             throw RunError("a_d " + ads_[idx] + " isn't a positive integer");
         s1::coeff_bounds(c, n_, norm_);
         s1::CoeffResult res;
         fprintf(log_.get(), "[%s] ", time_stamp().c_str());
-        if (!s1::search_coefficient(n_, c, *backend, so_, res, log_.get(), &g_stage1_hard_stop)) {
+        const bool completed = s1::search_coefficient(n_, c, *backend, so_, res, log_.get(),
+                                                       &g_stage1_hard_stop, report);
+        if (ui)
+            ui->finish(RunProgress::stage1);
+        if (!completed) {
             fprintf(log_.get(), "coeff %s: stopped; it is redone on the rerun\n", ads_[idx].c_str());
             interrupted = true;
             break;
@@ -520,17 +555,16 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         hits.commit_unit(idx, ads_[idx], res.records);
         if (res.skipped) {
             const s1::CoeffRanges r = s1::coefficient_ranges(c, so_);
-            printf("[%s] coeff %s: skipped: the q window %llu - %llu misses its special-q range (1 - %llu, or to the "
+            run_.say("[%s] coeff %s: skipped: the q window %llu - %llu misses its special-q range (1 - %llu, or to the "
                    "formula's %llu with --qmax above 2^32 - 1); committed with no hits\n",
                    time_stamp().c_str(), ads_[idx].c_str(), (unsigned long long)so_.qmin,
                    (unsigned long long)so_.qmax, (unsigned long long)r.special_q_max,
                    (unsigned long long)r.q_formula);
             skipped++;
         }
-        printf("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
+        run_.say("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
                ads_[idx].c_str(), res.records.size(), (unsigned long long)res.valid,
                (unsigned long long)hits.published_polys());
-        fflush(stdout);
         fprintf(log_.get(),
                 "coeff %s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
@@ -554,9 +588,8 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
     }
     backend.reset(); /* the GPU's buffers go before whatever runs next */
     if (skipped) {
-        printf("%llu unit%s skipped: the q window misses %s special-q range\n", (unsigned long long)skipped,
+        run_.say("%llu unit%s skipped: the q window misses %s special-q range\n", (unsigned long long)skipped,
                skipped == 1 ? "" : "s", skipped == 1 ? "its" : "their");
-        fflush(stdout);
     }
     if (interrupted && !g_stage1_interrupts.load())
         return 3; /* stopped by its caller, which says why */
@@ -564,7 +597,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         Json e = Json::object();
         e.set("units_done", Json::integer((long long)hits.units().size()));
         run_.status("stage1 interrupted", e);
-        printf("stage 1 interrupted; rerun the same command to continue\n");
+        run_.say("stage 1 interrupted; rerun the same command to continue\n");
         return 3;
     }
     return 0;
@@ -597,7 +630,7 @@ uint64_t Stage1Job::export_results()
         }
         if (same) {
             run_.status("stage1 complete", old);
-            printf("stage 1 complete: %s polynomials from %llu units in %s\n", old.at("polynomials").number_text().c_str(),
+            run_.say("stage 1 complete: %s polynomials from %llu units in %s\n", old.at("polynomials").number_text().c_str(),
                    (unsigned long long)published, ms_path.c_str());
             return (uint64_t)old.at("polynomials").as_int();
         }
@@ -634,7 +667,7 @@ uint64_t Stage1Job::export_results()
     sum.set("hits_sha256", Json::string(ms_sha.hex()));
     run_.write_atomic("stage1/summary.json", sum.dump() + "\n");
     run_.status("stage1 complete", sum);
-    printf("stage 1 complete: %llu polynomials from %llu units in %s\n", (unsigned long long)polys,
+    run_.say("stage 1 complete: %llu polynomials from %llu units in %s\n", (unsigned long long)polys,
            (unsigned long long)published, run_.path("stage1/hits.ms").c_str());
     return polys;
 }

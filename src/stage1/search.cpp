@@ -285,7 +285,8 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
 }
 
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
-                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop)
+                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop,
+                        const std::function<void(uint64_t, uint64_t, double)> &progress)
 {
     const double start = now_seconds();
     out = CoeffResult();
@@ -394,6 +395,10 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     }
     out.qroots_total = q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + q_array.size();
     q_fb.reset(special_q_min2, special_q_max2, degree, kMaxRoots);
+    const double roots_start = progress ? now_seconds() : 0.0;
+    double last_progress = roots_start;
+    if (progress)
+        progress(0, out.qroots_total, 0.0);
 
     /* the next batch, made from the queue's front (false when the queue is done) */
     bool all_q_done = false;
@@ -530,6 +535,13 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                 out.expand_failed++;
         }
         out.qroots_done += j.b.num_specialq;
+        if (progress) {
+            const double now = now_seconds();
+            if (now - last_progress >= 0.5 || out.qroots_done == out.qroots_total) {
+                progress(out.qroots_done, out.qroots_total, now - roots_start);
+                last_progress = now;
+            }
+        }
     };
     /* the stop is checked before each batch is made, but not once the queue is done:
        a coefficient whose last batch is made is finished */

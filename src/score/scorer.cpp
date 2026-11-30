@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstring>
 #include <exception>
+#include <mutex>
 
 #include <gmp.h>
 
@@ -176,6 +177,9 @@ ScoreResult score_polys(const std::vector<PolyPair> &polys, const ScoreOptions &
     std::vector<std::vector<double>> rel(n);
     std::vector<char> no_skew(n, 0);
     std::vector<std::string> error(n);
+    std::mutex progress_mutex;
+    size_t completed = 0;
+    double leading = 0;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(o.threads)
     for (size_t i = 0; i < n; i++) {
         try {
@@ -196,6 +200,13 @@ ScoreResult score_polys(const std::vector<PolyPair> &polys, const ScoreOptions &
                 band[i] = lattice_band(f, g, af, ag, s, o.L, C, &rel[i]);
         } catch (const std::exception &ex) {
             error[i] = ex.what();
+        }
+        if (o.progress) {
+            std::lock_guard<std::mutex> lock(progress_mutex);
+            const double value = lattice ? band[i] : E[i];
+            if (error[i].empty() && std::isfinite(value) && std::isfinite(E[i]) && std::isfinite(S[i]) && S[i] > 0)
+                leading = std::max(leading, value);
+            o.progress(++completed, leading);
         }
     }
     ScoreResult res;

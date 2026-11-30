@@ -6,6 +6,7 @@
  * Every polynomial the port flags is redone on the exact host path. */
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,6 +15,9 @@
 #include "sopt/sopt_batch.h"
 
 namespace ps {
+
+/* Progress within a GPU phase: completed items and the phase's work count. */
+using SoptGpuProgress = std::function<void(const char *, size_t, size_t)>;
 
 struct SoptGpuOptions {
     int dev = 0;
@@ -47,7 +51,8 @@ class SoptGpu {
      * run the exact fallbacks. A CUDA failure throws std::runtime_error: the results
      * could be partial, so the run should stop. */
     virtual void run(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
-                     std::vector<std::string> &errors, int threads, SoptBatchStats &stats) = 0;
+                     std::vector<std::string> &errors, int threads, SoptBatchStats &stats,
+                     const SoptGpuProgress &progress = {}) = 0;
     /* per-phase seconds and launch count so far */
     virtual std::string phase_summary() const = 0;
 };

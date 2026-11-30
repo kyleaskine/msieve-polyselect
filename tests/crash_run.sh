@@ -28,6 +28,7 @@ rm -rf "$work"
 mkdir -p "$work"
 run=$work/run
 log=$work/log
+run_stdout=$log
 n=16440616842746901242867675833505614423682491708885387545220837373012272209339827706733883150529230550296043682723939304928241
 stage1_args="--n $n --min-coeff 60 --max-coeff 400 --qmax 5000 --aprog 1"
 ropt_args="--workers 2 --sopt-threads 4 --score-threads 4 --params job:27,27,12,1000000 --extract 6 --resopt-effort 5
@@ -37,7 +38,7 @@ ropt_args="--workers 2 --sopt-threads 4 --score-threads 4 --params job:27,27,12,
 # polyselect run in $run, streamed, with the full arguments, then any given
 prun() {
     # shellcheck disable=SC2086
-    "$bin" run --run-dir "$run" --cpu --stream $stage1_args $ropt_args "$@" >> "$log" 2>&1
+    "$bin" run --run-dir "$run" --cpu --stream $stage1_args $ropt_args "$@" >> "$run_stdout" 2>> "$log"
 }
 # what must not depend on crashes, in directory $1: every file but logs, status and the
 # lock, and each checkpoint without its "seconds" line; $2 "no-hits-log" leaves out
@@ -66,8 +67,21 @@ e0_pairs() {
 : > "$log"
 start=$(date +%s)
 t0=$(date +%s.%N)
+run_stdout=$work/first.stdout
 if ! prun; then
     echo "crash_run: the uninterrupted run failed; see $log"
+    exit 1
+fi
+run_stdout=$log
+if ! grep -Eq 'Stage 1: a_d=[0-9]+ 100\.0%, ETA 0 s' "$log" ||
+    ! grep -q 'Stage 2 effort 0: 15/15 hits, 15 unique optimized' "$log" ||
+    ! grep -q 'Stage 2 size optimization: effort 5, 6/6 inputs' "$log" ||
+    ! grep -Eq 'Stage 3 breadth: [0-9]+/[0-9]+ searches' "$log" ||
+    ! grep -Eq 'Stage 3 depth: [0-9]+/[0-9]+ families, best screen MurphyE [0-9]' "$log" ||
+    ! grep -Eq 'Stage 3 final scoring \(validation\): [0-9]+/[0-9]+ rows, best MurphyE [0-9]' "$log" ||
+    ! grep -Eq '^breadth/s[0-9]+ done \([0-9]+/[0-9]+, [0-9]+\.[0-9]+ s\)$' "$work/first.stdout" ||
+    grep -Eq 'Stage [123] ' "$work/first.stdout"; then
+    echo "crash_run: missing stage progress or progress on stdout; see $log"
     exit 1
 fi
 run_seconds=$(echo "$t0 $(date +%s.%N)" | awk '{ printf "%.2f", $2 - $1 }')

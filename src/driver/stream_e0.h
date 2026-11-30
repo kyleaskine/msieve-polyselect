@@ -84,8 +84,9 @@ class E0Stream {
     void publish(const s1::HitLog &hits);
     /* no more units will come; waits until every unit published so far is committed, or
        until Ctrl-C (g_stage1_interrupts) stops the consumer after its current round.
-       Rethrows the consumer's failure. True if everything published was committed. */
-    bool finish();
+       Rethrows the consumer's failure. True if everything published was committed.
+       Pass false if stage 1 was interrupted and the published hit total is provisional. */
+    bool finish(bool input_complete = true);
 
     /* units committed */
     uint64_t units() const;
@@ -105,6 +106,8 @@ class E0Stream {
     bool round(); /* one round of work; false when there is none */
     bool stopping() const; /* the destructor or a second Ctrl-C asks the consumer to stop */
     void open_gpu();
+    /* Caller holds m_. The numbers describe optimized work, including a live batch. */
+    void report_progress(uint64_t records, uint64_t uniques, bool force = false);
     /* the unit's polynomials new to the run, as CADO texts (the dedupe set updated) */
     std::vector<std::string> new_polys(const s1::LogUnit &u, uint64_t &records);
     /* a block's payload (its "E" line, then its pairs) */
@@ -131,7 +134,8 @@ class E0Stream {
     mutable std::mutex m_;
     std::condition_variable cv_;
     std::vector<s1::LogUnit> published_;
-    bool final_ = false, quit_ = false;
+    uint64_t published_records_ = 0, reported_records_ = 0, reported_uniques_ = 0;
+    bool final_ = false, input_complete_ = false, quit_ = false;
     std::exception_ptr failure_;
     std::thread thread_;
 };

@@ -63,6 +63,42 @@
   - With the records' own N, every job above 200 digits is within 1 sd of its local
     line. Near 214 the line rests on only 8 records, one of them the C216's single
     polynomial.
+- **Against every polynomial, not only the bests (2026-11-28).** The user's point: a
+  polynomial a couple of sd below the records' line is probably only about half an sd
+  below the average one.
+  - `tracker_all_polys.json` holds every page of
+    `GET /api/polynomial-records?digits=N&limit=100` for 145–216: 221 polynomials, one per
+    composite that has one.
+  - `tracker_all.py` fits log10 E against each one's own log10 N, over all sizes and
+    within ±10 digits of the job, and leaves out this week's own submissions (its JOBS
+    list, and any job given on the command line).
+  - Over all sizes: 220 of degree 5, 215 after leaving out this week's own submissions;
+    −0.0619 a decade (the records' slope), residual sd
+    ×1.078. The records' line sits about 9% (1.2 sd) above that mean at C177, and most
+    sizes hold only a few polynomials.
+  - This week's jobs (`tracker_all.txt`), against the all-sizes mean:
+
+    | job | vs mean | z | percentile | local z (±10 digits) |
+    |---|---:|---:|---:|---:|
+    | AS3270 C157 | 1.025 | +0.32 | 62% | +0.64 |
+    | AS1464 C158 | 0.967 | −0.44 | 33% | −0.57 |
+    | AS1512 C173 | 1.082 | +1.05 | 87% | +0.63 |
+    | AS3408 C177 | 0.974 | −0.34 | 38% | −1.15 |
+    | AS2712 C188 | 0.935 | −0.88 | 19% | −1.34 |
+    | C192 (stdkmd) | 1.024 | +0.31 | 62% | +0.53 |
+    | C204 | 0.909 | −1.26 | 10% | −0.09 |
+    | AS2664 C178 | 1.067 | +0.86 | 81% | +0.54 |
+    | AS1464 C180 | 1.034 | +0.45 | 67% | −0.02 |
+    | AS2232 C183 | 0.976 | −0.31 | 38% | −1.01 |
+    | AS1134 C193 (local 5070) | 0.985 | −0.19 | 43% | −0.07 |
+    | AS3270 C189 | 1.009 | +0.12 | 53% | +0.03 |
+    | AS3373380 C151 (local 5070) | 0.895 | −1.46 | 8% | −1.31 |
+
+  - The first seven have a geometric mean of 0.986 of the line, all twelve (the last
+    five added 2026-11-29) 0.998, and with AS3373380's C151 thirteen 0.989: about
+    average. The C204's −1.26 is the
+    all-sizes line's, which only 31 polynomials hold up near 200 digits; the local fit puts
+    it at −0.09.
 
 **Results.**
 - **Run:** 2026-11-15, the GPU otherwise idle (after the user's msieve job ended),

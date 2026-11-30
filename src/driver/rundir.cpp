@@ -13,6 +13,7 @@
 #include <filesystem>
 
 #include "core/sha256.h"
+#include "driver/progress.h"
 
 namespace ps {
 
@@ -70,7 +71,7 @@ void crash_point(const std::string &step, const char *point)
     raise(SIGKILL);
 }
 
-RunDir::RunDir(const std::string &dir) : dir_(dir)
+RunDir::RunDir(const std::string &dir, RunProgress *progress) : dir_(dir), progress_(progress)
 {
     while (dir_.size() > 1 && dir_.back() == '/')
         dir_.pop_back();
@@ -139,6 +140,19 @@ void RunDir::status(const std::string &stage, const Json &extra)
         s.set(m.first, m.second);
     std::lock_guard<std::mutex> lock(status_mutex_);
     write_atomic("status.json", s.dump() + "\n");
+}
+
+void RunDir::say(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    if (progress_)
+        progress_->stdout_message(format, args);
+    else {
+        vprintf(format, args);
+        fflush(stdout);
+    }
+    va_end(args);
 }
 
 FILE *RunDir::open_log(const std::string &step)

@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 
 #include "sopt/sopt_port_host.h"
 
@@ -42,7 +43,7 @@ unsigned sopt_port_max_effort()
 
 void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
                     std::vector<std::string> &errors, unsigned effort, int threads,
-                    SoptBatchStats &stats, bool recover_roots)
+                    SoptBatchStats &stats, bool recover_roots, const std::function<void(size_t)> &progress)
 {
     const size_t n = raws.size();
     opts = raws;
@@ -51,6 +52,8 @@ void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &op
     const bool port_ok = effort <= sopt_port_max_effort();
     const int maxk = dev::sopt_max_cand((int)effort);
     long nc = 0, nk = 0;
+    std::mutex progress_mutex;
+    size_t processed = 0;
 #pragma omp parallel num_threads(threads) reduction(+ : nc, nk)
     {
         /* per thread: about 220 KB of scratch and one polynomial's candidate slots */
@@ -79,10 +82,16 @@ void sopt_batch_cpu(const std::vector<PolyPair> &raws, std::vector<PolyPair> &op
             }
             if (taken && P.status == dev::SOPT_OK) {
                 sopt_store(opts[i], P);
-                continue;
+            } else {
+                redo[i] = (int)(taken ? SoptRedo::flagged : SoptRedo::untaken);
+                sopt_redo_exact(opts[i], errors[i], raws[i], effort, recover_roots);
             }
-            redo[i] = (int)(taken ? SoptRedo::flagged : SoptRedo::untaken);
-            sopt_redo_exact(opts[i], errors[i], raws[i], effort, recover_roots);
+            if (progress) {
+                std::lock_guard<std::mutex> lock(progress_mutex);
+                ++processed;
+                if (processed % 32 == 0 || processed == n)
+                    progress(processed);
+            }
         }
     }
     stats.candidates += nc;

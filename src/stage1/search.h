@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -142,8 +143,11 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
    coefficient's batches, and so its hits, don't depend on the lanes (out.records' order
    may: the GPU's within a batch already does); its capacity replays do, since each lane
    grows its own buffers, but not on the run. */
+/* The optional progress callback receives completed roots, total roots, and wall
+   seconds since the total was established. It runs on the batch consumer. */
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
-                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop = nullptr);
+                        CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop = nullptr,
+                        const std::function<void(uint64_t, uint64_t, double)> &progress = {});
 
 /* stage1_audit_batch_limit: fixed progressions may need 64-bit keys with 32-bit p^2 */
 uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64);

@@ -38,11 +38,11 @@
  * each with its own GPU session; --cpu runs it and the sopt steps on the CPU. Exit
  * status 0, 1 for a problem with the run or a failed step, 2 for a GPU or I/O failure. */
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
-#include <cstdarg>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -62,6 +62,7 @@
 #include "driver/commands.h"
 #include "driver/content_seeds.h"
 #include "driver/pipeline.h"
+#include "driver/progress.h"
 #include "driver/pyformats.h"
 #include "driver/rundir.h"
 #include "driver/score_args.h"
@@ -239,7 +240,6 @@ class Pipeline {
                                        long long count) const;
     std::vector<Json> validate_finalists(const std::vector<Json> &rows);
     void export_results(size_t search_count, const std::vector<Json> &validated);
-    void say(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
     RunDir &run_;
     const Settings &S;
@@ -248,19 +248,9 @@ class Pipeline {
     const PipelineInput input_;
     Mpz n_;
     long long count_ = 0; /* polynomials ranked by the import */
-    std::mutex print_;
+    double screen_leader_ = 0.0;
     std::vector<std::unique_ptr<ropt::RoptGpu>> gpus_;
 };
-
-void Pipeline::say(const char *fmt, ...)
-{
-    std::lock_guard<std::mutex> lock(print_);
-    va_list ap;
-    va_start(ap, fmt);
-    vprintf(fmt, ap);
-    va_end(ap);
-    fflush(stdout);
-}
 
 /* existing_preprocess, and more: the import's records must exist, the e0 results and
  * their ranking must be the files they recorded, and each step must have been made
@@ -377,7 +367,7 @@ void Pipeline::resopt()
     x.dev = X.dev;
     x.slice = X.slice;
     run_sopt_step(run_, "resopt", sig, "pipeline/top_input.ms", "pipeline/resopt_output.txt",
-                  (unsigned)S.resopt_effort, x);
+                  (unsigned)S.resopt_effort, x, (size_t)std::min(S.extract, count_));
 }
 
 std::vector<Seed> Pipeline::make_seeds()
@@ -604,18 +594,34 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
         else
             pending.push_back(&j);
     }
+    RunProgress *ui = run_.progress();
+    const char *label = phase == "breadth" ? "Stage 3 breadth" :
+                        phase == "depth" ? "Stage 3 depth" :
+                        replay_phase == "depth" ? "Stage 3 Murphy (depth pools)" :
+                                                 "Stage 3 Murphy (breadth pools)";
+    const char *units = phase == "depth" ? "families" : "searches";
+    const char *screen_metric = S.lattice.empty() ? "screen MurphyE" : "screen band score";
     auto progress = [&](size_t done_count) {
         Json extra = Json::object();
         extra.set("completed", Json::integer((long long)done_count));
         extra.set("searches", Json::integer((long long)jobs.size()));
         run_.status(phase, extra);
+        if (ui) {
+            const bool complete = done_count == jobs.size();
+            if (screen_leader_ > 0)
+                ui->update(RunProgress::pipeline, label, complete, "%zu/%zu %s, best %s %.6g",
+                           done_count, jobs.size(), units, screen_metric, screen_leader_);
+            else
+                ui->update(RunProgress::pipeline, label, complete, "%zu/%zu %s", done_count, jobs.size(), units);
+        }
     };
     progress(completed);
     if (!pending.empty()) {
         const size_t workers = std::min(pending.size(), (size_t)X.workers);
+        const bool stdout_is_tty = isatty(STDOUT_FILENO);
         if (!X.cpu)
             open_gpus(workers);
-        say("%s: %zu search%s to run (%zu done before), %zu worker%s on the %s\n", phase.c_str(), pending.size(),
+        run_.say("%s: %zu search%s to run (%zu done before), %zu worker%s on the %s\n", phase.c_str(), pending.size(),
             pending.size() == 1 ? "" : "es", completed, workers, workers == 1 ? "" : "s", X.cpu ? "CPU" : "GPU");
         std::atomic<size_t> next{0};
         std::atomic<bool> stop{false};
@@ -633,8 +639,9 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
                     run_job(*pending[k], gpu, stop);
                     std::lock_guard<std::mutex> lock(m);
                     ++finished;
-                    say("%s done (%zu/%zu, %.1f s)\n", pending[k]->name.c_str(), finished, jobs.size(),
-                        wall_seconds_since(start));
+                    if (!stdout_is_tty || !ui || !ui->interactive())
+                        run_.say("%s done (%zu/%zu, %.1f s)\n", pending[k]->name.c_str(), finished, jobs.size(),
+                                 wall_seconds_since(start));
                     progress(finished);
                 } catch (const ropt::RoptCancelled &) {
                     return; /* the failure that set stop is already recorded */
@@ -657,6 +664,8 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
         if (error)
             std::rethrow_exception(error);
     }
+    if (ui)
+        ui->finish(RunProgress::pipeline);
     std::vector<Json> rows;
     for (const Seed &seed : seeds) {
         const auto blocks = read_cado_blocks(run_.path(phase + "/" + seed.search + ".poly"));
@@ -728,10 +737,20 @@ std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Jso
         sig.set("argv", a);
     }
     const std::vector<std::string> outputs = {base + ".poly", base + ".tsv", base + ".json"};
-    if (!run_.done("score_" + name, sig, outputs)) {
+    RunProgress *ui = run_.progress();
+    const char *label = name == "breadth" ? "Stage 3 breadth scoring" :
+                        name == "depth" ? "Stage 3 depth scoring" :
+                        name == "final_standard_proposals" ? "Stage 3 scoring (standard skew)" :
+                        name == "final_job_proposals" ? "Stage 3 scoring (job skew)" :
+                                                       "Stage 3 final scoring (validation)";
+    const char *metric = lattice ? "band score" : "MurphyE";
+    const bool reused = run_.done("score_" + name, sig, outputs);
+    if (!reused) {
         run_.make_dirs("scores");
         run_.status("score_" + name);
-        say("score_%s: %zu rows\n", name.c_str(), rows.size());
+        run_.say("score_%s: %zu rows\n", name.c_str(), rows.size());
+        if (ui)
+            ui->update(RunProgress::pipeline, label, true, "0/%zu rows", rows.size());
         const double start = wall_now();
         if (final)
             for (const Json &r : rows) {
@@ -751,6 +770,17 @@ std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Jso
         std::vector<char *> argv = c_argv(args);
         if (!parse_score_args((int)args.size(), argv.data(), o, unused, err))
             throw std::logic_error("score_" + name + ": " + err);
+        bool have_leader = false;
+        if (ui)
+            o.progress = [&](size_t done, double leader) {
+                if (leader > 0) {
+                    ui->update(RunProgress::pipeline, label, !have_leader, "%zu/%zu rows, best %s %.6g",
+                               done, rows.size(), metric, leader);
+                    have_leader = true;
+                } else {
+                    ui->update(RunProgress::pipeline, label, false, "%zu/%zu rows", done, rows.size());
+                }
+            };
         std::vector<PolyPair> polys;
         {
             std::ifstream in(pool_tmp);
@@ -822,9 +852,19 @@ std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Jso
             list.push(std::move(r));
         run_.write_partial(outputs[2], list.dump() + "\n");
         run_.commit("score_" + name, sig, outputs, wall_seconds_since(start));
-        say("score_%s done (%.1f s)\n", name.c_str(), wall_seconds_since(start));
+        run_.say("score_%s done (%.1f s)\n", name.c_str(), wall_seconds_since(start));
     }
-    return Json::parse(read_file(run_.path(outputs[2]))).items();
+    auto scored = Json::parse(read_file(run_.path(outputs[2]))).items();
+    if (ui && !scored.empty()) {
+        const double best = scored.front().at("score").as_double();
+        if (name == "breadth" || name == "depth")
+            screen_leader_ = std::max(screen_leader_, best);
+        ui->update(RunProgress::pipeline, label, true, "%zu/%zu rows, best %s %.6g%s",
+                   scored.size(), rows.size(), metric, best, reused ? " (reused)" : "");
+    }
+    if (ui)
+        ui->finish(RunProgress::pipeline);
+    return scored;
 }
 
 std::vector<Seed> Pipeline::leading_searches(const std::vector<Json> &rows, const std::vector<Seed> &seeds,

@@ -34,6 +34,8 @@
 
 namespace ps {
 
+class RunProgress;
+
 /* a problem with the run itself (bad settings, changed inputs, a held lock): the
  * command reports it and exits 1 */
 struct RunError : std::runtime_error {
@@ -44,7 +46,7 @@ class RunDir {
   public:
     /* opens the directory (creating it) and takes its lock; throws RunError if another
        process holds it */
-    explicit RunDir(const std::string &dir);
+    explicit RunDir(const std::string &dir, RunProgress *progress = nullptr);
     ~RunDir();
     RunDir(const RunDir &) = delete;
     RunDir &operator=(const RunDir &) = delete;
@@ -71,6 +73,8 @@ class RunDir {
     void write_partial(const std::string &rel, const std::string &content);
     /* status.json: {"stage": ..., "updated": <unix time>, ...extra}; thread-safe */
     void status(const std::string &stage, const Json &extra = Json::object());
+    RunProgress *progress() const { return progress_; }
+    void say(const char *format, ...) __attribute__((format(printf, 2, 3)));
     /* logs/<step>.log, truncated; throws std::runtime_error */
     FILE *open_log(const std::string &step);
     /* creates the directory rel (and its parents) */
@@ -78,6 +82,7 @@ class RunDir {
 
   private:
     std::string dir_;
+    RunProgress *const progress_;
     int lock_fd_ = -1;
     std::mutex status_mutex_;
 };

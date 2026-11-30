@@ -24,7 +24,8 @@ struct SoptStepExec {
  * Throws RunError if the input can't be optimized, std::runtime_error for the GPU or
  * I/O. */
 void run_sopt_step(RunDir &run, const std::string &step, const Json &sig, const std::string &input_rel,
-                   const std::string &output_rel, unsigned effort, const SoptStepExec &x);
+                   const std::string &output_rel, unsigned effort, const SoptStepExec &x,
+                   size_t total = 0);
 
 /* gpu_pipeline.index_sopt's checks over the sopt output at `path`: each pair's raw and
  * optimized polynomials pass validate_poly against n (taken from the first optimized

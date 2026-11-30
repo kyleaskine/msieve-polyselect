@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "core/sha256.h"
+#include "driver/progress.h"
 #include "driver/pyformats.h"
 #include "driver/stage1_run.h"
 #include "sopt/sopt_batch.h"
@@ -171,7 +172,29 @@ void E0Stream::publish(const s1::HitLog &hits)
         std::rethrow_exception(failure_);
     for (uint64_t i = published_.size(); i < hits.published(); i++)
         published_.push_back(hits.units().at(i));
+    published_records_ = hits.published_polys();
+    if (thread_.joinable() && published_records_)
+        report_progress(records_, uniques_);
     cv_.notify_all();
+}
+
+void E0Stream::report_progress(uint64_t records, uint64_t uniques, bool force)
+{
+    RunProgress *ui = run_.progress();
+    if (!ui || !published_records_)
+        return;
+    reported_records_ = std::max(reported_records_, records);
+    reported_uniques_ = std::max(reported_uniques_, uniques);
+    const char *label = "Stage 2 effort 0";
+    if (input_complete_)
+        ui->update(RunProgress::pipeline, label, force, "%llu/%llu hits, %llu unique optimized",
+                   (unsigned long long)reported_records_, (unsigned long long)published_records_,
+                   (unsigned long long)reported_uniques_);
+    else
+        ui->update(RunProgress::pipeline, label, force, "%llu queued, %llu/%llu published hits, %llu unique optimized",
+                   (unsigned long long)(published_records_ - reported_records_),
+                   (unsigned long long)reported_records_, (unsigned long long)published_records_,
+                   (unsigned long long)reported_uniques_);
 }
 
 bool E0Stream::stopping() const
@@ -180,11 +203,14 @@ bool E0Stream::stopping() const
     return quit_ || g_stage1_hard_stop.load();
 }
 
-bool E0Stream::finish()
+bool E0Stream::finish(bool input_complete)
 {
     {
         std::lock_guard<std::mutex> lock(m_);
         final_ = true;
+        input_complete_ = input_complete;
+        if (units_.size() < published_.size())
+            report_progress(records_, uniques_, true);
     }
     cv_.notify_all();
     if (thread_.joinable())
@@ -192,9 +218,15 @@ bool E0Stream::finish()
     else
         loop(); /* never started (--no-stream): the work happens here */
     std::lock_guard<std::mutex> lock(m_);
+    const bool complete = units_.size() == published_.size();
+    if (RunProgress *ui = run_.progress()) {
+        if (complete)
+            report_progress(records_, uniques_, true);
+        ui->finish(RunProgress::pipeline);
+    }
     if (failure_)
         std::rethrow_exception(failure_);
-    return units_.size() == published_.size();
+    return complete;
 }
 
 void E0Stream::loop()
@@ -358,6 +390,17 @@ bool E0Stream::round()
        next batch runs, as polyselect sopt's printer does; the CPU port keeps the threads
        busy itself. */
     const uint64_t first = uniques_;
+    const uint64_t preceding_records = records_;
+    uint64_t duplicate_records = 0;
+    for (const Pending &p : take)
+        duplicate_records += p.records - p.texts.size();
+    auto progress = [&](size_t done) {
+        if (run_.progress()) {
+            std::lock_guard<std::mutex> lock(m_);
+            report_progress(preceding_records + duplicate_records + done, first + done);
+        }
+    };
+    progress(0);
     std::vector<std::string> errors(raws.size()), text(raws.size());
     opts.resize(raws.size());
     auto format = [&](size_t from, size_t to) {
@@ -375,8 +418,11 @@ bool E0Stream::round()
     SoptBatchStats stats;
     double sopt_s = 0;
     if (o_.cpu) {
+        std::function<void(size_t)> on_poly;
+        if (run_.progress())
+            on_poly = progress;
         if (!raws.empty())
-            sopt_batch_cpu(raws, opts, errors, 0, o_.threads, stats);
+            sopt_batch_cpu(raws, opts, errors, 0, o_.threads, stats, true, on_poly);
         sopt_s = wall_seconds_since(start);
         if (stopping())
             return false;
@@ -397,6 +443,7 @@ bool E0Stream::round()
                 std::vector<std::string> err;
                 SoptBatchStats st;
                 gpu_->run(part, out, err, o_.threads, st);
+                progress(to);
                 join();
                 for (size_t i = 0; i < part.size(); i++) {
                     opts[from + i] = std::move(out[i]);
@@ -491,6 +538,10 @@ void E0Stream::rank(const s1::HitLog &hits)
         return;
     if (!uniques_)
         throw RunError("stage 1 published no polynomials");
+    RunProgress *ui = run_.progress();
+    if (ui)
+        ui->update(RunProgress::pipeline, "Stage 2 ranking", true, "%llu unique polynomials",
+                   (unsigned long long)uniques_);
     publish(hits);
     rebuild();
     run_.status("rank");
@@ -507,9 +558,10 @@ void E0Stream::rank(const s1::HitLog &hits)
     info.set("units", Json::integer((long long)units_.size()));
     info.set("input_count", Json::integer((long long)records_));
     run_.write_partial(outputs[1], info.dump() + "\n");
-    printf("rank: the best %zu of %llu unique polynomials from %zu units\n", pool_.size(),
-           (unsigned long long)uniques_, units_.size());
-    fflush(stdout);
+    if (ui)
+        ui->finish(RunProgress::pipeline);
+    run_.say("rank: the best %zu of %llu unique polynomials from %zu units\n", pool_.size(),
+             (unsigned long long)uniques_, units_.size());
     run_.commit("rank", sig, outputs, wall_seconds_since(start));
 }
 

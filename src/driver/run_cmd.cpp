@@ -39,6 +39,7 @@
 
 #include "driver/build_info.h"
 #include "driver/commands.h"
+#include "driver/progress.h"
 #include "driver/pipeline.h"
 #include "driver/rundir.h"
 #include "driver/stage1_run.h"
@@ -54,7 +55,8 @@ void usage(FILE *f)
             "usage: polyselect run --run-dir DIR --n N --params job:LPBR,LPBA,I,QMIN [options]\n"
             "stage 1:\n%s"
             "e0 (after stage 1 by default):\n  [--stream | --stream-cpu | --no-stream] [--stream-threads N] [--stream-slice S]\n"
-            "search and execution:\n%s",
+            "search and execution:\n%s"
+            "Progress is written to stderr. Stage 1 estimates time for the current coefficient.\n",
             kStage1Usage, kPipelineUsage);
 }
 
@@ -130,7 +132,8 @@ int cmd_run(int argc, char **argv)
     }
 
     try {
-        RunDir run(x.run_dir);
+        RunProgress progress;
+        RunDir run(x.run_dir, &progress);
         if (std::filesystem::exists(run.path("config.json")) && run_uses_stock_sopt(run))
             throw RunError("this directory uses stock sopt for import and ropt; use a new directory for polyselect run");
         try {
@@ -159,7 +162,7 @@ int cmd_run(int argc, char **argv)
                                               : std::function<void(const s1::HitLog &)>());
                 stage1_end = wall_seconds_since(start);
                 if (st == 3) {
-                    e0.finish();
+                    e0.finish(false);
                     printf("interrupted after %llu e0 units; rerun the same command to continue\n",
                            (unsigned long long)e0.units());
                     return 3;

@@ -206,7 +206,8 @@ class Gpu final : public SoptGpu {
     }
 
     void run(const std::vector<PolyPair> &raws, std::vector<PolyPair> &opts,
-             std::vector<std::string> &errors, int threads, SoptBatchStats &stats) override
+             std::vector<std::string> &errors, int threads, SoptBatchStats &stats,
+             const SoptGpuProgress &progress) override
     {
         /* the calling thread's device (polyselect run's e0 stream opens on one thread and
            runs on another) */
@@ -214,13 +215,14 @@ class Gpu final : public SoptGpu {
         opts = raws;
         errors.assign(raws.size(), std::string());
         for (size_t at = 0; at < raws.size(); at += batch_)
-            run_chunk(raws, at, std::min(raws.size(), at + batch_), opts, errors, threads, stats);
+            run_chunk(raws, at, std::min(raws.size(), at + batch_), opts, errors, threads, stats, progress);
     }
 
   private:
     /* raws[at..end), at most batch_ of them, into opts and errors */
     void run_chunk(const std::vector<PolyPair> &raws, size_t at, size_t end, std::vector<PolyPair> &opts,
-                   std::vector<std::string> &errors, int threads, SoptBatchStats &stats)
+                   std::vector<std::string> &errors, int threads, SoptBatchStats &stats,
+                   const SoptGpuProgress &progress)
     {
         const size_t n = end - at;
         std::vector<Poly> P(n);
@@ -245,7 +247,7 @@ class Gpu final : public SoptGpu {
         build_items(items, P, nullptr, -1);
         stats.candidates += (long)items.size();
         upload_items(items);
-        phase<PH_LLL>(c, (unsigned)items.size());
+        phase<PH_LLL>(c, (unsigned)items.size(), progress, "LLL candidates");
         lap(PH_LLL);
         phase<PH_DEDUPE>(c, (unsigned)n);
         CUDA_CHECK(cudaMemcpy(P.data(), polys_, n * sizeof(Poly), cudaMemcpyDeviceToHost));
@@ -255,7 +257,7 @@ class Gpu final : public SoptGpu {
         stats.kept += (long)items.size();
         lap(PH_DEDUPE);
         upload_items(items);
-        phase<PH_DESCENT>(c, (unsigned)items.size());
+        phase<PH_DESCENT>(c, (unsigned)items.size(), progress, "descent candidates");
         lap(PH_DESCENT);
         phase<PH_REDUCE>(c, (unsigned)n);
         CUDA_CHECK(cudaMemcpy(P.data(), polys_, n * sizeof(Poly), cudaMemcpyDeviceToHost));
@@ -273,7 +275,8 @@ class Gpu final : public SoptGpu {
                 stats.fallbacks.push_back({at + i, taken[i] ? SoptRedo::flagged : SoptRedo::untaken});
     }
     /* one phase over n items: relaunched until the queue is empty */
-    template <int PH> void phase(const Ctx &c, unsigned n)
+    template <int PH>
+    void phase(const Ctx &c, unsigned n, const SoptGpuProgress &progress = {}, const char *label = nullptr)
     {
         if (n == 0)
             return;
@@ -285,6 +288,8 @@ class Gpu final : public SoptGpu {
             CUDA_CHECK(cudaGetLastError());
             CUDA_CHECK(cudaMemcpy(&taken, next_, sizeof(unsigned), cudaMemcpyDeviceToHost));
             launches_++;
+            if (progress)
+                progress(label, std::min(taken, n), n);
         }
     }
     /* the candidate slots of polynomials still OK whose candidates are in state want

@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <functional>
 #include <vector>
 
 #include "core/poly.h"
@@ -42,6 +43,9 @@ struct ScoreOptions {
     LatticeModel L;
     bool useskew = false;
     int threads = 8;
+    /* Completed rows and the leading finite score so far (zero until one exists).
+       Serialized across workers. The callback must not throw. */
+    std::function<void(size_t, double)> progress;
 };
 
 /* MurphyE at skew with alpha given (murphy_search.h's murphy_at) */

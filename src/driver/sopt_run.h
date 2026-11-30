@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdio>
+#include <functional>
 #include <istream>
 
 #include "sopt/sopt_gpu.h"
@@ -26,6 +27,8 @@ struct SoptRunOptions {
        goes to the log so the output holds only the polynomial records. */
     bool header = true;
     SoptGpuOptions gpu;
+    /* Completed polynomials, and optional GPU phase and its item counts. */
+    std::function<void(size_t, const char *, size_t, size_t)> progress;
 };
 
 /* Writes the pairs to `out`, diagnostics to `log`. Returns 0 if every polynomial was
