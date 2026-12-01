@@ -12,6 +12,8 @@
 #     only --run-dir and --stream must leave the same files as an uninterrupted one:
 #     results, hits.log, e0.log, every step's outputs and the checkpoints (their timings
 #     aside). Two of them switch between streamed and not at the resume.
+#   - mid-coefficient checkpoints, torn checkpoint writes and a crash after the full
+#     coefficient commits, then resumes with the same hits, e0 stream and winner
 #   - a resume with other settings, or with a damaged e0.log, is refused; a first run
 #     refused for its stage 1 settings saves no settings; a finished run's rerun keeps
 #     stage1/hits.ms; Ctrl-C (POLYSELECT_INTERRUPT_AT) in the e0 after stage 1 exits 3
@@ -370,5 +372,88 @@ if [ "$status" -ne 1 ] || ! grep -q "e0.log: corrupt at byte" "$log"; then
     echo "crash_run: a damaged e0.log wasn't refused (status $status)"
     fail=$((fail + 1))
 fi
+
+# Keep the normal stage 1 fixture but partition the special-q roots into many
+# small batches, so the checkpoint tests can hit a particular boundary quickly.
+run=$work/partial
+partial_settings=$work/partial-settings.json
+sed 's/"entries32": [0-9]*/"entries32": 200000/; s/"entries64": [0-9]*/"entries64": 200000/' \
+    "$work/stream/stage1/settings.json" > "$partial_settings"
+prepare_partial() {
+    rm -rf "$run"
+    mkdir -p "$run/stage1"
+    cp "$partial_settings" "$run/stage1/settings.json"
+    : > "$log"
+}
+partial_run() {
+    # shellcheck disable=SC2086
+    "$bin" run --run-dir "$run" --cpu --stream $ropt_args "$@" >> "$log" 2>&1
+}
+prepare_partial
+if partial_run --checkpoint-batches 0; then
+    snapshot "$run" > "$work/partial.want"
+else
+    echo "crash_run: the uninterrupted checkpoint fixture failed; see $log"
+    exit 1
+fi
+
+for point in stage1-checkpoint:after-done stage1-checkpoint:torn stage1-checkpoint:before-done \
+             stage1-checkpoint:before-fsync stage1:after-done; do
+    trials=$((trials + 1))
+    prepare_partial
+    case $point in
+        stage1-checkpoint:after-done) unit=8 ;;
+        stage1-checkpoint:torn) unit=2 ;;
+        stage1-checkpoint:*) unit=9 ;;
+        stage1:after-done) unit=1 ;;
+    esac
+    # Unit 0's first hit is in batch 8. Check both empty and nonempty prefixes.
+    (
+        export POLYSELECT_CRASH_AT="$point" POLYSELECT_CRASH_UNIT="$unit"
+        partial_run --checkpoint-batches 1
+    )
+    status=$?
+    if [ "$status" -ne 137 ] || ! grep -q "crash injected at $point" "$log" ||
+        [ ! -s "$run/stage1/in-progress.log" ]; then
+        echo "crash_run: checkpoint crash at $point was not reached (status $status); see $log"
+        fail=$((fail + 1))
+        continue
+    fi
+    if [ "$point" != stage1:after-done ] && [ -s "$run/stage1/hits.log" ]; then
+        echo "crash_run: a checkpoint exposed an unfinished coefficient in hits.log"
+        fail=$((fail + 1))
+    fi
+    if grep -q 'checkpointed batch' "$log" || ! grep -q 'checkpointed batch' "$run/logs/stage1.log"; then
+        echo "crash_run: periodic checkpoints should be written only to stage1.log"
+        fail=$((fail + 1))
+    fi
+    : > "$log"
+    if ! partial_run --checkpoint-batches 0; then
+        echo "crash_run: checkpoint resume after $point failed; see $log"
+        fail=$((fail + 1))
+        continue
+    fi
+    case $point in
+        stage1-checkpoint:after-done) grep -q 'resumed at batch 8, .* 1 polynomial saved' "$log" ;;
+        stage1-checkpoint:torn) grep -q 'stage 1 checkpoint: dropped a torn tail' "$log" &&
+                                grep -q 'stage 1 checkpoint: dropped a torn tail' "$run/logs/stage1.log" &&
+                                grep -q 'resumed at batch 1, .* 0 polynomials saved' "$log" ;;
+        stage1-checkpoint:before-done) grep -q 'stage 1 checkpoint: dropped a torn tail' "$log" &&
+                                       grep -q 'resumed at batch 8, .* 1 polynomial saved' "$log" ;;
+        stage1-checkpoint:before-fsync) grep -q 'resumed at batch 9, .* 1 polynomial saved' "$log" ;;
+        stage1:after-done) ! grep -q 'resumed at batch' "$log" ;;
+    esac
+    if [ "$?" -ne 0 ] || [ -e "$run/stage1/in-progress.log" ]; then
+        echo "crash_run: wrong checkpoint resumed or journal still present after $point; see $log"
+        fail=$((fail + 1))
+    fi
+    if [ "$point" != stage1:after-done ] && ! grep -q 'saved replays' "$run/logs/stage1.log"; then
+        echo "crash_run: replay counts from the saved prefix were missing after $point"
+        fail=$((fail + 1))
+    fi
+    snapshot "$run" > "$work/partial.have"
+    same "checkpoint resume after $point" "$work/partial.want" "$work/partial.have"
+done
+
 echo "crash_run: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
 [ "$fail" -eq 0 ]

@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <numeric>
@@ -21,11 +22,14 @@
 
 #include "check.h"
 #include "core/mpz.h"
+#include "core/sha256.h"
+#include "driver/framelog.h"
+#include "driver/rundir.h"
 #include "stage1/coeff.h"
 #include "stage1/factory.h"
 #include "stage1/ffroots.h"
-#include "driver/framelog.h"
 #include "stage1/hitlog.h"
+#include "stage1/partial.h"
 #include "stage1/prime_sieve.h"
 #include "stage1/search.h"
 
@@ -213,6 +217,68 @@ long file_size(const std::string &path)
     const long n = ftell(f);
     fclose(f);
     return n;
+}
+
+void check_partial_checkpoint()
+{
+    const std::string dir = OUT + "/test_stage1_partial";
+    const std::string path = dir + "/in-progress.log";
+    std::filesystem::create_directories(dir);
+    unlink(path.c_str());
+    CoeffResult result;
+    result.special_q_min = 1;
+    result.special_q_max = 100;
+    result.p_min = 100;
+    result.p_max = 500;
+    result.valid = 1;
+    result.records.push_back(rec(1));
+    result.engine.bucket_grows = 2;
+    result.engine.candidate_grows = 3;
+    result.engine.found_grows = 5;
+    result.engine.hash_caps = 7;
+    result.engine.hash_cuts = 11;
+    {
+        PartialCoeff journal(dir, "original");
+        journal.save(0, {2, 21, 100, 77, 1}, result);
+        ++result.engine.bucket_grows;
+        journal.save(0, {3, 30, 100, 81, 0}, result); /* interval without a new polynomial */
+    }
+    const auto rejects = [&](const char *identity, const char *reason) {
+        const long bytes = file_size(path);
+        PartialCoeff journal(dir, identity);
+        CHECK(journal.saved() && journal.unit() == 0);
+        bool rejected = false;
+        try {
+            journal.check_compatible();
+        } catch (const RunError &e) {
+            const std::string message = e.what();
+            rejected = message.find(path) != std::string::npos && message.find(reason) != std::string::npos &&
+                       message.find("move the file aside") != std::string::npos;
+        }
+        CHECK(rejected && file_size(path) == bytes);
+    };
+    rejects("another-build", "different stage 1 settings or build");
+    {
+        PartialCoeff journal(dir, "original");
+        CHECK(journal.unit() == 0 && journal.position().batches == 3 && journal.records() == 1);
+        const CoeffResult restored = journal.read();
+        CHECK(restored.special_q_min == 1 && restored.special_q_max == 100 && restored.p_min == 100 &&
+              restored.p_max == 500 && restored.records == result.records);
+        CHECK(restored.engine.bucket_grows == 3 && restored.engine.candidate_grows == 3 &&
+              restored.engine.found_grows == 5 && restored.engine.hash_caps == 7 && restored.engine.hash_cuts == 11);
+        journal.discard();
+    }
+    {
+        FramedLog log(path, [](const LogFrame &) { return false; });
+        const std::string payload = "P1 0 original 1 10 100 11 0 0\n0 0 0 0 0 0 0 0\n";
+        log.commit('P', payload, 'C', "C " + sha256_hex(payload) + "\n", [](const char *) {});
+    }
+    rejects("original", "original executable");
+    {
+        PartialCoeff journal(dir, "original");
+        journal.discard(); /* a stale P1 journal can be cleared once the unit is committed */
+    }
+    CHECK(!std::filesystem::exists(path));
 }
 
 void check_hitlog()
@@ -419,12 +485,22 @@ void check_specialq_above_2_32()
         const uint64_t whi = wlo + 400000;
         const uint64_t want = f.count(wlo, whi, c.degree, kMaxRoots);
         uint64_t pairs = 0, qs = 0, wide_roots = 0;
+        uint64_t saved_q = 0, next_q = 0;
+        std::vector<u128> saved_roots, next_roots;
         bool bad = false;
         Mpz qq, v, m0, t;
         f.reset(wlo, whi, c.degree, kMaxRoots);
         while (f.next(c, [&](uint64_t q, uint32_t num_roots, const u128 *roots) {
             qs++;
             pairs += num_roots;
+            if (qs == 15) {
+                saved_q = q;
+                saved_roots.assign(roots, roots + num_roots);
+            }
+            if (qs == 16) {
+                next_q = q;
+                next_roots.assign(roots, roots + num_roots);
+            }
             if (q < wlo || q > whi || num_roots < c.degree || num_roots > kMaxRoots)
                 bad = true;
             mpz_set_ui(qq.get(), q);
@@ -449,6 +525,13 @@ void check_specialq_above_2_32()
         }) != kSearchDone) {
         }
         CHECK(!bad && pairs == want && qs > 100);
+        f.reset(wlo, whi, c.degree, kMaxRoots);
+        CHECK(f.restore_after(c, saved_q, [&](uint64_t q, uint32_t count, const u128 *roots) {
+            CHECK(q == saved_q && std::vector<u128>(roots, roots + count) == saved_roots);
+        }));
+        CHECK(f.next(c, [&](uint64_t q, uint32_t count, const u128 *roots) {
+            CHECK(q == next_q && std::vector<u128>(roots, roots + count) == next_roots);
+        }) == next_q);
         if (wlo != lo)
             CHECK(wide_roots > pairs / 2);
         printf("special-q above 2^32: C194 a_d 60060, q %llu..%llu: %llu q, %llu roots (%llu past 64 bits)%s\n",
@@ -825,6 +908,74 @@ void check_host_lanes()
     printf("lanes: the host reference on 3 lanes equals 1 lane (%llu batches, %zu polynomials; batch i on lane "
            "i mod 3); a lane's failure and a stop come back\n",
            (unsigned long long)r1.batches, r1.records.size());
+
+    /* A hard stop saves the last checked batch even before the next interval. */
+    stop = false;
+    SearchCheckpoint forced;
+    forced.interval = r1.batches + 1;
+    unsigned saves = 0;
+    forced.save = [&](const SearchPosition &p, const CoeffResult &r) {
+        ++saves;
+        CHECK(p.batches == 5 && p.roots == r.qroots_done);
+    };
+    TestBackend stopping_between(1, 0, 5, &stop);
+    CHECK(!search_coefficient(n, c, stopping_between, o, rm, nullptr, &stop, {}, &forced));
+    CHECK(saves == 1 && rm.batches == 5);
+
+    /* Stop at a split special-q so the next batch needs roots from the
+       saved q. Resume on the same lanes, leaving its durable prefix alone. */
+    stop = false;
+    SearchCheckpoint resumed, writing;
+    writing.interval = 1;
+    writing.save = [&](const SearchPosition &p, const CoeffResult &r) {
+        if (p.remaining && p.batches + 6 < r1.batches) {
+            resumed.position = p;
+            resumed.saved = r;
+            stop = true;
+        }
+    };
+    CoeffResult interrupted;
+    CHECK(!search_coefficient(n, c, *three, o, interrupted, nullptr, &stop, {}, &writing));
+    const auto saved = resumed.position;
+    CHECK(saved.batches && saved.remaining && interrupted.batches == saved.batches);
+    const auto rejects = [&](SearchCheckpoint invalid, const char *reason) {
+        TestBackend refused(1, 0, 0, nullptr);
+        CoeffResult unused;
+        bool rejected = false;
+        try {
+            search_coefficient(n, c, refused, o, unused, nullptr, nullptr, {}, &invalid);
+        } catch (const RunError &e) {
+            const std::string message = e.what();
+            rejected = message.find("stage1/in-progress.log") != std::string::npos &&
+                       message.find(reason) != std::string::npos && message.find("move the file aside") != std::string::npos;
+        }
+        CHECK(rejected && refused.calls() == 0);
+    };
+    SearchCheckpoint wrong = resumed;
+    ++wrong.saved.p_max;
+    rejects(wrong, "progression ranges");
+    wrong = resumed;
+    ++wrong.saved.special_q_max;
+    rejects(wrong, "special-q or progression ranges");
+    wrong = resumed;
+    ++wrong.position.total;
+    rejects(wrong, "root count");
+
+    TestBackend suffix(3, 0, 0, nullptr);
+    CoeffResult after;
+    CHECK(search_coefficient(n, c, suffix, o, after, nullptr, nullptr, {}, &resumed));
+    CHECK(after.records == r1.records && after.batches == r1.batches && after.qroots_done == r1.qroots_done &&
+          after.found == r1.found && after.valid == r1.valid);
+    CHECK((uint64_t)suffix.calls() == after.batches - saved.batches);
+    for (unsigned lane = 0; lane < 3; ++lane) {
+        std::vector<TestBackend::Q> want;
+        for (size_t i = saved.batches; i < made.size(); ++i)
+            if (i % 3 == lane)
+                want.push_back(made[i]);
+        CHECK(suffix.seen()[lane] == want);
+    }
+    printf("checkpoint: batch %llu split special-q %llu; resumed exactly %d remaining batches on 3 lanes\n",
+           (unsigned long long)saved.batches, (unsigned long long)saved.q, suffix.calls());
 }
 
 } // namespace
@@ -843,6 +994,7 @@ int main(int, char **argv)
     check_wide_transforms();
     check_ad_sequence();
     check_hitlog();
+    check_partial_checkpoint();
     check_host_search();
     check_no_q_bound();
     check_host_backend_reuse();

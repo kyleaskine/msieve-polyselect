@@ -4,14 +4,16 @@
  *   polyselect stage1 --run-dir DIR [--policy P] [--n N] [--min-coeff A] [--max-coeff B]
  *                     [--coeff-mult M | --coeff-list FILE] [--num-polys K]
  *                     [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N]
- *                     [--cpu-reference] [--allow-other-build]
+ *                     [--checkpoint-batches N] [--cpu-reference] [--allow-other-build]
  *
  * The work unit is one leading coefficient a_d; the run's sequence of them is fixed by
  * its settings (stage1/settings.json, written by the first run; a rerun resumes and
  * must not change them): msieve's a_d sieve over [min, max] with its multiplier (60
  * from 121 to 200 digits), or the coefficients of a list file in its order. Each
  * finished unit goes into stage1/hits.log (src/stage1/hitlog.h) as one fsynced block.
- * A rerun continues with the units the log doesn't have. --num-polys K stops at the
+ * A rerun continues with the units the log doesn't have, including any saved prefix
+ * of the next unit (stage1/in-progress.log). --checkpoint-batches controls how
+ * often that prefix is saved. --num-polys K stops at the
  * first unit at which the published total reaches K, and later units are never
  * published. Like msieve's num_polys= it ends the search at a target count, but it
  * counts the polynomials written (msieve counts valid collisions, including those
@@ -33,10 +35,11 @@
  * slow). --policy names the ordering policy of a run directory this starts (stage 1
  * itself doesn't depend on it; polyselect import then ranks by it).
  *
- * Ctrl-C once: finish the coefficient in progress, then stop; twice: stop at the next
- * batch (that coefficient is redone on the rerun). Exit status 0 when the sequence is
- * done, 3 when interrupted (rerun to continue), 1 for a problem with the input or the
- * run, 2 for a GPU or I/O failure. */
+ * Ctrl-C once finishes the coefficient in progress. Twice stops at the next batch
+ * and saves the checked prefix if checkpoint writes are enabled. With writes
+ * disabled, a rerun can use only a previously saved prefix. Exit status 0 when the
+ * sequence is done, 3 when interrupted (rerun to continue), 1 for a problem with the
+ * input or the run, 2 for a GPU or I/O failure. */
 #include <signal.h>
 #include <sys/stat.h>
 
@@ -62,6 +65,7 @@
 #include "driver/stage1_run.h"
 #include "stage1/coeff.h"
 #include "stage1/hitlog.h"
+#include "stage1/partial.h"
 #include "stage1/search.h"
 #include "stage1/stage1_gpu.h"
 
@@ -76,7 +80,7 @@ const long long kStage1QLimit = 1LL << 62;
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
     "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
-    "  [--gpu-wait poll|block]\n";
+    "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n";
 
 namespace {
 
@@ -265,6 +269,8 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         ok = num(a.coeff_mult);
     else if (s == "--num-polys" && has)
         ok = num(a.num_polys);
+    else if (s == "--checkpoint-batches" && has)
+        ok = num(a.checkpoint_batches);
     else if (s == "--qmin" && has)
         ok = num(a.qmin) && a.qmin >= 1 && a.qmin <= kStage1QLimit;
     else if (s == "--qmax" && has)
@@ -349,6 +355,7 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
         ads_ = unit_sequence(settings, n_); /* refuses an empty sequence before it is fixed */
         new_settings_ = settings.dump() + "\n";
     }
+    checkpoint_identity_ = sha256_hex(settings.dump() + "\n" + source_hash());
     target_ = (uint64_t)settings.at("num_polys").as_int();
     so_.stage1_norm = norm_;
     const Json &audit = settings.at("audit");
@@ -437,6 +444,35 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         }
     };
     decide_stop();
+    s1::PartialCoeff partial(run_.path("stage1"), checkpoint_identity_);
+    if (partial.truncated()) {
+        const auto bytes = (unsigned long long)partial.truncated();
+        fprintf(log_.get(), "stage 1 checkpoint: dropped a torn tail of %llu bytes\n", bytes);
+        fflush(log_.get());
+        run_.say("stage 1 checkpoint: dropped a torn tail of %llu bytes\n", bytes);
+    }
+    if (partial.saved()) {
+        const uint64_t unit = partial.unit();
+        if (unit >= ads_.size())
+            throw RunError("stage1/in-progress.log: checkpoint unit is outside this run's sequence; move the file "
+                           "aside to restart the coefficient");
+        if (hits.units().count(unit) || (hits.stopped() && unit > hits.stop_idx()))
+            partial.discard();
+        else
+            partial.check_compatible();
+    }
+    auto add_checkpoint = [&](Json &e) {
+        if (partial.saved()) {
+            const auto &pos = partial.position();
+            Json p = Json::object();
+            p.set("unit", Json::integer((long long)partial.unit()));
+            p.set("batches", Json::integer((long long)pos.batches));
+            p.set("roots", Json::integer((long long)pos.roots));
+            p.set("total_roots", Json::integer((long long)pos.total));
+            p.set("hits", Json::integer((long long)partial.records()));
+            e.set("checkpoint", p);
+        }
+    };
     if (on_publish)
         on_publish(hits);
 
@@ -448,6 +484,14 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             todo.push_back(i);
     if (a_.test_reverse > 1)
         std::reverse(todo.begin(), todo.begin() + std::min<size_t>(todo.size(), (size_t)a_.test_reverse));
+    if (partial.saved()) {
+        const auto saved = std::find(todo.begin(), todo.end(), partial.unit());
+        if (saved == todo.end())
+            throw std::logic_error("stage 1: saved coefficient is not pending");
+        std::rotate(todo.begin(), saved, saved + 1);
+    } else if (todo.empty()) {
+        partial.discard();
+    }
 
     std::unique_ptr<s1::CollisionBackend> backend;
     if (!todo.empty()) {
@@ -499,16 +543,46 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             interrupted = true;
             break;
         }
-        run_.status("stage1", [&] {
+        auto report_status = [&] {
             Json e = Json::object();
             e.set("a_d", Json::string(ads_[idx]));
             e.set("unit", Json::integer((long long)idx));
             e.set("units", Json::integer((long long)ads_.size()));
-            return e;
-        }());
+            add_checkpoint(e);
+            run_.status("stage1", e);
+        };
+        report_status();
         RunProgress *ui = run_.progress();
         std::function<void(uint64_t, uint64_t, double)> report;
         const std::string &ad = ads_[idx];
+        s1::SearchCheckpoint checkpoint;
+        if (partial.saved()) {
+            checkpoint.position = partial.position();
+            checkpoint.saved = partial.read();
+            const auto p = checkpoint.position;
+            const auto replays = checkpoint.saved.engine;
+            const auto count = (unsigned long long)partial.records();
+            checkpoint.on_resume = [&, p, replays, count] {
+                run_.say("[%s] coeff %s: resumed at batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
+                         time_stamp().c_str(), ad.c_str(), (unsigned long long)p.batches, (unsigned long long)p.roots,
+                         (unsigned long long)p.total, count, count == 1 ? "polynomial" : "polynomials");
+                fprintf(log_.get(), "coeff %s: restored batch %llu; saved replays (bucket/candidate/found) %u/%u/%u, "
+                                    "hash caps/cuts %u/%u; timing and non-replay engine counters cover this invocation\n",
+                        ad.c_str(), (unsigned long long)p.batches, replays.bucket_grows, replays.candidate_grows,
+                        replays.found_grows, replays.hash_caps, replays.hash_cuts);
+                fflush(log_.get());
+            };
+        }
+        checkpoint.interval = (uint64_t)a_.checkpoint_batches;
+        checkpoint.save = [&](const s1::SearchPosition &p, const s1::CoeffResult &res) {
+            partial.save(idx, p, res);
+            const auto count = (unsigned long long)partial.records();
+            fprintf(log_.get(), "[%s] coeff %s: checkpointed batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
+                    time_stamp().c_str(), ad.c_str(), (unsigned long long)p.batches, (unsigned long long)p.roots,
+                    (unsigned long long)p.total, count, count == 1 ? "polynomial" : "polynomials");
+            fflush(log_.get());
+            report_status();
+        };
         if (ui) {
             ui->update(RunProgress::stage1, "Stage 1", true, "a_d=%s, preparing special-q roots", ad.c_str());
             report = [&](uint64_t done, uint64_t total, double seconds) {
@@ -516,12 +590,13 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                     return;
                 const bool complete = done >= total;
                 const double percent = complete ? 100.0 : std::min(99.9, 100.0 * done / total);
-                if (done == 0 || (seconds < 0.5 && !complete)) {
+                const uint64_t restored = checkpoint.position.roots;
+                if (!complete && (done <= restored || seconds < 0.5)) {
                     ui->update(RunProgress::stage1, "Stage 1", false, "a_d=%s %.1f%%, estimating ETA",
                                ad.c_str(), percent);
                     return;
                 }
-                double eta = complete ? 0.0 : seconds * (total - done) / done;
+                double eta = complete ? 0.0 : seconds * (total - done) / (done - restored);
                 const char *unit = "s";
                 int precision = 0;
                 /* Promote a rounded 60 s or 60 min to the next unit. */
@@ -544,15 +619,17 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         s1::CoeffResult res;
         fprintf(log_.get(), "[%s] ", time_stamp().c_str());
         const bool completed = s1::search_coefficient(n_, c, *backend, so_, res, log_.get(),
-                                                       &g_stage1_hard_stop, report);
+                                                       &g_stage1_hard_stop, report, &checkpoint);
         if (ui)
             ui->finish(RunProgress::stage1);
         if (!completed) {
-            fprintf(log_.get(), "coeff %s: stopped; it is redone on the rerun\n", ads_[idx].c_str());
+            fprintf(log_.get(), "coeff %s: stopped at batch %llu; durable batch %llu\n", ad.c_str(),
+                    (unsigned long long)res.batches, (unsigned long long)partial.position().batches);
             interrupted = true;
             break;
         }
         hits.commit_unit(idx, ads_[idx], res.records);
+        partial.discard();
         if (res.skipped) {
             const s1::CoeffRanges r = s1::coefficient_ranges(c, so_);
             run_.say("[%s] coeff %s: skipped: the q window %llu - %llu misses its special-q range (1 - %llu, or to the "
@@ -596,7 +673,11 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
     if (interrupted) {
         Json e = Json::object();
         e.set("units_done", Json::integer((long long)hits.units().size()));
+        add_checkpoint(e);
         run_.status("stage1 interrupted", e);
+        if (partial.saved())
+            run_.say("stage 1 checkpoint: last durable batch %llu at a_d %s\n",
+                     (unsigned long long)partial.position().batches, ads_[partial.unit()].c_str());
         run_.say("stage 1 interrupted; rerun the same command to continue\n");
         return 3;
     }

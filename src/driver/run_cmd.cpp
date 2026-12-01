@@ -28,8 +28,9 @@
  * Each is resumable: rerun the same command (or just --run-dir) after a crash or Ctrl-C.
  * --cpu runs everything on the CPU, stage 1 on its exact host reference (for tests;
  * slow). Ctrl-C during stage 1, the e0 or rank: once, finish the coefficient and the e0
- * round in progress, then stop; twice, stop at once. (In root optimization it ends the
- * process, as in polyselect ropt; a rerun resumes from the last step.) Exit status 0
+ * round in progress, then stop; twice, stop stage 1 at a batch boundary and save the
+ * checked prefix if checkpoint writes are enabled. (In root optimization it ends
+ * the process, as in polyselect ropt; a rerun resumes from the last step.) Exit status 0
  * with best.poly written, 3 interrupted, 1 a problem with the run, 2 the GPU or I/O. */
 #include <cstdio>
 #include <cstdlib>

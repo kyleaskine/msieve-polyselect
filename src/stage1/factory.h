@@ -43,6 +43,10 @@ class AprogFactory {
     uint64_t count(uint64_t p_min, uint64_t p_max, uint32_t num_roots_min, uint32_t num_roots_max);
     /* sieve_fb_next: the next p, its roots handed to callback; kSearchDone at the end */
     uint64_t next(const Coeff &c, const RootCallback &callback);
+    /* Restore a reset smooth-only factory immediately after it emitted p.
+       If requested, regenerate p's roots in their original order. Returns false
+       if this factory cannot have emitted p. */
+    bool restore_after(const Coeff &c, uint64_t p, const RootCallback &callback);
 
   private:
     static const uint32_t kMaxFactors = 7, kMaxPowers = 4;

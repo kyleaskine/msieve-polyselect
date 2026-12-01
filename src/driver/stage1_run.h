@@ -23,6 +23,7 @@ struct Stage1Args {
     std::string n, min_coeff, max_coeff, coeff_list, stage1_norm;
     long long num_polys = -1;
     long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
+    long long checkpoint_batches = 4096; /* 0 disables writes, existing work can still resume */
     int dev = 0;
     unsigned lanes = 0;  /* batches in flight (STANDALONE_PLAN.md, M7); 0: the GPU's default
                             (Stage1GpuOptions::lanes), one for the CPU reference */
@@ -40,8 +41,9 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
 extern const char *const kStage1Usage;
 
 /* Ctrl-C, while a Stage1Interrupts is in scope: the first finishes the coefficient in
- * progress, the second stops at the next batch. polyselect run's e0 stream reads them
- * too, and sets the hard stop itself when it fails, so stage 1 doesn't carry on. */
+ * progress, the second stops at the next batch and saves it if writes are enabled.
+ * polyselect run's e0 stream reads them too, and sets the hard stop itself when it
+ * fails, so stage 1 doesn't carry on. */
 extern std::atomic<int> g_stage1_interrupts;
 extern std::atomic<bool> g_stage1_hard_stop;
 
@@ -101,6 +103,7 @@ class Stage1Job {
     double norm_ = 0;
     std::vector<std::string> ads_;
     std::string new_settings_; /* a new run's settings.json, written by open() */
+    std::string checkpoint_identity_; /* stage 1 settings and the current build */
     uint64_t target_ = 0;
     s1::SearchOptions so_;
     std::unique_ptr<FILE, int (*)(FILE *)> log_{nullptr, fclose};

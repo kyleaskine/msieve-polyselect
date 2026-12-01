@@ -311,4 +311,44 @@ uint64_t AprogFactory::next(const Coeff &c, const RootCallback &callback)
     }
 }
 
+bool AprogFactory::restore_after(const Coeff &c, uint64_t p, const RootCallback &callback)
+{
+    if (!fb_only_ || !(avail_algos_ & kAlgoEnum) || p <= 1 || p < p_min_ || p > p_max_)
+        return false;
+
+    /* next_enum's stack lists a product's distinct factors largest first.
+       Immediately after emitting it, the next stack slot starts at factor 0. */
+    Enum e{};
+    e.curr_prod[0] = 1;
+    e.curr_num_roots[0] = 1;
+    uint64_t left = p;
+    for (size_t i = num_aprogs_; i && left > 1;) {
+        const Aprog &a = aprogs_[--i];
+        if (left % a.p)
+            continue;
+        unsigned exponent = 0;
+        do {
+            left /= a.p;
+            ++exponent;
+        } while (left % a.p == 0);
+        const unsigned slot = e.num_factors;
+        if (slot == kMaxFactors || exponent > a.max_power)
+            return false;
+        e.curr_factor[slot] = (uint32_t)i;
+        e.curr_power[slot] = exponent - 1;
+        e.curr_prod[slot + 1] = e.curr_prod[slot] * a.powers[exponent - 1].power;
+        e.curr_num_roots[slot + 1] = e.curr_num_roots[slot] * a.num_roots;
+        ++e.num_factors;
+    }
+    if (left != 1 || e.curr_num_roots[e.num_factors] < num_roots_min_)
+        return false;
+    p_enum_ = e;
+    if (callback) {
+        const uint32_t roots = enum_roots();
+        lift_roots(c, p, roots);
+        callback(p, roots, roots_);
+    }
+    return true;
+}
+
 }} // namespace ps::s1

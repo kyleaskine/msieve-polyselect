@@ -122,6 +122,21 @@ struct CoeffResult {
     double seconds = 0;
 };
 
+/* A batch boundary in the special-q stream. Only the suffix of the last
+   emitted q can still be queued. The factory reconstructs the suffix and
+   enumeration stack from that q on resume. */
+struct SearchPosition {
+    uint64_t batches = 0, roots = 0, total = 0, q = 0, remaining = 0;
+};
+
+struct SearchCheckpoint {
+    SearchPosition position;
+    CoeffResult saved; /* consumed by search_coefficient on entry */
+    uint64_t interval = 0; /* batches between writes; 0 disables writes */
+    std::function<void(const SearchPosition &, const CoeffResult &)> save;
+    std::function<void()> on_resume; /* called after validating the saved position */
+};
+
 /* a coefficient's search ranges: special-q in [1, special_q_max] (cut to [q_lo, q_hi]
    by the audit window; empty if q_lo > q_hi), progressions p in [p_min, p_max].
    special_q_max is msieve's: the size formula's, at most MAX_SPECIAL_Q = 2^32 - 1.
@@ -147,7 +162,8 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
    seconds since the total was established. It runs on the batch consumer. */
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
                         CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop = nullptr,
-                        const std::function<void(uint64_t, uint64_t, double)> &progress = {});
+                        const std::function<void(uint64_t, uint64_t, double)> &progress = {},
+                        SearchCheckpoint *checkpoint = nullptr);
 
 /* stage1_audit_batch_limit: fixed progressions may need 64-bit keys with 32-bit p^2 */
 uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64);

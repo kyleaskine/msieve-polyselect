@@ -29,6 +29,12 @@ double now_seconds()
     return wall_now();
 }
 
+[[noreturn]] void unusable_checkpoint(const char *reason)
+{
+    throw RunError(std::string("stage1/in-progress.log: ") + reason +
+                   "; move the file aside to restart the coefficient");
+}
+
 /* ---- the exact host reference --------------------------------------------------- */
 
 class HostBackend : public CollisionBackend {
@@ -149,6 +155,7 @@ struct Job {
     std::vector<SpecialQ> q;
     std::vector<SpecialQHi> q_hi; /* empty unless the batch has high words */
     Batch b;
+    uint64_t last_q = 0, remaining_roots = 0; /* producer's cursor after this batch */
     std::vector<Found> found;
     BatchStats stats;
     std::exception_ptr error;
@@ -286,10 +293,12 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
 
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
                         CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop,
-                        const std::function<void(uint64_t, uint64_t, double)> &progress)
+                        const std::function<void(uint64_t, uint64_t, double)> &progress,
+                        SearchCheckpoint *checkpoint)
 {
     const double start = now_seconds();
-    out = CoeffResult();
+    const SearchPosition resumed = checkpoint ? checkpoint->position : SearchPosition();
+    out = checkpoint ? std::move(checkpoint->saved) : CoeffResult();
     const unsigned degree = c.degree;
 
     const CoeffRanges r = coefficient_ranges(c, o);
@@ -297,11 +306,16 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     const uint64_t special_q_max = r.special_q_max;
     const uint32_t p_min = r.p_min, p_max = r.p_max;
     const uint64_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
+    if (resumed.batches && (out.special_q_min != special_q_min2 || out.special_q_max != special_q_max2 ||
+                           out.p_min != p_min || out.p_max != p_max))
+        unusable_checkpoint("the saved special-q or progression ranges differ from the current coefficient");
     out.special_q_min = special_q_min2;
     out.special_q_max = special_q_max2;
     out.p_min = p_min;
     out.p_max = p_max;
     if (special_q_min2 > special_q_max2) {
+        if (resumed.batches)
+            unusable_checkpoint("the special-q range is empty");
         if (logfile)
             fprintf(logfile,
                     "coeff %s: the q window misses this coefficient's special-q range (1 - %llu, or to the "
@@ -320,6 +334,11 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     const uint64_t q_fb_top = o.q_bound ? special_q_max : std::max(special_q_max, special_q_max2);
     const uint32_t special_q_fb_max = q_fb_top < 200000 ? (uint32_t)q_fb_top : 200000;
     q_fb.init(c, 2, special_q_fb_max, 1, degree, true);
+    const auto count_roots = [&] {
+        return q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + (special_q_min2 == 1);
+    };
+    if (resumed.batches && resumed.total != count_roots())
+        unusable_checkpoint("the saved special-q root count differs from the current coefficient");
     p_fb.init(c, 100, 5000, 1, degree, false);
     if (logfile) {
         fprintf(logfile, "coeff %s norm %.2e specialq %llu - %llu other %u - %u\n", c.high_coeff.str().c_str(),
@@ -363,11 +382,12 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         num_entries += num_p * g.num_roots;
     }
     if (active.empty()) {
+        if (resumed.batches)
+            unusable_checkpoint("the coefficient has no active progressions");
         out.empty_p = true;
         out.seconds = now_seconds() - start;
         return true;
     }
-    backend.begin_coefficient(active, pp_is_64, num_entries);
 
     uint32_t unused_bits = 1;
     while (!(p_max & (1u << (31 - unused_bits))))
@@ -381,7 +401,9 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
        only when the window passes 2^32 - 1 */
     const bool keep_hi = special_q_max2 > kMaxSpecialQ;
     std::vector<SpecialQHi> q_hi_array;
+    uint64_t last_q = resumed.q;
     auto store_specialq = [&](uint64_t q, uint32_t num_roots, const u128 *roots) {
+        last_q = q;
         const u128 q2 = (u128)q * q;
         for (uint32_t i = 0; i < num_roots; i++) {
             q_array.push_back(SpecialQ{q, (uint64_t)q2, (uint64_t)roots[i]});
@@ -389,19 +411,48 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                 q_hi_array.push_back(SpecialQHi{(uint64_t)(q2 >> 64), (uint64_t)(roots[i] >> 64)});
         }
     };
-    if (special_q_min2 == 1) {
-        const u128 trivial = 0;
-        store_specialq(1, 1, &trivial);
+    if (resumed.batches) {
+        if (!resumed.roots || resumed.roots > resumed.total || resumed.batches > resumed.roots ||
+            resumed.q < special_q_min2 || resumed.q > special_q_max2 ||
+            resumed.remaining > resumed.total - resumed.roots)
+            unusable_checkpoint("invalid saved batch position");
+        out.batches = resumed.batches;
+        out.qroots_done = resumed.roots;
+        out.qroots_total = resumed.total;
+        /* count_roots reset the factory to this window. */
+        if (resumed.q == 1) {
+            if (resumed.remaining)
+                unusable_checkpoint("extra roots for special-q 1");
+        } else {
+            RootCallback suffix;
+            if (resumed.remaining) {
+                suffix = [&](uint64_t q, uint32_t nroots, const u128 *roots) {
+                    if (resumed.remaining >= nroots)
+                        unusable_checkpoint("invalid special-q root suffix");
+                    const auto nleft = (uint32_t)resumed.remaining;
+                    store_specialq(q, nleft, roots + nroots - nleft);
+                };
+            }
+            if (!q_fb.restore_after(c, resumed.q, suffix))
+                unusable_checkpoint("invalid saved smooth special-q");
+        }
+    } else {
+        if (special_q_min2 == 1) {
+            const u128 trivial = 0;
+            store_specialq(1, 1, &trivial);
+        }
+        out.qroots_total = count_roots();
     }
-    out.qroots_total = q_fb.count(special_q_min2, special_q_max2, degree, kMaxRoots) + q_array.size();
-    q_fb.reset(special_q_min2, special_q_max2, degree, kMaxRoots);
+    backend.begin_coefficient(active, pp_is_64, num_entries);
+    if (resumed.batches && checkpoint->on_resume)
+        checkpoint->on_resume();
     const double roots_start = progress ? now_seconds() : 0.0;
     double last_progress = roots_start;
     if (progress)
-        progress(0, out.qroots_total, 0.0);
+        progress(out.qroots_done, out.qroots_total, 0.0);
 
     /* the next batch, made from the queue's front (false when the queue is done) */
-    bool all_q_done = false;
+    bool all_q_done = resumed.batches && resumed.roots == resumed.total;
     auto make_batch = [&](Job &j) -> bool {
         for (;;) {
             if (all_q_done && q_array.empty())
@@ -459,6 +510,8 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                 j.q_hi.clear();
             if (keep_hi)
                 q_hi_array.erase(q_hi_array.begin(), q_hi_array.begin() + batch_size);
+            j.last_q = last_q;
+            j.remaining_roots = q_array.size();
             Batch &b = j.b;
             b = Batch();
             b.q = j.q.data();
@@ -479,6 +532,16 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             j.error = nullptr;
             j.done = false;
             return true;
+        }
+    };
+
+    SearchPosition checked = resumed;
+    uint64_t saved_batch = resumed.batches;
+    const bool save_batches = checkpoint && checkpoint->interval && checkpoint->save;
+    auto save_checked = [&] {
+        if (save_batches && checked.batches > saved_batch) {
+            checkpoint->save(checked, out);
+            saved_batch = checked.batches;
         }
     };
 
@@ -535,6 +598,11 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
                 out.expand_failed++;
         }
         out.qroots_done += j.b.num_specialq;
+        if (save_batches) {
+            checked = {out.batches, out.qroots_done, out.qroots_total, j.last_q, j.remaining_roots};
+            if (out.batches % checkpoint->interval == 0 && out.qroots_done < out.qroots_total)
+                save_checked();
+        }
         if (progress) {
             const double now = now_seconds();
             if (now - last_progress >= 0.5 || out.qroots_done == out.qroots_total) {
@@ -554,6 +622,7 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         Job j;
         for (;;) {
             if (stopped()) {
+                save_checked();
                 out.seconds = now_seconds() - start;
                 return false;
             }
@@ -571,10 +640,11 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         std::deque<std::unique_ptr<Job>> pending, spare;
         Lanes run(backend, lanes);
         bool more = true;
-        uint64_t made = 0;
+        uint64_t made = resumed.batches;
         for (;;) {
             while (more && pending.size() < 2 * (size_t)lanes) {
                 if (stopped()) {
+                    save_checked();
                     out.seconds = now_seconds() - start;
                     return false;
                 }
@@ -603,6 +673,11 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             spare.push_back(std::move(pending.front()));
             pending.pop_front();
         }
+    }
+    if (out.qroots_done != out.qroots_total) {
+        if (resumed.batches)
+            unusable_checkpoint("the saved position did not lead to the expected final special-q count");
+        throw RunError("stage 1: special-q root count differs from the search total");
     }
     out.seconds = now_seconds() - start;
     return true;
