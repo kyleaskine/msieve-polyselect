@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "core/diagnostic.h"
 #include "core/sha256.h"
 #include "driver/progress.h"
 
@@ -60,21 +61,30 @@ void crash_point(const std::string &step, const char *point)
 {
     static const char *const interrupt = getenv("POLYSELECT_INTERRUPT_AT");
     if (interrupt && step + ":" + point == interrupt) {
-        fprintf(stderr, "polyselect: Ctrl-C injected at %s:%s\n", step.c_str(), point);
+        diagnostic("polyselect: Ctrl-C injected at %s:%s\n", step.c_str(), point);
         raise(SIGINT);
     }
     static const char *const want = getenv("POLYSELECT_CRASH_AT");
     if (!want || step + ":" + point != want)
         return;
-    fprintf(stderr, "polyselect: crash injected at %s:%s\n", step.c_str(), point);
+    diagnostic("polyselect: crash injected at %s:%s\n", step.c_str(), point);
     fflush(nullptr);
     raise(SIGKILL);
 }
 
-RunDir::RunDir(const std::string &dir, RunProgress *progress) : dir_(dir), progress_(progress)
+RunDir::RunDir(const std::string &dir, RunProgress *progress, FILE *messages, Lock mode)
+    : dir_(dir), progress_(progress), messages_(messages)
 {
     while (dir_.size() > 1 && dir_.back() == '/')
         dir_.pop_back();
+    if (mode == Lock::Acquire)
+        lock();
+}
+
+void RunDir::lock()
+{
+    if (locked())
+        return;
     std::error_code ec;
     std::filesystem::create_directories(dir_, ec);
     if (ec)
@@ -147,10 +157,10 @@ void RunDir::say(const char *format, ...)
     va_list args;
     va_start(args, format);
     if (progress_)
-        progress_->stdout_message(format, args);
+        progress_->message(messages_, format, args);
     else {
-        vprintf(format, args);
-        fflush(stdout);
+        vfprintf(messages_, format, args);
+        fflush(messages_);
     }
     va_end(args);
 }
@@ -185,11 +195,13 @@ bool RunDir::done(const std::string &step, const Json &signature, const std::vec
     } catch (const std::exception &) {
         same = false; /* an unreadable record: the step reruns */
     }
-    if (same) {
-        fprintf(out, "reusing %s\n", step.c_str());
+    const char *message = same ? "reusing %s\n" : "rebuilding %s: its inputs, settings or outputs changed\n";
+    if (out)
+        fprintf(out, message, step.c_str());
+    else
+        say(message, step.c_str());
+    if (same)
         return true;
-    }
-    fprintf(out, "rebuilding %s: its inputs, settings or outputs changed\n", step.c_str());
     if (unlink(marker.c_str()) && errno != ENOENT)
         throw std::runtime_error(marker + ": " + strerror(errno));
     return false;
@@ -239,6 +251,12 @@ bool run_uses_stock_sopt(const RunDir &run)
     return uses_stock_sopt(Json::parse(read_file(run.path("config.json"))));
 }
 
+void require_run_policy(const std::string &saved, const std::string &requested)
+{
+    if (!requested.empty() && requested != saved)
+        throw RunError("the run uses ordering policy " + saved + ", not " + requested + "; use a new run directory");
+}
+
 std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
                              bool allow_other_build, bool stock_sopt)
 {
@@ -253,7 +271,8 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
         c.set("build", Json::string(build));
         if (stock_sopt)
             c.set("stock_sopt", Json::boolean(true));
-        run.write_atomic("config.json", c.dump() + "\n");
+        if (run.locked())
+            run.write_atomic("config.json", c.dump() + "\n");
         return policy;
     }
     Json c;
@@ -277,8 +296,7 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
          std::filesystem::exists(run.path("checkpoints/sopt_e0.json")) ||
          std::filesystem::exists(run.path("settings.json"))))
         throw RunError("--stock-sopt requires a new run or a stage 1 directory before size optimization");
-    if (!requested.empty() && requested != policy)
-        throw RunError("the run uses ordering policy " + policy + ", not " + requested + "; use a new run directory");
+    require_run_policy(policy, requested);
     bool changed = set_stock;
     if (set_stock)
         c.set("stock_sopt", Json::boolean(true));
@@ -288,8 +306,9 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
                            ", and this is " + build +
                            "; a run from two builds isn't reproducible. Use a new run directory, or "
                            "--allow-other-build to continue it anyway");
-        fprintf(stderr, "polyselect: continuing a run made by source %s with source %s (--allow-other-build)\n",
-                c.at("build").as_string().c_str(), build.c_str());
+        if (run.locked())
+            diagnostic("polyselect: continuing a run made by source %s with source %s (--allow-other-build)\n",
+                       c.at("build").as_string().c_str(), build.c_str());
         Json *later = c.find("continued_by");
         if (!later) {
             c.set("continued_by", Json::array());
@@ -303,7 +322,7 @@ std::string check_run_config(RunDir &run, const std::string &requested, const st
             changed = true;
         }
     }
-    if (changed)
+    if (changed && run.locked())
         run.write_atomic("config.json", c.dump() + "\n");
     return policy;
 }

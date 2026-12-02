@@ -168,7 +168,7 @@ if "$bin" stage1 --run-dir "$run" --n "$n" --min-coeff 60 --max-coeff 400 --qmax
 fi
 trials=$((trials + 1))
 printf '#' | dd of="$run/stage1/hits.log" bs=1 seek=12 conv=notrunc 2> /dev/null
-"$bin" stage1 --run-dir "$run" >> "$log" 2>&1
+"$bin" stage1 --run-dir "$run" --cpu-reference >> "$log" 2>&1
 status=$?
 if [ "$status" -ne 1 ] || ! grep -q "corrupt at byte" "$log"; then
     echo "crash_stage1: a damaged hits.log wasn't refused (status $status)"

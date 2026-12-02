@@ -1,8 +1,8 @@
 #include "stage1/factory.h"
 
-#include <cstdio>
 #include <cstdlib>
 
+#include "core/diagnostic.h"
 #include "stage1/arith.h"
 #include "stage1/ffroots.h"
 
@@ -95,7 +95,7 @@ void AprogFactory::init(const Coeff &c, uint32_t factor_min, uint32_t factor_max
 void AprogFactory::reset(uint64_t p_min, uint64_t p_max, uint32_t num_roots_min, uint32_t num_roots_max)
 {
     if (num_roots_max > kMaxRoots) {
-        fprintf(stderr, "stage 1: num_roots_max exceeds %u\n", kMaxRoots);
+        diagnostic("stage 1: num_roots_max exceeds %u\n", kMaxRoots);
         abort();
     }
     p_min_ = p_min;

@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "core/diagnostic.h"
 #include "score/msieve_poly.h"
 
 /* msieve's code as it is. The warnings are its deliberate switch fallthroughs, its test
@@ -330,7 +331,7 @@ typedef struct {
 static void * xmalloc(size_t len) {
 	void *ptr = malloc(len);
 	if (ptr == NULL) {
-		printf("failed to allocate %u bytes\n", (uint32_t)len);
+		diagnostic("failed to allocate %u bytes\n", (uint32_t)len);
 		exit(-1);
 	}
 	return ptr;
@@ -339,7 +340,7 @@ static void * xmalloc(size_t len) {
 static void * xcalloc(size_t num, size_t len) {
 	void *ptr = calloc(num, len);
 	if (ptr == NULL) {
-		printf("failed to calloc %u bytes\n", (uint32_t)(num * len));
+		diagnostic("failed to calloc %u bytes\n", (uint32_t)(num * len));
 		exit(-1);
 	}
 	return ptr;
@@ -348,7 +349,7 @@ static void * xcalloc(size_t num, size_t len) {
 static void * xrealloc(void *iptr, size_t len) {
 	void *ptr = realloc(iptr, len);
 	if (ptr == NULL) {
-		printf("failed to reallocate %u bytes\n", (uint32_t)len);
+		diagnostic("failed to reallocate %u bytes\n", (uint32_t)len);
 		exit(-1);
 	}
 	return ptr;
@@ -1542,12 +1543,12 @@ uint32_t analyze_poly_size(integrate_t *integ_aux,
 	/* find the roots of R(x)*A(x) */
 
 	if (find_poly_roots(params.rpoly->coeff, rdeg, roots)) {
-		printf("rational poly rootfinder failed\n");
+		diagnostic("rational poly rootfinder failed\n");
 		return 1;
 	}
 	num_roots = rdeg;
 	if (find_poly_roots(params.apoly->coeff, adeg, roots + num_roots)) {
-		printf("algebraic poly rootfinder failed\n");
+		diagnostic("algebraic poly rootfinder failed\n");
 		return 1;
 	}
 	num_roots += adeg;
@@ -1588,7 +1589,7 @@ uint32_t analyze_poly_size(integrate_t *integ_aux,
 
 	if (integ_aux->result > 1 ||
 	    integ_aux->error > SIZE_EPS * fabs(integ_aux->result)) {
-		printf("integrator failed %e %e\n", 
+		diagnostic("integrator failed %e %e\n",
 				integ_aux->error,
 				SIZE_EPS * fabs(integ_aux->result));
 		return 2;
@@ -1752,12 +1753,12 @@ uint32_t analyze_poly_murphy(integrate_t *integ_aux, dickman_t *dickman_aux,
 	/* find the roots of rpoly * apoly */
 
 	if (find_poly_roots(rpoly->coeff, rdeg, roots)) {
-		printf("rational poly rootfinder failed\n");
+		diagnostic("rational poly rootfinder failed\n");
 		return 1;
 	}
 	num_roots = rdeg;
 	if (find_poly_roots(apoly->coeff, adeg, roots + num_roots)) {
-		printf("algebraic poly rootfinder failed\n");
+		diagnostic("algebraic poly rootfinder failed\n");
 		return 1;
 	}
 	num_roots += adeg;
@@ -3045,7 +3046,7 @@ uint32_t mp_modsqrt_1(uint32_t a, uint32_t p) {
 		}
 	}
 
-	printf("modsqrt_1 failed\n");
+	diagnostic("modsqrt_1 failed\n");
 	exit(-1);
 }
 
@@ -3378,7 +3379,7 @@ static void de_run_core(integrate_t *aux, integrand_t func,
 	range->error = 2 * curr_error * interval;
 
 #if 0
-	printf("done: %le %le res %le err %le lvl %u\n", 
+	diagnostic("done: %le %le res %le err %le lvl %u\n",
 			lower_limit, upper_limit, 
 			range->result, range->error, i-1);
 #endif

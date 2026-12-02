@@ -1,4 +1,5 @@
 #include "driver/progress.h"
+#include "core/diagnostic.h"
 
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -32,8 +33,7 @@ RunProgress::~RunProgress()
 
 bool RunProgress::can_write_stderr() const noexcept
 {
-    /* A background job must leave the terminal alone, especially with TOSTOP. */
-    return !stderr_is_tty_ || tcgetpgrp(STDERR_FILENO) == getpgrp();
+    return ps::can_write_stderr(stderr_is_tty_);
 }
 
 bool RunProgress::interactive() const noexcept
@@ -141,13 +141,17 @@ void RunProgress::finish(Channel channel)
     lines_[channel].phase.clear();
 }
 
-void RunProgress::stdout_message(const char *format, va_list args)
+void RunProgress::message(FILE *out, const char *format, va_list args)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (out == stderr && !can_write_stderr()) {
+        visible_ = false;
+        return;
+    }
     const bool redraw = visible_;
     erase();
-    vprintf(format, args);
-    fflush(stdout);
+    vfprintf(out, format, args);
+    fflush(out);
     if (redraw)
         render();
 }

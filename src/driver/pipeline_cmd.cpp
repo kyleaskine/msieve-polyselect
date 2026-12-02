@@ -49,14 +49,17 @@
 #include <cstring>
 #include <exception>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "core/diagnostic.h"
 #include "core/sha256.h"
 #include "driver/build_info.h"
 #include "driver/commands.h"
@@ -111,7 +114,9 @@ std::vector<SettingField> setting_fields(Settings &s)
     };
 }
 
-Json settings_json(Settings s, const std::string &policy)
+} // namespace
+
+Json pipeline_settings_json(Settings s, const std::string &policy)
 {
     Json j = Json::object();
     j.set("policy", Json::string(policy));
@@ -126,30 +131,77 @@ Json settings_json(Settings s, const std::string &policy)
     return j;
 }
 
-} // namespace
+bool parse_lattice(const std::string &text, int &log_i, long &j)
+{
+    char extra;
+    return sscanf(text.c_str(), "%d,%ld%c", &log_i, &j, &extra) == 2 && log_i >= 2 && log_i <= 30 && j >= 1;
+}
+
+bool parse_qband(const std::string &text, double &lo)
+{
+    double hi;
+    int points;
+    char extra;
+    return sscanf(text.c_str(), "%lf,%lf,%d%c", &lo, &hi, &points, &extra) == 3 &&
+           3 <= lo && lo < hi && hi <= 0x1p52 && 2 <= points && points <= 10000 && (hi - lo) / (points - 1) >= 1;
+}
+
+std::string check_funnel_settings(const Settings &s, const std::set<std::string> &overrides)
+{
+    auto error = [&](std::string message, std::initializer_list<const char *> fields) {
+        for (const char *field : fields)
+            if (overrides.count(field))
+                return std::string{};
+        return message;
+    };
+    const std::pair<const char *, long long> positive[] = {
+        {"extract", s.extract}, {"seeds", s.seeds}, {"rerank", s.rerank}, {"keep", s.keep},
+        {"score_top", s.score_top}, {"finalists", s.finalists}, {"maxlines", s.maxlines}, {"umax", s.umax}};
+    for (const auto &[key, value] : positive) {
+        if (value < 1) {
+            std::string flag = key;
+            std::replace(flag.begin(), flag.end(), '_', '-');
+            return error("--" + flag + " must be positive", {key});
+        }
+    }
+    if (s.resopt_effort < 0 || s.resopt_effort > 100)
+        return error("--resopt-effort must be in [0,100]", {"resopt_effort"});
+    if (s.depth_seeds < 0)
+        return error("--depth-seeds must be nonnegative", {"depth_seeds"});
+    if (s.murphy_seeds < 1)
+        return error("--murphy-seeds must be positive", {"murphy_seeds"});
+    if (!std::isfinite(s.budget) || s.budget < .5)
+        return error("--budget must be finite and at least 0.5", {"budget"});
+    if (!std::isfinite(s.maxcells) || s.maxcells <= 0)
+        return error("--maxcells must be finite and positive", {"maxcells"});
+    if (!std::isfinite(s.depth_maxcells) || s.depth_maxcells <= 0)
+        return error("--depth-maxcells must be finite and positive", {"depth_maxcells"});
+    if (s.score_top > s.keep)
+        return error("--score-top must be at most --keep", {"score_top", "keep"});
+    if (s.rerank < 3)
+        return error("--rerank must be at least 3", {"rerank"});
+    if (s.rerank < s.keep)
+        return error("--rerank must be at least --keep", {"rerank", "keep"});
+    if (s.depth_seeds && s.depth_maxcells <= s.maxcells)
+        return error("--depth-maxcells must exceed --maxcells when depth is enabled",
+                     {"depth_maxcells", "maxcells", "depth_seeds"});
+    return "";
+}
 
 /* the gpu_pipeline.py parser's checks */
 std::string check_pipeline_settings(const Settings &s, const Exec &x)
 {
-    for (long long v : {s.extract, s.seeds, s.rerank, s.keep, s.score_top, s.finalists, s.maxlines, s.umax})
-        if (v < 1)
-            return "--extract, --seeds, --rerank, --keep, --score-top, --finalists, --maxlines and --umax must be "
-                   "positive";
     if (x.workers < 1 || x.workers > 2)
         return "--workers must be 1 or 2 (shared desktop GPU limit)";
     if (x.ropt_threads < 1 || x.sopt_threads < 1 || x.score_threads < 1)
         return "thread counts must be positive";
-    if (x.dev < 0 || x.launch < 20 || x.launch > 36 || s.resopt_effort < 0 || s.resopt_effort > 100)
-        return "need device >= 0, launch in [20,36], resopt effort in [0,100]";
-    if (s.depth_seeds < 0 || s.murphy_seeds < 1)
-        return "need depth-seeds >= 0 and murphy-seeds >= 1";
-    for (double v : {x.slice, s.budget, s.maxcells, s.depth_maxcells})
-        if (!std::isfinite(v) || v <= 0)
-            return "--slice, --budget, --maxcells and --depth-maxcells must be finite and positive";
-    if (s.budget < .5 || s.score_top > s.keep || s.rerank < std::max(s.keep, 3LL))
-        return "need budget >= 0.5, score-top <= keep, rerank >= max(keep,3)";
-    if (s.depth_seeds && s.depth_maxcells <= s.maxcells)
-        return "--depth-maxcells must exceed --maxcells when depth is enabled";
+    if (x.dev < 0 || x.launch < 20 || x.launch > 36)
+        return "need device >= 0 and launch in [20,36]";
+    if (!std::isfinite(x.slice) || x.slice <= 0)
+        return "--slice must be finite and positive";
+    const std::string funnel = check_funnel_settings(s);
+    if (!funnel.empty())
+        return funnel;
     if (s.params.compare(0, 4, "job:") != 0)
         return "supply --params job:lpbr,lpba,I,qmin";
     try {
@@ -163,14 +215,11 @@ std::string check_pipeline_settings(const Settings &s, const Exec &x)
     if (!s.lattice.empty()) {
         int logi;
         long j;
-        double lo, hi;
-        int points;
-        char extra;
-        if (sscanf(s.lattice.c_str(), "%d,%ld%c", &logi, &j, &extra) != 2 ||
-            sscanf(s.qband.c_str(), "%lf,%lf,%d%c", &lo, &hi, &points, &extra) != 3 ||
-            !(2 <= logi && logi <= 30 && j >= 1 && 3 <= lo && lo < hi && hi <= 0x1p52 && 2 <= points &&
-              points <= 10000 && (hi - lo) / (points - 1) >= 1))
-            return "invalid lattice or q band";
+        double lo;
+        if (!parse_lattice(s.lattice, logi, j))
+            return "invalid --lattice (expected LOGI,J)";
+        if (!parse_qband(s.qband, lo))
+            return "invalid --qband (expected QMIN,QMAX,POINTS)";
     }
     if (x.murphy_check && x.cpu)
         return "--murphy-check audits the GPU's MurphyE; it can't be given with --cpu";
@@ -618,7 +667,7 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
     progress(completed);
     if (!pending.empty()) {
         const size_t workers = std::min(pending.size(), (size_t)X.workers);
-        const bool stdout_is_tty = isatty(STDOUT_FILENO);
+        const bool messages_are_tty = isatty(fileno(run_.messages()));
         if (!X.cpu)
             open_gpus(workers);
         run_.say("%s: %zu search%s to run (%zu done before), %zu worker%s on the %s\n", phase.c_str(), pending.size(),
@@ -639,7 +688,7 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
                     run_job(*pending[k], gpu, stop);
                     std::lock_guard<std::mutex> lock(m);
                     ++finished;
-                    if (!stdout_is_tty || !ui || !ui->interactive())
+                    if (!messages_are_tty || !ui || !ui->interactive())
                         run_.say("%s done (%zu/%zu, %.1f s)\n", pending[k]->name.c_str(), finished, jobs.size(),
                                  wall_seconds_since(start));
                     progress(finished);
@@ -1005,7 +1054,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
     Json extra = Json::object();
     extra.set("winner", Json::string(run_.path(outputs[0])));
     run_.status("complete", extra);
-    fputs(read_file(run_.path(outputs[3])).c_str(), stdout);
+    run_.say("%s", read_file(run_.path(outputs[3])).c_str());
 }
 
 void Pipeline::run()
@@ -1075,20 +1124,29 @@ int parse_pipeline_arg(int argc, char **argv, int &i, Settings &s, Exec &x, std:
                 continue;
             const char *v = argv[i + 1];
             char *end;
-            if (f.kind == SettingField::Str)
+            if (f.kind == SettingField::Str) {
+                int log_i;
+                long j;
+                double qmin;
+                if (*v && ((key == "lattice" && !parse_lattice(v, log_i, j)) ||
+                           (key == "qband" && !parse_qband(v, qmin)))) {
+                    diagnostic("%s: invalid %s '%s' (expected %s)\n", cmd, a.c_str(), v,
+                               key == "lattice" ? "LOGI,J" : "QMIN,QMAX,POINTS");
+                    return -1;
+                }
                 *static_cast<std::string *>(f.ptr) = v;
-            else if (f.kind == SettingField::Int) {
+            } else if (f.kind == SettingField::Int) {
                 errno = 0;
                 const long long n = strtoll(v, &end, 10);
                 if (end == v || *end || errno) {
-                    fprintf(stderr, "%s: %s needs an integer\n", cmd, a.c_str());
+                    diagnostic("%s: %s needs an integer\n", cmd, a.c_str());
                     return -1;
                 }
                 *static_cast<long long *>(f.ptr) = n;
             } else {
                 const double d = strtod(v, &end);
                 if (end == v || *end) {
-                    fprintf(stderr, "%s: %s needs a number\n", cmd, a.c_str());
+                    diagnostic("%s: %s needs a number\n", cmd, a.c_str());
                     return -1;
                 }
                 *static_cast<double *>(f.ptr) = d;
@@ -1128,9 +1186,14 @@ void inherit_pipeline_settings(RunDir &run, Settings &s, const std::set<std::str
     struct stat st;
     if (stat(run.path("settings.json").c_str(), &st))
         return;
-    const Json saved = Json::parse(read_file(run.path("settings.json")));
+    inherit_pipeline_settings(Json::parse(read_file(run.path("settings.json"))), s, given);
+}
+
+void inherit_pipeline_settings(const Json &saved, Settings &s, const std::set<std::string> &given,
+                              bool numeric_defaults)
+{
     for (const SettingField &f : setting_fields(s)) {
-        if (given.count(f.name))
+        if (given.count(f.name) || (numeric_defaults && (f.kind == SettingField::Str || !saved.has(f.name))))
             continue;
         const Json &v = saved.at(f.name);
         if (f.kind == SettingField::Str)
@@ -1142,9 +1205,8 @@ void inherit_pipeline_settings(RunDir &run, Settings &s, const std::set<std::str
     }
 }
 
-void pipeline_settings_step(RunDir &run, const Settings &s, const std::string &policy)
+void check_pipeline_signature(const RunDir &run, const Json &sig)
 {
-    const Json sig = settings_json(s, policy);
     const std::string marker = run.path("checkpoints/pipeline_settings.json");
     struct stat st;
     if (!stat(marker.c_str(), &st)) {
@@ -1153,6 +1215,12 @@ void pipeline_settings_step(RunDir &run, const Settings &s, const std::string &p
             throw RunError("search or scoring settings changed; use a new run directory (saved in " +
                            run.path("settings.json") + ")");
     }
+}
+
+void pipeline_settings_step(RunDir &run, const Settings &s, const std::string &policy)
+{
+    const Json sig = pipeline_settings_json(s, policy);
+    check_pipeline_signature(run, sig);
     if (run.done("pipeline_settings", sig, {"settings.json"}))
         return;
     run.write_partial("settings.json", sig.dump() + "\n");

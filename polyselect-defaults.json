@@ -1,0 +1,24 @@
+{
+  "search": [
+    {"through_digits":144, "coeff_mult":420,    "num_polys":30000,   "stage1_qmax":80000000,   "extract":200,  "seeds":40,  "depth_seeds":4,  "depth_maxcells":1e12, "murphy_seeds":2, "reference":"RTX 5070: C144 pilot, 3m 32s with one coefficient"},
+    {"through_digits":158, "coeff_mult":420,    "num_polys":400000,  "stage1_qmax":4294967295, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5070: C151 36m, C157-C158 52-55m"},
+    {"through_digits":172, "coeff_mult":2520,   "num_polys":800000,  "stage1_qmax":4294967295, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5070: C167 2h 18m"},
+    {"through_digits":186, "coeff_mult":27720,  "num_polys":1200000, "stage1_qmax":4294967295, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5070: C178 6h 39m, C182 7h 21m, C185 10h 43m"},
+    {"through_digits":200, "coeff_mult":138600, "num_polys":1600000, "stage1_qmax":8589934592, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5070: C193 20h 41m (4 coefficients to 2^33, 1.64M hits)"},
+    {"through_digits":210, "coeff_mult":360360, "num_polys":2000000, "stage1_qmax":8589934592, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5080: C204 stage 1 about 42h (6 coefficients to 2^33, 4.4-9.4h each, 2.38M hits)"},
+    {"through_digits":220, "coeff_mult":360360, "num_polys":2000000, "stage1_qmax":8589934592, "extract":1000, "seeds":300, "depth_seeds":16, "depth_maxcells":6e12, "murphy_seeds":4, "reference":"RTX 5080: C214 2^32-2^33 band, 92h for 1.56M hits (4,200 roots/s; per root 3x the C204)"}
+  ],
+  "sieve": [
+    {"through_digits":150, "lpbr":29, "lpba":30, "logI":13, "J":4096,  "qmin":10000000,  "qmax":27000000,  "points":7, "source":"C144 and C148 production sieves"},
+    {"through_digits":158, "lpbr":29, "lpba":30, "logI":14, "J":8192,  "qmin":10000000,  "qmax":30000000,  "points":7, "source":"the user's C156 settings, q band to 30M (the C158 sieve reached 27.6M)"},
+    {"through_digits":167, "lpbr":30, "lpba":31, "logI":14, "J":8192,  "qmin":25000000,  "qmax":85000000,  "points":7, "source":"the user's C166 settings"},
+    {"through_digits":177, "lpbr":30, "lpba":31, "logI":14, "J":8192,  "qmin":25000000,  "qmax":105000000, "points":7, "source":"the user's C170 settings (AS1512 C173, AS3408 C177)"},
+    {"through_digits":179, "lpbr":31, "lpba":32, "logI":15, "J":8192,  "qmin":35000000,  "qmax":160000000, "points":7, "source":"a guess between the C170 and C188 settings (AS2664 C178, 2026-11-27), not the user's"},
+    {"through_digits":186, "lpbr":31, "lpba":32, "logI":15, "J":16384, "qmin":45000000,  "qmax":200000000, "points":7, "source":"a guess from CADO params.c180/c185 (AS1464 C180, AS1632 C182, AS2232 C183, AS2484 C185), not the user's"},
+    {"through_digits":194, "lpbr":32, "lpba":33, "logI":15, "J":16384, "qmin":50000000,  "qmax":240000000, "points":7, "source":"ggnfs/NFS@Home sizes: the user's C188 settings, 15e; right for C188-C189, larger numbers need a wider q band (not a fitted rule)"},
+    {"through_digits":200, "lpbr":32, "lpba":33, "logI":16, "J":16384, "qmin":80000000,  "qmax":450000000, "points":7, "source":"cuda-sieve from about C195: the user's C198 settings (32/33, 15.5, q from 80M; q top 450M not the user's)"},
+    {"through_digits":204, "lpbr":33, "lpba":34, "logI":16, "J":16384, "qmin":140000000, "qmax":840000000, "points":7, "source":"the user's C204 settings"},
+    {"through_digits":209, "lpbr":33, "lpba":34, "logI":16, "J":32768, "qmin":80000000,  "qmax":500000000, "points":7, "source":"the user's C207 settings"},
+    {"through_digits":220, "lpbr":33, "lpba":34, "logI":17, "J":32768, "qmin":95000000,  "qmax":555000000, "points":7, "source":"the user's C210 settings"}
+  ]
+}

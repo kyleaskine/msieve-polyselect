@@ -40,10 +40,19 @@ extern const char *const kPipelineUsage;
 /* a continuation inherits the run's settings.json; the ones in `given` must agree (the
  * pipeline_settings step refuses them otherwise) */
 void inherit_pipeline_settings(RunDir &run, PipelineSettings &s, const std::set<std::string> &given);
+/* A search tier can supply any of the numeric funnel settings, using their saved names. */
+void inherit_pipeline_settings(const Json &saved, PipelineSettings &s, const std::set<std::string> &given,
+                              bool numeric_defaults = false);
+Json pipeline_settings_json(PipelineSettings s, const std::string &policy);
+bool parse_lattice(const std::string &text, int &log_i, long &j);
+bool parse_qband(const std::string &text, double &qmin);
+/* With overrides, report the first error only if its fields all came from the defaults. */
+std::string check_funnel_settings(const PipelineSettings &s, const std::set<std::string> &overrides = {});
 /* the reference parser's checks: empty if the settings are usable, else why not */
 std::string check_pipeline_settings(const PipelineSettings &s, const PipelineExec &x);
 /* settings.json committed (pipeline_settings); RunError if the run has others */
 void pipeline_settings_step(RunDir &run, const PipelineSettings &s, const std::string &policy);
+void check_pipeline_signature(const RunDir &run, const Json &signature);
 
 /* where the pipeline's input comes from:
  *   Import  polyselect import's ranking (checkpoints raw, sopt_e0, index_e0), from

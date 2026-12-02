@@ -4,9 +4,9 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 
+#include "core/diagnostic.h"
 #include "stage1/trans.h"
 
 namespace ps { namespace s1 {
@@ -118,7 +118,7 @@ inline uint32_t modsqrt(uint32_t a, uint32_t p)
         d1 = expo(d1, m / 2, p);
         return modmul(a1, d1, p);
     }
-    fprintf(stderr, "stage 1: modular square root failed\n");
+    diagnostic("stage 1: modular square root failed\n");
     abort();
 }
 

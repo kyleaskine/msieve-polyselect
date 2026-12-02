@@ -65,6 +65,10 @@ Read these first:
 
 ## This tree
 
+- `build/polyselect "$N" --show-settings` previews the digit-based defaults. Start or
+  resume from the same directory with `sh tests/gpu_free.sh && build/polyselect "$N" > chosen.poly`.
+  Edit `polyselect-defaults.json` for future jobs or pass `--defaults FILE`.
+  [Usage and lattice assumptions](STANDALONE_PLAN.md#command-line-usability)
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
   `make test-crash` (the crash tests of the driver, stage 1 and `polyselect run`, CPU,
   about 8 minutes), `make check-standalone`, `make check-fixtures`, `make

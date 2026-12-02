@@ -31,6 +31,7 @@ struct Stage1Args {
     bool cpu = false, test_caps = false;
     bool no_q_bound = false; /* --no-q-bound: --qmax is absolute (SearchOptions::q_bound) */
     int test_reverse = 0;
+    void require_explicit_qmax() const;
 };
 
 /* One stage 1 option at argv[i] (not --run-dir, --policy or --allow-other-build): 1 if it
@@ -39,6 +40,11 @@ struct Stage1Args {
 int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *cmd, const char *cpu_flag);
 /* the usage lines for those options (without the CPU flag) */
 extern const char *const kStage1Usage;
+inline constexpr long long kStage1QLimit = 1LL << 62;
+
+/* Resolve a positional run's stage 1 settings. On resume only explicitly supplied
+ * arguments must match. The saved coefficient list and batch sizes are authoritative. */
+Json number_stage1_settings(Stage1Args args, const Json *saved);
 
 /* Ctrl-C, while a Stage1Interrupts is in scope: the first finishes the coefficient in
  * progress, the second stops at the next batch and saves it if writes are enabled.
@@ -68,7 +74,7 @@ class Stage1Job {
      * or for a new run made from them (refusing an empty a_d sequence, and a q window
      * that misses every unit's special-q range). Nothing is written until open().
      * RunError for bad settings. */
-    Stage1Job(RunDir &run, Stage1Args a);
+    Stage1Job(RunDir &run, Stage1Args a, const Json *resolved = nullptr);
     Stage1Job(const Stage1Job &) = delete;
     Stage1Job &operator=(const Stage1Job &) = delete;
 

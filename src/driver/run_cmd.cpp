@@ -1,4 +1,4 @@
-/* polyselect run: N to best.poly in one command and one run directory, under the
+/* polyselect N and polyselect run: N to best.poly in one run directory, under the
  * canonical-v1 ordering policy (STANDALONE_PLAN.md, M6):
  *
  *   polyselect run --run-dir DIR --n N --params job:LPBR,LPBA,I,QMIN [stage 1 settings]
@@ -35,14 +35,18 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
 
+#include "core/diagnostic.h"
+#include "core/sha256.h"
 #include "driver/build_info.h"
 #include "driver/commands.h"
 #include "driver/progress.h"
 #include "driver/pipeline.h"
 #include "driver/rundir.h"
+#include "driver/run_defaults.h"
 #include "driver/stage1_run.h"
 #include "driver/stream_e0.h"
 
@@ -50,34 +54,64 @@ namespace ps {
 
 namespace {
 
-void usage(FILE *f)
+void usage(FILE *f, bool numbered)
 {
-    fprintf(f,
-            "usage: polyselect run --run-dir DIR --n N --params job:LPBR,LPBA,I,QMIN [options]\n"
-            "stage 1:\n%s"
+    if (f == stderr && !can_write_diagnostic())
+        return;
+    if (numbered)
+        fputs("usage: polyselect N [--defaults FILE] [--show-settings] [--run-dir DIR] [options]\n"
+              "Read polyselect-defaults.json beside the binary for a new run. Repeat N to resume.\n"
+              "--show-settings prints the effective settings without starting a run.\n"
+              "On success stdout contains results/best.poly. Run messages go to stderr.\n", f);
+    else
+        fputs("usage: polyselect run --run-dir DIR --n N --params job:LPBR,LPBA,I,QMIN [options]\n", f);
+    fprintf(f, "stage 1:\n%s"
             "e0 (after stage 1 by default):\n  [--stream | --stream-cpu | --no-stream] [--stream-threads N] [--stream-slice S]\n"
             "search and execution:\n%s"
             "Progress is written to stderr. Stage 1 estimates time for the current coefficient.\n",
             kStage1Usage, kPipelineUsage);
 }
 
-} // namespace
-
-int cmd_run(int argc, char **argv)
+int run_command(int argc, char **argv, bool numbered)
 {
+    const char *cmd = numbered ? "polyselect" : "polyselect run";
     Stage1Args a;
     PipelineSettings s;
     PipelineExec x;
     StreamOptions so;
     bool stream = false, stream_cpu = false, threads_given = false;
+    bool show_settings = false;
+    std::string defaults;
+    if (numbered) {
+        const std::string input = argv[0];
+        const size_t first = input.find_first_not_of('0');
+        if (first == std::string::npos) {
+            diagnostic("polyselect: N must be positive\n");
+            return 2;
+        }
+        a.n = input.substr(first);
+        x.run_dir = "runs/c" + std::to_string(a.n.size()) + "-" + sha256_hex(a.n).substr(0, 16);
+    }
     long long take = (long long)so.take;
     std::set<std::string> given;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         const bool has = i + 1 < argc;
         if (arg == "-h" || arg == "--help") {
-            usage(stdout);
+            usage(stdout, numbered);
             return 0;
+        }
+        if (numbered && arg == "--defaults" && has) {
+            defaults = argv[++i];
+            continue;
+        }
+        if (numbered && arg == "--show-settings") {
+            show_settings = true;
+            continue;
+        }
+        if (numbered && arg == "--n") {
+            diagnostic("polyselect: N was already supplied as the first argument\n");
+            return 2;
         }
         if (arg == "--run-dir" && has) {
             x.run_dir = argv[++i];
@@ -105,19 +139,20 @@ int cmd_run(int argc, char **argv)
             take = atoll(argv[++i]);
             continue;
         }
-        int r = parse_stage1_arg(argc, argv, i, a, "polyselect run", nullptr);
+        int r = parse_stage1_arg(argc, argv, i, a, cmd, nullptr);
         if (r == 0)
-            r = parse_pipeline_arg(argc, argv, i, s, x, given, "polyselect run");
+            r = parse_pipeline_arg(argc, argv, i, s, x, given, cmd);
         if (r == 1)
             continue;
-        if (r == 0)
-            fprintf(stderr, "polyselect run: bad argument '%s'\n", argv[i]);
-        usage(stderr);
+        if (r == 0) {
+            diagnostic("%s: bad argument '%s'\n", cmd, argv[i]);
+            usage(stderr, numbered);
+        }
         return 2;
     }
     if (x.run_dir.empty() || so.threads < 1 || !(so.slice > 0) || take < 1) {
-        fprintf(stderr, "polyselect run: need --run-dir, --stream-threads >= 1, --stream-slice > 0, --stream-take >= 1\n");
-        usage(stderr);
+        diagnostic("%s: need --run-dir, --stream-threads >= 1, --stream-slice > 0, --stream-take >= 1\n", cmd);
+        usage(stderr, numbered);
         return 2;
     }
     so.take = (size_t)take;
@@ -134,18 +169,50 @@ int cmd_run(int argc, char **argv)
 
     try {
         RunProgress progress;
-        RunDir run(x.run_dir, &progress);
-        if (std::filesystem::exists(run.path("config.json")) && run_uses_stock_sopt(run))
-            throw RunError("this directory uses stock sopt for import and ropt; use a new directory for polyselect run");
+        const bool inspect = numbered && (show_settings ||
+            !std::filesystem::exists(std::filesystem::path(x.run_dir) / ".lock"));
+        RunDir run(x.run_dir, &progress, numbered ? stderr : stdout,
+                   inspect ? RunDir::Lock::Defer : RunDir::Lock::Acquire);
         try {
+            const PipelineSettings requested = s;
+            Json selection;
+            std::optional<Stage1Job> prepared;
+            bool saved_selection;
+            for (;;) {
+                if (std::filesystem::exists(run.path("config.json")) && run_uses_stock_sopt(run)) {
+                    diagnostic("%s: this directory uses stock sopt for import and ropt; use a new run directory\n", cmd);
+                    return 1;
+                }
+                saved_selection = std::filesystem::exists(run.path("selection.json"));
+                s = requested;
+                if (numbered || saved_selection) {
+                    selection = number_run_settings(x.run_dir, defaults, a, s, x, given);
+                } else {
+                    inherit_pipeline_settings(run, s, given);
+                    const std::string bad = check_pipeline_settings(s, x);
+                    if (!bad.empty())
+                        throw std::invalid_argument(bad);
+                }
+                prepared.emplace(run, a, selection.is_null() ? nullptr : &selection.at("stage1"));
+                if (show_settings) {
+                    check_run_config(run, kCanonicalV1, source_hash(), x.allow_other_build);
+                    check_pipeline_signature(run, selection.at("pipeline"));
+                    print_number_settings(stdout, x.run_dir, selection);
+                    if (fflush(stdout) != 0 || ferror(stdout))
+                        throw std::runtime_error("writing the settings preview to stdout failed");
+                    return 0;
+                }
+                if (run.locked())
+                    break;
+                // If another writer initialized the directory during validation, resolve its saved settings again.
+                run.lock();
+                if (!std::filesystem::exists(run.path("config.json")))
+                    break;
+            }
+            if (numbered && can_write_stderr())
+                print_number_settings(stderr, x.run_dir, selection);
             const double start = wall_now();
             const std::string policy = check_run_config(run, kCanonicalV1, source_hash(), x.allow_other_build);
-            inherit_pipeline_settings(run, s, given);
-            const std::string bad = check_pipeline_settings(s, x);
-            if (!bad.empty()) {
-                fprintf(stderr, "polyselect run: %s\n", bad.c_str());
-                return 2;
-            }
 
             double stage1_end = 0, drained = 0;
             {
@@ -153,7 +220,9 @@ int cmd_run(int argc, char **argv)
                 /* both settings are checked before either is saved; the search settings
                    are saved first, so a resume that changes one stops now, not after days
                    of stage 1 */
-                Stage1Job job(run, a);
+                Stage1Job &job = *prepared;
+                if (numbered && !saved_selection)
+                    run.write_atomic("selection.json", selection.dump() + "\n");
                 pipeline_settings_step(run, s, policy);
                 job.open();
                 E0Stream e0(run, job.n(), job.hits(), job.ads(), s.extract, so);
@@ -164,7 +233,7 @@ int cmd_run(int argc, char **argv)
                 stage1_end = wall_seconds_since(start);
                 if (st == 3) {
                     e0.finish(false);
-                    printf("interrupted after %llu e0 units; rerun the same command to continue\n",
+                    run.say("interrupted after %llu e0 units; rerun the same command to continue\n",
                            (unsigned long long)e0.units());
                     return 3;
                 }
@@ -174,7 +243,7 @@ int cmd_run(int argc, char **argv)
                     Json extra = Json::object();
                     extra.set("e0_units", Json::integer((long long)e0.units()));
                     run.status("e0 interrupted", extra);
-                    printf("interrupted after %llu e0 units; rerun the same command to continue\n",
+                    run.say("interrupted after %llu e0 units; rerun the same command to continue\n",
                            (unsigned long long)e0.units());
                     return 3;
                 }
@@ -182,18 +251,19 @@ int cmd_run(int argc, char **argv)
                 e0.rank(job.hits());
                 if (g_stage1_interrupts.load()) {
                     run.status("interrupted after rank");
-                    printf("interrupted after the rank step; rerun the same command to continue\n");
+                    run.say("interrupted after the rank step; rerun the same command to continue\n");
                     return 3;
                 }
             } /* stage 1's and the stream's GPU sessions are closed here, and Ctrl-C's handler */
+            prepared.reset();
             const double ranked = wall_seconds_since(start);
-            printf("run: stage 1 done at %.1f s, e0 drained at %.1f s (%s, sopt on the %s), ranked at %.1f s\n",
+            run.say("run: stage 1 done at %.1f s, e0 drained at %.1f s (%s, sopt on the %s), ranked at %.1f s\n",
                    stage1_end, drained, stream ? "streamed" : "after stage 1", so.cpu ? "CPU" : "GPU", ranked);
-            fflush(stdout);
             run_pipeline(run, s, x, policy, PipelineInput::Stream);
-            printf("run: best.poly at %.1f s\n", wall_seconds_since(start));
-            return 0;
+            run.say("run: best.poly at %.1f s\n", wall_seconds_since(start));
         } catch (const std::exception &e) {
+            if (!run.locked())
+                throw;
             Json extra = Json::object();
             extra.set("error", Json::string(e.what()));
             try {
@@ -202,13 +272,24 @@ int cmd_run(int argc, char **argv)
             }
             throw;
         }
+        if (numbered) {
+            const std::string poly = read_file(run.path("results/best.poly"));
+            if (fwrite(poly.data(), 1, poly.size(), stdout) != poly.size() || fflush(stdout) != 0)
+                throw std::runtime_error("writing the selected polynomial to stdout failed");
+        }
+        return 0;
     } catch (const RunError &e) {
-        fprintf(stderr, "polyselect run: %s\n", e.what());
+        diagnostic("%s: %s\n", cmd, e.what());
         return 1;
     } catch (const std::exception &e) {
-        fprintf(stderr, "polyselect run: %s\n", e.what());
+        diagnostic("%s: %s\n", cmd, e.what());
         return 2;
     }
 }
+
+} // namespace
+
+int cmd_run(int argc, char **argv) { return run_command(argc, argv, false); }
+int cmd_number(int argc, char **argv) { return run_command(argc, argv, true); }
 
 } // namespace ps

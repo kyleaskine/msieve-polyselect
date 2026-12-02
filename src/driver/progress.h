@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cstdarg>
+#include <cstdio>
 #include <mutex>
 #include <string>
 
@@ -21,8 +22,8 @@ class RunProgress {
     void update(Channel channel, const char *phase, bool force, const char *format, ...) noexcept
         __attribute__((format(printf, 5, 6)));
     void finish(Channel channel);
-    /* Write an existing stdout message without interrupting the progress line. */
-    void stdout_message(const char *format, va_list args);
+    /* Write a message without interrupting the progress line. */
+    void message(FILE *out, const char *format, va_list args);
 
   private:
     struct Line {

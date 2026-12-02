@@ -117,7 +117,12 @@ $(BUILD)/%.cu.o: %.cu Makefile $(BUILD)/flags.stamp | $(BUILD)/source_hash.h
 	@mkdir -p $(dir $@)
 	$(NVCC) $(NVCCFLAGS) $(REQ_NVCCFLAGS) -c $< -o $@
 
-$(BUILD)/polyselect: $(OBJ)
+# The working copy is the live defaults file. A deployment can copy the file
+# beside the executable or pass --defaults with its own path.
+$(BUILD)/polyselect-defaults.json: | $(BUILD) polyselect-defaults.json
+	ln -sfr polyselect-defaults.json $@
+
+$(BUILD)/polyselect: $(OBJ) | $(BUILD)/polyselect-defaults.json
 	$(NVCC) -arch=sm_$(CUDA) -ccbin $(CXX) -Xcompiler -fopenmp $^ -o $@ $(LDLIBS)
 
 $(BUILD)/libps_host.a: $(LIB_HOST_OBJ)
@@ -175,6 +180,7 @@ test-crash: $(BUILD)/polyselect
 	@BIN=$(BUILD)/polyselect sh tests/crash_driver.sh
 	@BIN=$(BUILD)/polyselect sh tests/crash_stage1.sh
 	@BIN=$(BUILD)/polyselect sh tests/crash_run.sh
+	@BIN=$(BUILD)/polyselect sh tests/number_run.sh
 
 gate-driver: $(BUILD)/polyselect
 	@BIN=$(BUILD)/polyselect sh tests/gate_driver.sh $(RUNS)

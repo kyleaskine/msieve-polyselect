@@ -47,7 +47,10 @@ const Command commands[] = {
 
 void usage(FILE *out)
 {
-    fprintf(out, "usage: polyselect <command> [options]\n\ncommands:\n");
+    fprintf(out, "usage: polyselect N [--defaults FILE] [--run-dir DIR] [run options]\n"
+                 "       polyselect N --show-settings\n"
+                 "       polyselect <command> [options]\n\n"
+                 "N selects a polynomial and writes it to stdout. Repeat to resume.\n\ncommands:\n");
     for (const Command &c : commands)
         fprintf(out, "  %-8s %s%s\n", c.name, c.help, c.run ? "" : " (not implemented yet)");
 }
@@ -60,6 +63,8 @@ int main(int argc, char **argv)
         usage(argc < 2 ? stderr : stdout);
         return argc < 2 ? 2 : 0;
     }
+    if (*argv[1] && argv[1][strspn(argv[1], "0123456789")] == '\0')
+        return ps::cmd_number(argc - 1, argv + 1);
     for (const Command &c : commands) {
         if (strcmp(argv[1], c.name))
             continue;

@@ -163,10 +163,10 @@ These are designed before M4, which sets the format, even though stage 1 arrives
   multiplier, or coeff list) and so gives every a_d a fixed position. IDs are therefore
   stable across resumes. A unit may later be split into special-q sub-ranges, with IDs
   (a_d, range) ordered within their a_d. On real jobs a unit is hours: the C207 backup's
-  hits came from 6 coefficients, about 7.5 h each at its live hit rate. Publication, the
-  e0 stream, `num_polys` and M8's commit points act only at unit ends, and a hard stop
-  redoes the unit. So the split is a prerequisite for M8 ("After M7",
-  `measurements/20261115_funnel/`).
+  hits came from 6 coefficients, about 7.5 h each at its live hit rate. After a hard stop
+  stage 1 can resume from the last validated batch checkpoint inside the coefficient.
+  Publication, the e0 stream and `num_polys` still act at unit ends. M8 needs a finer
+  publication unit to act more often. [Checkpoint results](measurements/20261130_stage1_checkpoint/README.md)
 - **Hit log** (`hits.log`, append-only). Records are framed as magic, length, payload and
   CRC32.
   - The hits of a finished unit are canonically sorted and appended as **one block**,
@@ -179,9 +179,9 @@ These are designed before M4, which sets the format, even though stage 1 arrives
 - **Opening the log.**
   - A torn or bad-CRC tail is truncated back to the last good record.
   - A bad record before the tail is treated as corruption and stops the run.
-  - Hits without a matching `DONE` are discarded, and their unit is replayed from scratch.
-    Replaying a whole unfinished coefficient is the first implementation; at C196, one
-    a_d of 180180 took about 30 min.
+  - Hits without a matching `DONE` are discarded from the hit log. The separate
+    `stage1/in-progress.log` restores the unfinished coefficient's validated prefix
+    when available. With no saved prefix the coefficient restarts from its beginning.
 - **No duplicates on replay.** Uncommitted hits are discarded, so replay cannot duplicate
   them.
   - Dedupe is by canonical polynomial text.
@@ -1199,36 +1199,109 @@ q=27.6M, already above the 25M upper bound used to score the finalists. Comparin
 the allocations themselves calls for a common stage-1 time budget on one build.
 [Allocation controls](measurements/20261126_lambda_replays/README.md#3-as1464-and-as3270-allocation-controls) · [Production sieve runs](measurements/20261125_as1464_as3270_420/README.md#sieve-totals-on-2026-11-26)
 
-### Command-line usability after the current experiments
+### Command-line usability
 
-The standalone entry point is `polyselect N`. A new run picks a bounded search, shows
-its settings, and saves them in a run directory associated with N. Repeating the
-command resumes that run. At completion it writes `results/best.poly` and emits the
-same polynomial on stdout, so `polyselect "$N" > chosen.poly` also works.
+```sh
+build/polyselect "$N" --show-settings
+sh tests/gpu_free.sh && build/polyselect "$N" > chosen.poly
+```
 
-1. **Show progress through all three stages.** Stage 1 already counts completed and
-   total special-q roots for the current leading coefficient. Use those counts for its
-   percentage and the measured roots per second for its ETA, as in msieve-s. Label a
-   whole-run estimate separately once the work budget and measured rates support one.
-   In stage 2, show hits processed at effort 0 and the selected inputs processed at
-   effort 50. During streaming, show the backlog until the input total is known. In
-   stage 3, show breadth searches, depth families and final scoring in turn, with
-   completed counts and the leading score once available. Use one updating line on an
-   interactive terminal and occasional timestamped lines in redirected logs. Send
-   progress to stderr for the one-number command.
-2. **Save work within a leading coefficient.** Stage 1 currently commits hits after
-   the entire coefficient. Save validated hits and the matching resume position
-   together at deterministic boundaries within it, including intervals with zero hits.
-   Preserve the GPU batch boundaries and hit ordering. Aim for minutes of repeated GPU
-   work after a hard stop. Report the last durable checkpoint. Interrupt a run partway
-   through a coefficient and during a checkpoint write, then compare its resumed hits
-   and final polynomial with an uninterrupted run and measure the throughput cost.
-3. **Choose defaults from the measured size tiers.** Use the existing `run` pipeline.
-   Pick the stage-1 work target and coefficient range, the assumed sieving parameters
-   and q band, and the funnel settings. Show the work target up front, with a time
-   range when a comparable device has been measured. An explicit search budget or the
-   user's actual sieving parameters take precedence. An explicit run directory lets
-   the user start a second search on the same N.
+The preview shows the proposed search and sieve settings without creating a run directory or
+using the GPU. The second command runs the existing `polyselect run` pipeline, sends progress
+to stderr, and writes the bytes of `results/best.poly` to stdout. Repeating it from the same
+working directory resumes `runs/c<digits>-<hash>`. Use `--run-dir DIR` for a second search.
+
+1. **Progress through all three stages is implemented.** Stage 1 reports the percentage and
+   ETA for the current leading coefficient. Stage 2 reports effort-0 hits and size-optimized
+   inputs. Stage 3 reports breadth, depth and final scoring, including the leading score when
+   available. The display updates in place on a terminal and writes timestamped progress
+   lines to redirected stderr.
+2. **Stage 1 checkpoints within a leading coefficient.** The default interval is 4,096
+   batches. The journal saves validated hits and the resume position even across zero-hit
+   intervals. Stage 2 receives hits and stage 1 checks its hit target at whole-coefficient
+   boundaries. On the RTX 5070, the C125 committed and torn checkpoint tests reproduced the
+   uninterrupted winner byte for byte. The C194 wide-q restart reproduced all 72 hits.
+   [Checkpoint and timing measurements](measurements/20261130_stage1_checkpoint/README.md)
+3. **The one-number command reads editable defaults.** `search` sets the stage-1 coefficient
+   multiplier, hit target, q cap and downstream search effort. `sieve` sets the lattice and
+   scoring band. Each table independently selects its first `through_digits` at or above
+   the digit count. Numeric funnel options use their names from `settings.json`. Explicit
+   run options override the file on a new search. The run saves the effective settings in
+   `selection.json` before stage 1 starts and uses them on resume. Edits take effect on the
+   next new search without a rebuild. A deployed binary looks beside itself for the file,
+   or accepts another path via `--defaults FILE`. [Editable defaults](polyselect-defaults.json)
+
+**What the defaults rest on (December 1).**
+- Each `sieve` row has a `source`. Most rows are the user's own settings for a job of that
+  size. Two are guesses, labelled "not the user's": C178–C179 and C180–C186.
+- The C180–C186 row comes from CADO's params.c180/c185. It ranked AS1464's C180, AS1632's
+  C182, AS2232's C183 and AS2484's C185. The scoring parameters only rank polynomials in
+  stages 2/3, but these two rows want the user's confirmation.
+- The sieve parameters depend on the siever, not smoothly on size (the user, December 2).
+  - From about C195 the user sieves with cuda-sieve, which gets far more relations per q
+    range than ggnfs. Below that, jobs go to NFS@Home's ggnfs queues: 14e, 15e and 16e only.
+  - So the C187–C194 row (the user's C188, 15e, 50M–240M) fits only its low end.
+  - C195–C200 is the user's cuda-sieve setting for a C198: 32/33, 15.5 (`16,16384`), q from
+    80M.
+  - When a job's siever and parameters are known, pass `--params`, `--lattice` and
+    `--qband`.
+- Each `search` row's `reference` is a measured run of that tier. The top tier is split at
+  C210 with the same settings, so a C211–C220 job shows the C214's pace and not the
+  C204's.
+
+**Stage 1 time.** The stage 1 cost of a special-q root grows with the coefficient's p range.
+- Across this week's jobs, roots per second came to about K / (p-range width), where K is:
+  - on the RTX 5070, 1.05–1.2e11 from C178 to C208, but less on narrow ranges: about
+    1.0e11 at C167, 0.85e11 at C158 and 0.7e11 at C148;
+  - 1.22–1.26e11 on the RTX 4080 SUPER (sm_89, `make CUDA=89`), measured on AS3432's C194;
+  - 1.39–1.45e11 on the RTX 5070 Ti, measured on AS2982's C196;
+  - 1.76e11 on the RTX 5080 at C204, about 1.6–1.7e11 at C214, and 1.52e11 at a C172's
+    2.5–3.5M widths (a second 5080).
+- Each figure's runs and sources are in
+  [the stage 1 rate measurement](measurements/20261201_stage1_rate/README.md).
+- The p range is about 1M wide at C150, 7–9M around C193 and 50M at C217.
+- `measurements/20261115_as3366/qroots.cpp` counts a coefficient's roots in seconds.
+- Polynomials per root fall with size: about 3.0e-3 at C157, 1.5–1.6e-3 at C192–C193 and
+  1.1–1.2e-3 at C214. Their product gives how many coefficients a hit target needs.
+- These projections came within about 5–10% of the AS1134, AS1632 and AS2484 runs.
+- Two cautions:
+  - The first minutes of a coefficient's ETA can mislead (AS3373380).
+  - The target is met only at whole coefficients, so a 2^33 tier can run one long
+    coefficient past it. AS1134, the C192 and AS3432 capped the count with `--max-coeff`
+    instead.
+- A C217 at the top tier needs about 1.9 billion roots: about 245 h of stage 1 on an RTX
+  5070.
+
+**Lattice choice.** Through **C150 inclusive**, the default is **13e** (`logI=13, J=4096`).
+C151 starts **14e** (`14,8192`). The recent C144 and C148 production sieves both used 13e,
+with rational/algebraic large-prime bounds 29/30 and q starting at 10M. The C148 was still
+collecting at q=25.67M, so that tier scores 10M–27M. C157 and C158 used 14e. The C158 top-up
+started at 27.6M, within the 10M–30M scoring band for C151–158.
+[C144 sieve](../code/cuda-sieve/work/AS9336-1309/sieve.runlog) · [C148 sieve](../code/cuda-sieve/work/AS3373380-2759/sieve.runlog) · [C157 and C158 two-chunk sieves](measurements/20261125_as1464_as3270_420/README.md#sieve-totals-on-2026-11-26)
+
+**Sensitivity of the saved finalists, December 1.** On the CPU we rescored all 181 C144,
+340 C148 and 343 C151 polynomial/skew configurations at both 13e and 14e. Both arms used
+29/30 bounds, seven q points from 10M to 27M, each candidate's saved skew and the pipeline's
+final-validation settings. Each geometry used its corresponding MurphyE area. On all three
+numbers the geometries selected the same polynomial and skew, and the same five best distinct
+polynomial pairs. On C151 alone we also extended the 14e band to 30M. The winning polynomial
+stayed the same and its preferred skew moved from 11.33M to 10.88M, reproducing the original
+export. The two skews scored within 0.005% of each other in both 14e bands. To measure the
+sieve crossover, use the saved C151 polynomial at fixed skew and compare usable relations
+per second across matched early, middle and late q windows.
+[Lattice comparison, score table and reproduction commands](measurements/20261201_lattice_cutoff/README.md)
+
+When the actual sieve job is known, supply its `--lattice logI,J` and `--qband qmin,qmax,points`.
+The selector computes MurphyE's effective exponent as `(logI + log2(J) + 1) / 2`, which makes
+its area equal to `2^logI × J × qmin` and handles half steps. An explicit `--params` supplies
+the MurphyE bounds verbatim. To rank by MurphyE alone, give `--params` and either
+`--lattice ''` or `--qband ''`. The stage-1 `--qmax` controls collision search independently.
+Repeating the number alone restores the saved window. To specify an absolute cap on a new
+search or repeat it on a resume, give `--no-q-bound --qmax Q` together.
+Larger sieve tiers start from the archived scoring jobs, including the unusually high q band
+of the C204 run. Their boundaries and q ranges are provisional. The default work targets keep
+the measured polylocal tiers, with a 30,000-hit pilot through C144. Adaptive handoff to the
+sieve remains an M8 experiment.
 
 ## Risks
 
@@ -1386,3 +1459,6 @@ same polynomial on stdout, so `polyselect "$N" > chosen.poly` also works.
 | 2026-11-29 | after M7 | **AS9336 (C167) on the local RTX 5070, done**, the second job of `runs/as3373380_as9336.sh` (build f68f24b0). `polyselect run`, all three stages, 21:12–23:30: polylocal's C159–C172 tier (multiples of 2520 to 800,000, q to each coefficient's bound), the user's C166 parameters `job:30,31,14,25000000`, lattice 14,8192, qband 25M–85M. Stage 1 6,230 s, 20 coefficients (2520–55440), 819,980 polynomials; e0 431 s; ropt 1,592 s; 2.3 h in all. 757,532 unique. Winner murphy s0011, c5 40320, score 2.265639e8, MurphyE 5.12974e-08, tracker E 7.5308e-13 at skew 1.21e7: 1.070 of the mean of the tracker's stored polynomials (+0.89 sd, 82nd percentile), 0.987 of the records' line; the fourteen jobs since 11-25 average 0.995 of the mean. Trimmed to 89 MB (hits kept as hits.ms.xz). AS1632's C182 follows (`runs/as1632.sh`, started 23:33). Model ranking only |
 | 2026-11-30 | after M7 | **AS1632 (C182) on the local RTX 5070, done** (`runs/as1632`, `runs/as1632.sh`, queued after AS9336; build f68f24b0; no linear-algebra stops, the user's msieve matrix build beside it from about 06:00). `polyselect run`, all three stages, 23:33–06:54: polylocal's C173–C186 tier (multiples of 27720 to 1.2M, q to each coefficient's bound), `job:31,32,15,45000000`, lattice 15,16384, qband 45M–200M. Stage 1 23,871 s (6.6 h; 6.9 h projected), 6 coefficients (27720–166320), 1,205,201 polynomials; e0 750 s; ropt 1,844 s; 7.4 h in all. 1,146,126 unique. Winner breadth s0040, c5 221760 (a 27720, 55440 or 110880 hit times 8, 4 or 2), score 6.596476e8, MurphyE 1.465175e-08, tracker E 8.4369e-14 at skew 5.38e7: 0.957 of the mean of the tracker's stored polynomials (−0.58 sd, 28th percentile; −1.44 within ±10 digits), 0.892 of the records' line; the fifteen jobs since 11-25 average 0.992 of the mean. Trimmed to 127 MB (hits kept as hits.ms.xz). Model ranking only |
 | 2026-11-30 | after M7 | **AS2484 (C185) on the local RTX 5070, done** (`runs/as2484`, `runs/as2484.sh`, started 07:54 after five quiet minutes; no linear-algebra stops). It ran build 0adb415e, the 07:49 rebuild of the root tree with the first (P1) stage 1 checkpoint journal: 2,294 checkpoints written (each a line in `runs/as2484.out`), none used, and `in-progress.log` discarded at the end. `polyselect run`, all three stages, 07:54–18:37: polylocal's C173–C186 tier (multiples of 27720 to 1.2M, q to each coefficient's bound), `job:31,32,15,45000000`, lattice 15,16384, qband 45M–200M. Stage 1 36,028 s (10.0 h; 10.8 h projected), 5 coefficients (27720–138600), 1,281,709 polynomials; e0 849 s; ropt 1,711 s; 10.7 h in all. 1,216,952 unique. Winner breadth s0001, c5 55440, score 5.066947e8, MurphyE 1.113322e-08, tracker E 5.4400e-14 at skew 7.57e7: 1.031 of the mean of the tracker's stored polynomials (+0.40 sd, 64th percentile), 0.980 of the records' line; the sixteen jobs since 11-25 average 0.995 of the mean. Trimmed to 135 MB (hits kept as hits.ms.xz). Model ranking only |
+| 2026-12-01 | after M7 | **AS3432 (C194) on a rented RTX 4080 SUPER, done** (the user's run; sm_89, `make CUDA=89`, build ff92f58a from commit 42b5c9a; `results/` copied to `runs/as3432/results`, SOURCE.txt). `polyselect run`, all three stages, from 00:38 UTC: the first four multiples of 138600 each to q 2^33 (`--max-coeff 554400`, about 1.21 billion roots), the 15e parameters `job:32,33,15,50000000`, lattice 15,16384, qband 50M–240M. 1,792,574 unique polynomials. Winner murphy s0001, c5 4989600, score 6.111924e8, MurphyE 1.232789e-08, tracker E 1.4366e-14 at skew 5.10e7: 0.988 of the mean of the tracker's stored polynomials (−0.16 sd, 43rd percentile), 0.986 of the records' line; the seventeen jobs since 11-25 average 0.994. Stage 1 21.8 h (4 coefficients, 1,866,362 polynomials, 1.50–1.59e-3 per root), run 22.8 h: K 1.22–1.26e11, 1.12x the RTX 5070 at the same widths (`measurements/20261201_stage1_rate/`). Model ranking only |
+| 2026-12-02 | after M7 | **AS1734 (C172) on a second rented RTX 5080, done** (the user's run, a test of the card; build 6c9543ce; `results/` copied to `runs/as1734/results`, SOURCE.txt). `polyselect run`, all three stages: polylocal's C159–C172 tier (multiples of 2520 to 800,000, q to each coefficient's bound), the C170 parameters `job:30,31,14,25000000`, lattice 14,8192, qband 25M–105M. 754,843 unique polynomials. Winner murphy s0008, c5 15120, score 1.968958e8, MurphyE 3.322889e-08, tracker E 3.8284e-13 at skew 4.07e7: 1.080 of the mean of the tracker's stored polynomials (+1.02 sd, 86th percentile), 0.992 of the records' line; the eighteen jobs since 11-25 average 0.999. Stage 1 ran at about 47,000 roots/s over its first four coefficients (K about 1.55e11 at 3.0–3.5M widths), a healthy 5080. Model ranking only |
+| 2026-12-02 | after M7 | **AS2982 (C196) on a rented RTX 5070 Ti, done** (the user's run, a test of the card; build 6c9543ce; `results/` copied to `runs/as2982/results`, SOURCE.txt). `polyselect run`, all three stages: the first four multiples of 138600 each to q 2^33 (`--max-coeff 554400`, about 1.14 billion roots), ranked with the C188 row (`job:32,33,15,50000000`, lattice 15,16384, qband 50M–240M; the user's cuda-sieve setting for this size, 15.5 from 80M, came later). 1,671,698 unique polynomials. Winner breadth s0002, c5 415800, score 5.258458e8, MurphyE 1.048622e-08, tracker E 1.0946e-14 at skew 1.42e8: 0.990 of the mean of the tracker's stored polynomials (−0.14 sd, 44th percentile), 0.999 of the records' line; the nineteen jobs since 11-25 average 0.998. Stage 1 19.3 h (4 coefficients, 1,742,363 polynomials), run 19.9 h: K 1.39–1.45e11, 1.29x the RTX 5070 at the same widths (`measurements/20261201_stage1_rate/`). Model ranking only |

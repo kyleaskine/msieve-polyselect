@@ -44,9 +44,13 @@ struct RunError : std::runtime_error {
 
 class RunDir {
   public:
+    enum class Lock { Acquire, Defer };
     /* opens the directory (creating it) and takes its lock; throws RunError if another
-       process holds it */
-    explicit RunDir(const std::string &dir, RunProgress *progress = nullptr);
+       process holds it. Defer permits inspecting settings without filesystem writes. */
+    explicit RunDir(const std::string &dir, RunProgress *progress = nullptr, FILE *messages = stdout,
+                    Lock lock = Lock::Acquire);
+    void lock();
+    bool locked() const { return lock_fd_ >= 0; }
     ~RunDir();
     RunDir(const RunDir &) = delete;
     RunDir &operator=(const RunDir &) = delete;
@@ -59,7 +63,7 @@ class RunDir {
     /* see above; prints "reusing <step>" or "rebuilding <step>" to `out` when a record
        exists. Thread-safe. */
     bool done(const std::string &step, const Json &signature, const std::vector<std::string> &outputs,
-              FILE *out = stdout);
+              FILE *out = nullptr);
     /* commits a step whose outputs are at partial(rel); throws std::runtime_error on an
        I/O error. Thread-safe for different steps. */
     void commit(const std::string &step, const Json &signature, const std::vector<std::string> &outputs,
@@ -74,6 +78,7 @@ class RunDir {
     /* status.json: {"stage": ..., "updated": <unix time>, ...extra}; thread-safe */
     void status(const std::string &stage, const Json &extra = Json::object());
     RunProgress *progress() const { return progress_; }
+    FILE *messages() const { return messages_; }
     void say(const char *format, ...) __attribute__((format(printf, 2, 3)));
     /* logs/<step>.log, truncated; throws std::runtime_error */
     FILE *open_log(const std::string &step);
@@ -83,6 +88,7 @@ class RunDir {
   private:
     std::string dir_;
     RunProgress *const progress_;
+    FILE *const messages_;
     int lock_fd_ = -1;
     std::mutex status_mutex_;
 };
@@ -92,6 +98,7 @@ class RunDir {
  * instead of input order, so its results depend only on the set of polynomials */
 extern const char *const kLegacyV1;
 extern const char *const kCanonicalV1;
+void require_run_policy(const std::string &saved, const std::string &requested);
 
 /* the run's config.json: the ordering policy and the build that made the run, written
  * by its first command; returns the policy every command of the run uses. `requested`
@@ -99,7 +106,8 @@ extern const char *const kCanonicalV1;
  * unknown policy, or one other than the run's, is refused (RunError), and so is another
  * build unless allow_other_build. Then that build is added to config.json's
  * "continued_by" list (once) and the mix is said on stderr, so the run directory keeps
- * the record. An import can request stock sopt when creating the run or following
+ * the record. With a deferred lock the configuration is only checked.
+ * An import can request stock sopt when creating the run or following
  * standalone stage 1 before size optimization. Later commands inherit the choice. */
 std::string check_run_config(RunDir &run, const std::string &requested, const std::string &build,
                              bool allow_other_build, bool stock_sopt = false);

@@ -57,6 +57,7 @@
 #include <vector>
 
 #include "core/sha256.h"
+#include "core/diagnostic.h"
 #include "driver/build_info.h"
 #include "driver/commands.h"
 #include "driver/json.h"
@@ -73,9 +74,6 @@ namespace ps {
 
 std::atomic<int> g_stage1_interrupts{0};
 std::atomic<bool> g_stage1_hard_stop{false};
-
-/* --qmin/--qmax: special-q stay well below 2^64, so q^2 fits the two-word layout */
-const long long kStage1QLimit = 1LL << 62;
 
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
@@ -133,8 +131,9 @@ std::string time_stamp()
 }
 
 /* the run's settings: stage1/settings.json, fixed by the first run */
-Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
+Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inherited_coeffs = nullptr)
 {
+    a.require_explicit_qmax();
     if (!parse_integer(a.n, n) || mpz_sgn(n.get()) <= 0)
         throw RunError("--n must be a positive integer");
     const size_t digits = mpz_sizeinbase(n.get(), 10);
@@ -155,7 +154,9 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
     s.set("degree", Json::integer((long long)s1::kDegree));
     s.set("stage1_norm", Json::number(norm));
     Json coeffs = Json::object();
-    if (!a.coeff_list.empty()) {
+    if (inherited_coeffs) {
+        coeffs = *inherited_coeffs;
+    } else if (!a.coeff_list.empty()) {
         if (!a.min_coeff.empty() || !a.max_coeff.empty() || a.coeff_mult >= 0)
             throw RunError("--coeff-list replaces --min-coeff, --max-coeff and --coeff-mult");
         std::ifstream in(a.coeff_list);
@@ -174,6 +175,8 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
             throw RunError(a.coeff_list + ": no coefficients");
         coeffs.set("list", list);
     } else {
+        if (a.coeff_mult == 0 || a.coeff_mult > 0xffffffffLL)
+            throw RunError("--coeff-mult must be from 1 to 4294967295");
         Mpz lo, hi;
         if (a.min_coeff.empty())
             mpz_set_ui(lo.get(), 1);
@@ -184,9 +187,7 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
         else if (!parse_integer(a.max_coeff, hi) || mpz_sgn(hi.get()) <= 0)
             throw RunError("--max-coeff must be a positive integer");
         if (mpz_cmp(lo.get(), hi.get()) > 0)
-            throw RunError("--min-coeff " + lo.str() + " is above --max-coeff " + hi.str());
-        if (a.coeff_mult == 0 || a.coeff_mult > 0xffffffffLL)
-            throw RunError("--coeff-mult must be from 1 to 4294967295");
+            throw RunError("maximum coefficient " + hi.str() + " is below the effective minimum " + lo.str());
         coeffs.set("min", Json::integer(lo));
         coeffs.set("max", Json::integer(hi));
         coeffs.set("multiplier", Json::integer(a.coeff_mult > 0 ? a.coeff_mult : 0));
@@ -199,8 +200,6 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm)
     if (qmin > qmax)
         throw RunError("--qmin " + std::to_string(qmin) + " is above --qmax " + std::to_string(qmax) +
                        (a.qmax > 0 ? "" : " (msieve's 2^32 - 1: a window above it needs --qmax)"));
-    if (a.no_q_bound && a.qmax <= 0)
-        throw RunError("--no-q-bound makes --qmax absolute, so it needs an explicit --qmax");
     q.set("qmin", Json::integer(qmin));
     /* without the bound the top is named qmax_absolute, a key older builds don't read: they
        stop at a missing "qmax" rather than apply the bound to the units left. The default
@@ -245,14 +244,66 @@ bool any_given(const Stage1Args &a)
 
 } // namespace
 
+void Stage1Args::require_explicit_qmax() const
+{
+    if (no_q_bound && qmax <= 0)
+        throw RunError("--no-q-bound makes --qmax absolute, so it needs an explicit --qmax");
+}
+
+Json number_stage1_settings(Stage1Args a, const Json *saved)
+{
+    Mpz n;
+    double norm;
+    if (!saved)
+        return make_settings(a, n, norm);
+    if (!parse_integer(a.n, n) || n.str() != saved->at("n").number_text())
+        throw RunError("the saved run is for a different N; use another --run-dir");
+
+    const Json &coeffs = saved->at("coefficients");
+    const bool inherit_coeffs = a.coeff_list.empty() && a.min_coeff.empty() && a.max_coeff.empty() && a.coeff_mult < 0;
+    if (!inherit_coeffs && a.coeff_list.empty() && !coeffs.has("list")) {
+        if (a.min_coeff.empty()) a.min_coeff = coeffs.at("min").number_text();
+        if (a.max_coeff.empty()) a.max_coeff = coeffs.at("max").number_text();
+        if (a.coeff_mult < 0 && coeffs.at("multiplier").as_int() != 0)
+            a.coeff_mult = coeffs.at("multiplier").as_int();
+    }
+    const Json &audit = saved->at("audit");
+    const bool absolute = audit.has("qmax_absolute") || (audit.has("bound") && audit.at("bound").as_string() == "none");
+    if (a.qmin < 0) a.qmin = audit.at("qmin").as_int();
+    if (a.qmax < 0) {
+        a.qmax = audit.at(audit.has("qmax_absolute") ? "qmax_absolute" : "qmax").as_int();
+        a.no_q_bound = absolute;
+    } else if (absolute && !a.no_q_bound) {
+        throw RunError("this run has an absolute q window; give --no-q-bound with --qmax to repeat its cap");
+    }
+    if (a.aprog < 0) a.aprog = audit.at("aprog").as_int();
+    if (a.stage1_norm.empty()) a.stage1_norm = saved->at("stage1_norm").number_text();
+    if (a.num_polys < 0) a.num_polys = saved->at("num_polys").as_int();
+    Json wanted = make_settings(a, n, norm, inherit_coeffs ? &coeffs : nullptr);
+    wanted.set("batch", saved->at("batch"));
+    Json expected = *saved;
+    if (audit.has("bound") && absolute) { // original --no-q-bound settings
+        Json q = Json::object();
+        q.set("qmin", audit.at("qmin"));
+        q.set("qmax_absolute", audit.at("qmax"));
+        q.set("aprog", audit.at("aprog"));
+        expected.set("audit", q);
+    }
+    if (wanted != expected)
+        throw RunError("stage 1 settings differ from this run; use another --run-dir");
+    return *saved;
+}
+
 int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *cmd, const char *cpu_flag)
 {
     const bool has = i + 1 < argc;
     const std::string s = argv[i];
     auto num = [&](long long &v) {
         char *end = nullptr;
-        v = strtoll(argv[++i], &end, 10);
-        return *end == 0 && v >= 0;
+        const char *value = argv[++i];
+        errno = 0;
+        v = strtoll(value, &end, 10);
+        return end != value && *end == 0 && !errno && v >= 0;
     };
     bool ok = true;
     if (s == "--n" && has)
@@ -298,7 +349,7 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
     else
         return 0;
     if (!ok) {
-        fprintf(stderr, "%s: bad argument '%s'\n", cmd, argv[i]);
+        diagnostic("%s: invalid value '%s' for %s\n", cmd, argv[i], s.c_str());
         return -1;
     }
     return 1;
@@ -317,7 +368,7 @@ Stage1Interrupts::~Stage1Interrupts()
     sigaction(SIGINT, &old_, nullptr);
 }
 
-Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
+Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run), a_(std::move(a))
 {
     /* settings: fixed by the first run */
     const std::string settings_rel = "stage1/settings.json";
@@ -328,7 +379,9 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
         settings = Json::parse(read_file(run_.path(settings_rel)));
         n_ = settings.at("n").as_mpz();
         norm_ = settings.at("stage1_norm").as_double();
-        if (any_given(a_)) {
+        if (resolved && *resolved != settings)
+            throw RunError("saved stage 1 settings differ from the resolved run settings");
+        if (!resolved && any_given(a_)) {
             Stage1Args b = a_;
             if (b.n.empty())
                 b.n = n_.str();
@@ -349,9 +402,15 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a) : run_(run), a_(std::move(a))
         }
         ads_ = unit_sequence(settings, n_);
     } else {
-        if (a_.n.empty())
-            throw RunError("--n N is needed to start stage 1");
-        settings = make_settings(a_, n_, norm_);
+        if (resolved) {
+            settings = *resolved;
+            n_ = settings.at("n").as_mpz();
+            norm_ = settings.at("stage1_norm").as_double();
+        } else {
+            if (a_.n.empty())
+                throw RunError("--n N is needed to start stage 1");
+            settings = make_settings(a_, n_, norm_);
+        }
         ads_ = unit_sequence(settings, n_); /* refuses an empty sequence before it is fixed */
         new_settings_ = settings.dump() + "\n";
     }
@@ -420,7 +479,7 @@ void Stage1Job::open()
     hits_ = std::make_unique<s1::HitLog>(run_.path("stage1/hits.log"));
     if (hits_->truncated()) {
         fprintf(log_.get(), "hits.log: dropped a torn tail of %llu bytes\n", (unsigned long long)hits_->truncated());
-        printf("hits.log: dropped a torn tail of %llu bytes (that unit is redone)\n",
+        run_.say("hits.log: dropped a torn tail of %llu bytes (that unit is redone)\n",
                (unsigned long long)hits_->truncated());
     }
     for (const auto &u : hits_->units())

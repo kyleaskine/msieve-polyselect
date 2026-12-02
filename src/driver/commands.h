@@ -18,5 +18,6 @@ int cmd_annotate(int argc, char **argv);
 int cmd_stage1(int argc, char **argv);
 /* polyselect run (src/driver/run_cmd.cpp) */
 int cmd_run(int argc, char **argv);
+int cmd_number(int argc, char **argv);
 
 } // namespace ps

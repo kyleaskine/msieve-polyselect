@@ -1,4 +1,5 @@
 #include "core/poly.h"
+#include "core/diagnostic.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -39,10 +40,9 @@ void divide_content_cado(ZPoly &f, int side)
     zpoly_content(c, f);
     if (mpz_cmp_ui(c.get(), 1) == 0)
         return;
-    gmp_fprintf(stderr,
-                "# Warning: the polynomial on side %d has non-trivial content (gcd of coeffs = %Zd).\n"
-                "# Dividing it out, as CADO's cado_poly_set_plist does.\n",
-                side, c.get());
+    diagnostic("# Warning: the polynomial on side %d has non-trivial content (gcd of coeffs = %s).\n"
+               "# Dividing it out, as CADO's cado_poly_set_plist does.\n",
+               side, c.str().c_str());
     for (Mpz &x : f.c)
         mpz_divexact(x, x, c);
 }
