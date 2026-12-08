@@ -239,7 +239,7 @@ mkdir -p "$w"
 make build/libps_host.a
 g++ -O2 -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Isrc \
     "$m/audit.cpp" build/libps_host.a -lgmp -lm -o "$w/audit"
-awk -v RS= -v ORS='\n\n' 'NR % 100 == 1' runs/c214/import/hits.poly > "$w/c214-e0.poly"
+xz -dc runs/c214/import/hits.poly.xz | awk -v RS= -v ORS='\n\n' 'NR % 100 == 1' > "$w/c214-e0.poly"  # compressed 2026-12-02
 "$w/audit" "$w/c214-e0.poly" 0 4 0 --stock-sopt > "$w/c214-e0.stock.tsv"
 "$w/audit" "$w/c214-e0.poly" 0 4 1 > "$w/c214-e0.recovery.tsv"
 python3 "$m/audit_summary.py" "$w"

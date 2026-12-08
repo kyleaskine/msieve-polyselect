@@ -145,6 +145,11 @@ retained at this snapshot, including the test-sieve relation files and
 the pinned binaries used by the AS2664 run. The three experiments
 occupy about 3.0 GiB under `runs/` including their work products.
 
+On December 2 `runs/as2664`, `runs/as1464_control` and `runs/as3270_control` were
+trimmed to save disk (each has a `DELETED.txt`). Their effort-0 logs, stage 1 resume
+records and breadth pools were deleted, and their hits are kept as `stage1/hits.ms.xz`,
+checked against `summary.json`. Every file linked above is still there.
+
 ```text
 $ du -sh build runs
 441M    build

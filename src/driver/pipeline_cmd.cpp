@@ -32,7 +32,9 @@
  *                  the best --finalists rows plus every murphy row, with the skews
  *                  MurphyE proposes under CADO's and the job's bounds, scored at
  *                  their declared skews
- *   export         results/best.poly, finalists.poly, summary.json, report.txt
+ *   export         results/best.poly, finalists.poly, summary.json, report.txt; the
+ *                  polynomials in best.poly and finalists.poly have skew right after n
+ *                  (msieve's order), the other files the reference's, skew last
  *
  * Root optimization runs in --workers threads (at most 2, as the reference's processes),
  * each with its own GPU session; --cpu runs it and the sopt steps on the CPU. Exit
@@ -976,6 +978,43 @@ std::string fmt_g(const char *fmt, double x)
     return buf;
 }
 
+/* best.poly's and finalists.poly's polynomial text, in the form msieve reads best (the
+   user, 2026-12-02):
+   - a negative leading coefficient makes f -f. -f has f's roots, so m stays the common
+     root mod n and g is unchanged; Res(-f, g) = -Res(f, g), still divisible by n; and
+     |f| is the same everywhere, so the skew, alpha and MurphyE are too.
+   - the skew line follows n.
+   The run's other files (seeds, pools, scores, summary.json) keep the polynomial as found
+   and the reference driver's order, skew last; every reader here takes the keys in any
+   order. */
+std::string export_poly_text(const Json &poly)
+{
+    Json p = poly;
+    const int d = py_degree(p);
+    if (d >= 0 && mpz_sgn(p.at("c" + std::to_string(d)).as_mpz().get()) < 0)
+        for (int i = 0; i <= d; i++) {
+            const std::string key = "c" + std::to_string(i);
+            if (!p.has(key))
+                continue;
+            Mpz v = p.at(key).as_mpz();
+            mpz_neg(v.get(), v.get());
+            p.set(key, Json::integer(v));
+        }
+    const std::string t = cado_poly_text(p);
+    const size_t at = t.rfind("skew:");
+    if (at == std::string::npos || (at && t[at - 1] != '\n'))
+        return t;
+    const size_t end = t.find('\n', at);
+    std::string skew = t.substr(at, end == std::string::npos ? std::string::npos : end + 1 - at);
+    if (skew.back() != '\n')
+        skew += '\n';
+    const std::string rest = t.substr(0, at) + (end == std::string::npos ? "" : t.substr(end + 1));
+    if (rest.compare(0, 2, "n:") != 0)
+        return skew + rest;
+    const size_t n_end = rest.find('\n');
+    return rest.substr(0, n_end + 1) + skew + rest.substr(n_end + 1);
+}
+
 void Pipeline::export_results(size_t search_count, const std::vector<Json> &validated)
 {
     const std::vector<std::string> outputs = {"results/best.poly", "results/finalists.poly", "results/summary.json",
@@ -996,7 +1035,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
         };
         const msieve839::Analysis tracker = tracker_analysis(winner);
         run_.write_partial(outputs[0], best_poly_comment(winner, S.params, S.lattice, S.qband, tracker) +
-                                           cado_poly_text(winner.at("poly")));
+                                           export_poly_text(winner.at("poly")));
         std::string fin;
         for (size_t i = 0; i < validated.size(); i++) {
             const Json &r = validated[i];
@@ -1004,7 +1043,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             fin += (i ? "\n" : "") + std::string("# ") + r.at("phase").as_string() + " " +
                    r.at("search").as_string() + " rank " + r.at("rank").number_text() + " configuration " +
                    configuration(r) + " source_content " + (sc ? sc->number_text() : "1") + " score " +
-                   fmt_g("%.12g", r.at("score").as_double()) + "\n" + cado_poly_text(r.at("poly"));
+                   fmt_g("%.12g", r.at("score").as_double()) + "\n" + export_poly_text(r.at("poly"));
         }
         run_.write_partial(outputs[1], fin);
         const bool lattice = !S.lattice.empty();
@@ -1305,7 +1344,8 @@ int cmd_annotate(int argc, char **argv)
                 body += old.substr(at, end - at);
             at = end;
         }
-        if (body != cado_poly_text(winner.at("poly")))
+        /* skew after n since 2026-12-02; runs exported before have it last */
+        if (body != export_poly_text(winner.at("poly")) && body != cado_poly_text(winner.at("poly")))
             throw RunError(run.path("results/best.poly") + " isn't summary.json's winner");
         const std::string comment = best_poly_comment(winner, setting("params"), setting("lattice"),
                                                       setting("qband"), tracker_analysis(winner));

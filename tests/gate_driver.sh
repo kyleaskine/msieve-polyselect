@@ -44,6 +44,36 @@ section() {
         on { print }' "$1" | sed '$ s/,$//'
 }
 
+# best.poly and finalists.poly are written for msieve (since 2026-12-02): each block's
+# skew right after n, and f negated when its leading coefficient is negative. The reference
+# driver wrote the skew last and kept the sign. This puts a block in one form for comparing:
+# skew last, leading coefficient positive. Both sides go through it.
+canonical() {
+    awk 'function flush(   i, k, top, neg, key, v) {
+             top = -1
+             for (i = 1; i <= nl; i++)
+                 if (L[i] ~ /^c[0-9]+:/) {
+                     k = substr(L[i], 2) + 0
+                     if (k > top) { top = k; neg = (L[i] ~ /^c[0-9]+: *-/) }
+                 }
+             for (i = 1; i <= nl; i++) {
+                 if (neg && L[i] ~ /^c[0-9]+:/) {
+                     key = L[i]; sub(/:.*/, "", key)
+                     v = L[i]; sub(/^c[0-9]+: */, "", v)
+                     if (v ~ /^-/) v = substr(v, 2); else if (v != "0") v = "-" v
+                     print key ": " v
+                 } else
+                     print L[i]
+             }
+             if (s != "") print s
+             nl = 0; s = ""
+         }
+         /^skew:/ { s = $0; next }
+         /^$/ { flush(); print; next }
+         { L[++nl] = $0 }
+         END { flush() }'
+}
+
 same() {
     if cmp -s "$1" "$2"; then
         return 0
@@ -123,9 +153,13 @@ for run in $runs; do
         echo "gate_driver: $run: best.poly doesn't open with its two comment lines"
         fail=$((fail + 1))
     fi
-    tail -n +3 "$dir/results/best.poly" > "$work/$run.best"
-    same "$work/$run.best" "$ref/results/best.poly" "best.poly"
-    same "$dir/results/finalists.poly" "$ref/results/finalists.poly" "finalists.poly"
+    tail -n +3 "$dir/results/best.poly" | canonical > "$work/$run.best"
+    canonical < "$ref/results/best.poly" > "$work/$run.best.ref"
+    same "$work/$run.best" "$work/$run.best.ref" "best.poly"
+    canonical < "$dir/results/finalists.poly" > "$work/$run.finalists"
+    canonical < "$ref/results/finalists.poly" > "$work/$run.finalists.ref"
+    same "$work/$run.finalists" "$work/$run.finalists.ref" "finalists.poly"
+    rm -f "$work/$run.best.ref" "$work/$run.finalists" "$work/$run.finalists.ref"
     for key in n input_polynomials searches objective winner finalists final_scoring partial_murphy_searches; do
         section "$dir/results/summary.json" "$key" > "$work/$run.mine"
         section "$ref/results/summary.json" "$key" > "$work/$run.ref"

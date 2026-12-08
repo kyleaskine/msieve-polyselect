@@ -105,7 +105,9 @@ Read these first:
   (legacy-v1 text rules), `src/driver` (subcommands; `polyselect import` and `polyselect
   ropt`, the reference driver's two halves, the latter's pipeline as a library in
   `pipeline.h`, whose best.poly opens with a two-line msieve-style comment (C<digits>,
-  the window score and MurphyE, msieve's E at its best skew), which `polyselect annotate`
+  the window score and MurphyE, msieve's E at its best skew), and whose best.poly and
+  finalists.poly are written as msieve reads them (skew right after n, f negated when its
+  leading coefficient is negative; the other run files keep the polynomial as found), which `polyselect annotate`
   writes into runs exported before 2026-11-20, and which `gate-driver` skips; the run directory, its step checkpoints and the ordering policies,
   `rundir.h`; JSON with Python's dict order and `json.dumps` bytes, `json.h`; the
   reference driver's readers and row rules and the e0 ranking key, `pyformats.h`;

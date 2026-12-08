@@ -24,7 +24,7 @@ This collects it.
 - The other GPUs' runs were on rented boxes. Their logs stayed there, so their numbers
   come from what the user pasted. Each source is named below.
 
-**Results, RTX 5070** (`krate.tsv`, 79 coefficients):
+**Results, RTX 5070** (`krate.tsv`, 89 coefficients):
 
 | job | p width | K (×1e11), median and range | polys per root |
 |---|---:|---:|---:|
@@ -33,11 +33,13 @@ This collects it.
 | C157 (AS3270, both arms) | 0.74–0.99M | 0.80 (0.73–0.84) | 3.0–4.0e-3 |
 | C158 (AS1464, both arms) | 0.83–1.08M | 0.85 (0.83–0.89) | 2.9–3.4e-3 |
 | C167 (AS9336) | 1.70–2.57M | 0.97 (0.92–1.07) | 2.1–2.7e-3 |
+| C177 (AS276, `polyselect N`; added 2026-12-03) | 2.57–3.49M | 1.08 (1.01–1.12) | 1.96–2.34e-3 |
 | C178 (AS2664) | 2.88–3.86M | 1.10 (1.06–1.15) | 1.9–2.3e-3 |
 | C182 (AS1632) | 3.94–5.00M | 1.16 (1.11–1.20) | 1.75–1.9e-3 |
 | C185 (AS2484) | 5.35–6.63M | 1.18 (1.15–1.23) | 1.6–1.85e-3 |
 | C193 (AS1134, q to 2^33) | 7.09–8.53M | 1.11 (1.09–1.14) | 1.5–1.65e-3 |
 | C208 (AS3366, the 2^32–2^33 band) | 20.4–22.3M | 1.05 (0.98–1.07) | 1.14–1.25e-3 |
+| C217 (AS4788 at 6126120 = 360360·17, q to 2^33; added 2026-12-03) | 47.6M | 1.09 | 1.05e-3 |
 
 **Results, other GPUs:**
 
@@ -51,7 +53,7 @@ This collects it.
 
 **What it means.**
 - **K is roughly constant only from about C175 up.**
-  - On the 5070 it stays at 1.05–1.2e11 for p ranges 3M to 22M wide (C178 to C208).
+  - On the 5070 it stays at about 1.05–1.2e11 for p ranges 3M to 48M wide (C177 to the C217).
   - Below that it falls: about 1.0e11 at C167, 0.8–0.85e11 at C157–C158 and 0.7e11 at C148.
   - So a root costs a fixed amount on top of its share of the p range, and narrow ranges feel
     the fixed part. On small jobs, project with the K measured at that size, not 1.1e11.
