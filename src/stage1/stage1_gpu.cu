@@ -44,33 +44,33 @@ template <bool kWide>
 __global__ void k_trans_pp32_r32(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint32_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp32_r32<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
 template <bool kWide>
 __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp32_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
 template <bool kWide>
 __global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
                                  uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp64_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
 /* ---- the collision engine -------------------------------------------------------------- */
@@ -887,15 +887,15 @@ class GpuBackend : public CollisionBackend {
             if (variant == 2)
                 (wide ? k_trans_pp64_r64<true> : k_trans_pp64_r64<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 1)
                 (wide ? k_trans_pp32_r64<true> : k_trans_pp32_r64<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint64_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else
                 (wide ? k_trans_pp32_r32<true> : k_trans_pp32_r32<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint32_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             S1_CHECK(cudaGetLastError());
             j += g.num_p * g.num_roots;
         }

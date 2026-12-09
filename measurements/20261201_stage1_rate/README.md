@@ -24,7 +24,7 @@ This collects it.
 - The other GPUs' runs were on rented boxes. Their logs stayed there, so their numbers
   come from what the user pasted. Each source is named below.
 
-**Results, RTX 5070** (`krate.tsv`, 89 coefficients):
+**Results, RTX 5070** (`krate.tsv`, 92 coefficients):
 
 | job | p width | K (×1e11), median and range | polys per root |
 |---|---:|---:|---:|
@@ -40,6 +40,7 @@ This collects it.
 | C193 (AS1134, q to 2^33) | 7.09–8.53M | 1.11 (1.09–1.14) | 1.5–1.65e-3 |
 | C208 (AS3366, the 2^32–2^33 band) | 20.4–22.3M | 1.05 (0.98–1.07) | 1.14–1.25e-3 |
 | C217 (AS4788 at 6126120 = 360360·17, q to 2^33; added 2026-12-03) | 47.6M | 1.09 | 1.05e-3 |
+| C217 (AS4788 at 332640, 277200, 554400, q to 2^33; added 2026-12-07) | 52.4–53.9M | 1.01 (0.995–1.08) | 1.02–1.14e-3 |
 
 **Results, other GPUs:**
 
@@ -47,24 +48,32 @@ This collects it.
 |---|---|---:|---:|---|
 | RTX 5080 | C204, 360360–1081080 to 2^33 | 14.4–15.1M | 1.755–1.764 | the box's stage1.log lines, pasted 2026-11-25 (1.27–1.31e-3 polys per root) |
 | RTX 5080 (a second box) | AS1734 C172, all 13 coefficients (2520–35280) to their bounds | 2.46–3.50M | 1.448–1.581 (median 1.52) | the box's stage1.log lines, pasted 2026-12-02 (2.1–2.3e-3 polys per root; stage 1 1.82 h, run 2.24 h) |
+| RTX 5080 (the second box) | AS4788 C217, 360360–1801800 to 2^33 | 50.0–53.4M | 1.498–1.588 (median 1.56) | the box's stage1.log, copied 2026-12-07 to `runs/as4788/logs/` (in `krate.tsv`; 1.06–1.16e-3 polys per root; stage 1 119.2 h) |
 | RTX 5080 | C214, 2^32–2^33 band | 39M at 360360 | about 1.6–1.7 | 4,165–4,305 roots/s, `../20261117_c214/` (1.16e-3 per root) |
 | RTX 4080 SUPER (sm_89) | AS3432 C194, 138600–554400 to 2^33 | 7.39–8.89M | 1.224–1.261 (median 1.24) | the box's stage1.log lines, pasted 2026-12-01 (1.50–1.59e-3 polys per root; stage 1 21.8 h, run 22.8 h) |
+| RTX 5070 Ti Laptop GPU (the user's laptop) | AS564 C205, 360360–2162160 to 2^33 (`polyselect N`) | 15.6–16.8M | 0.867–0.916 (median 0.905) | the terminal's lines, pasted 2026-12-07 (the run directory was lost: each coefficient's time from its end-time stamps, its roots from the root counter; 1.23–1.34e-3 polys per root; stage 1 84.1 h, run 85.2 h) |
 | RTX 5070 Ti | AS2982 C196, 138600–554400 to 2^33 | 7.96–9.58M | 1.388–1.447 (median 1.43) | the box's stage1.log lines, pasted 2026-12-02 (1.50–1.57e-3 polys per root; stage 1 19.3 h, run 19.9 h) |
 
 **What it means.**
 - **K is roughly constant only from about C175 up.**
-  - On the 5070 it stays at about 1.05–1.2e11 for p ranges 3M to 48M wide (C177 to the C217).
+  - On the 5070 it stays at about 1.05–1.2e11 for p ranges 3M to 48M wide (C177 to the C217),
+    and about 1.0–1.08e11 at 52–54M (AS4788's 332640 at 1.08e11, then 277200 and 554400 at
+    0.995–1.01e11 over the weekend of 12-05; whether that 8% was the width or the machine
+    is not known).
   - Below that it falls: about 1.0e11 at C167, 0.8–0.85e11 at C157–C158 and 0.7e11 at C148.
   - So a root costs a fixed amount on top of its share of the p range, and narrow ranges feel
     the fixed part. On small jobs, project with the K measured at that size, not 1.1e11.
 - **Against the 5070 at similar widths:**
   - the RTX 5080 is about 1.6× on wide ranges (1.76e11 at 15M, where the 5070 is near
     1.08e11) and about 1.45–1.5× on narrow ones (a second 5080's 1.52e11 at 2.5–3.5M, where
-    the 5070 is about 1.0–1.05e11). A faster GPU gains less where the fixed cost per root
+    the 5070 is about 1.0–1.05e11), and that second 5080 is about 1.5× at 50–54M (1.56e11
+    on AS4788, where the 5070 ran 1.0–1.08e11). A faster GPU gains less where the fixed cost per root
     weighs more;
   - the 4080 SUPER 1.12× (1.24e11 against AS1134's 1.11e11 at the same 7–9M widths);
   - the 5070 Ti 1.29× (1.43e11 against AS1134's 1.11e11 at 7–9.6M widths), about 1.15× the
     4080 SUPER at the same widths.
+  - the 5070 Ti Laptop GPU about 0.85× (0.905e11 at 15.6–16.8M, where the 5070 runs about
+    1.05–1.1e11; AS564, 2026-12-07), so about 0.63× the desktop 5070 Ti.
   - Those remote figures rest on one job per box, each from its stage1.log lines.
 - **Polynomials per root fall with size,** from about 4e-3 at C148 to 1.5–1.65e-3 at C193
   and 1.15–1.3e-3 at C204–C214. Within a job they vary by about ±10% from coefficient to

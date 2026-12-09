@@ -46,3 +46,25 @@ run: best.poly at 8057.4 s
 554400	5687653	13650368	7.963M	296526464	16397.6	18084	1.440e11	1.504e-3
 run: stage 1 done at 69486.2 s, e0 drained at 70552.8 s (after stage 1, sopt on the GPU), ranked at 70553.1 s
 run: best.poly at 71788.1 s
+
+## RTX 5070 Ti Laptop GPU (the user's laptop), AS564 C205 (`polyselect N`, run directory under the
+## laptop's build/, lost with it), the terminal's lines, pasted 2026-12-07
+# No per-coefficient seconds or root counts: the terminal shows each coefficient's end time. Start
+# 2026-12-03 23:49:22 = 11:54:40 (stage 1's end) - 302718.0 s ("stage 1 done at"); with "best.poly at
+# 306733.7 s" that gives 13:01:35.7, the results files' mtime. Roots and p ranges from
+# coefficient_ranges (the root counter, exact to q = 1 on the ×17 run).
+[2026-12-04 11:54:03] coeff 360360: found 292754 polys (292754 valid collisions; 292754 published)
+[2026-12-04 23:19:51] coeff 720720: found 289821 polys (289821 valid collisions; 582575 published)
+[2026-12-05 20:38:04] coeff 1081080: found 553825 polys (553825 valid collisions; 1136400 published)
+[2026-12-06 11:58:15] coeff 1441440: found 404109 polys (404109 valid collisions; 1540509 published)
+[2026-12-07 00:45:52] coeff 1801800: found 328147 polys (328147 valid collisions; 1868656 published)
+[2026-12-07 11:54:40] coeff 2162160: found 291749 polys (291749 valid collisions; 2160405 published)
+run: stage 1 done at 302718.0 s, e0 drained at 304581.6 s (after stage 1, sopt on the GPU), ranked at 304581.9 s
+run: best.poly at 306733.7 s
+# a_d, width, roots, seconds, roots/s, K, polys/root
+# 360360   16.81M 237104481 43481 5453 9.16e10 1.23e-3
+# 720720   16.35M 224490124 41148 5456 8.92e10 1.29e-3
+# 1081080  16.08M 428746680 76693 5590 8.99e10 1.29e-3
+# 1441440  15.90M 300916321 55211 5450 8.67e10 1.34e-3
+# 1801800  15.76M 266826532 46057 5793 9.13e10 1.23e-3
+# 2162160  15.64M 233445387 40128 5818 9.10e10 1.25e-3

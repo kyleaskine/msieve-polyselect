@@ -540,6 +540,84 @@ void check_specialq_above_2_32()
     }
 }
 
+void check_equal_prefix_transforms()
+{
+    /* Adjacent C116 records at a_d = 840. The second q has q^2 = 2^32 mod p^2,
+       so its Montgomery multiplication leaves the preceding prefix unchanged.
+       The expected residues are (start - qroot) / q^2 modulo p^2. */
+    const uint32_t p = 29893, start = 864166364;
+    const uint64_t q1 = 1648991, q2 = 21436883;
+    const SpecialQ batch[] = {{q1, q1 * q1, 1558179880192ull}, {q2, q2 * q2, 32849312357766ull}};
+    const uint32_t expected[] = {233752721, 142987898};
+    uint32_t roots32[2] = {};
+    uint64_t planes[4] = {};
+    trans_pp32_r32<false>(0, 0, &p, 1, &start, 1, nullptr, roots32, batch, nullptr, 2, 2, 1, 0, 1);
+    trans_pp32_r64<false>(0, 0, &p, 1, &start, 1, nullptr, planes, batch, nullptr, 2, 2, 1, 0, 2);
+    for (unsigned i = 0; i < 2; i++) {
+        CHECK(roots32[i] == expected[i]);
+        CHECK((int64_t)planes[i] == (int64_t)expected[i] - (int64_t)p * p);
+        CHECK(planes[2 + i] == expected[i]);
+    }
+
+    /* The 64-bit Montgomery identity is 2^64 mod p^2. Give the wide q two
+       roots with known offsets -1 and -2, after a non-coprime q to skip. */
+    const uint32_t p64 = 65537;
+    const uint64_t pp = (uint64_t)p64 * p64, start64 = 25;
+    const uint64_t wide_q = (1ull << 32) + pp;
+    const u128 square = (u128)wide_q * wide_q;
+    const uint64_t step = (uint64_t)(square % pp);
+    const SpecialQ wide[] = {{3, 9, 7}, {p64, pp, 0}, {wide_q, (uint64_t)square, start64 + step},
+                             {wide_q, (uint64_t)square, start64 + 2 * step}};
+    const SpecialQHi hi[] = {{}, {}, {(uint64_t)(square >> 64), 0}, {(uint64_t)(square >> 64), 0}};
+    int64_t roots64[4] = {};
+    trans_pp64_r64<false, true>(0, 0, &p64, 1, &start64, 1, nullptr, roots64, wide, hi, 4, 4, 1, 0, 1);
+    CHECK(roots64[0] == 2 && roots64[1] == 0 && roots64[2] == -1 && roots64[3] == -2);
+}
+
+void check_quarter_offset_transforms()
+{
+    for (unsigned variant = 0; variant < 3; variant++) {
+        const uint32_t p = variant == 0 ? 50021 : variant == 1 ? 65521 : 5000003;
+        const uint64_t pp = (uint64_t)p * p;
+        const uint64_t positive_end = (3 * pp + 3) / 4;
+        const uint64_t q = variant == 2 ? (1ull << 32) + 5 : 7;
+        const u128 qq = (u128)q * q;
+        const SpecialQ batch[] = {{3, 9, 2}, {3, 9, 3}, {p, pp, 0}, {q, (uint64_t)qq, 4}};
+        const SpecialQHi hi[] = {{}, {}, {}, {(uint64_t)(qq >> 64), 0}};
+        const uint64_t residues[] = {0, positive_end - 1, positive_end, positive_end + 1};
+        for (const uint64_t residue : residues) {
+            const uint64_t start = (9 * residue + 2) % pp;
+            const uint32_t start32 = (uint32_t)start;
+            uint32_t narrow[4] = {};
+            uint64_t wide[4] = {};
+            int64_t wide_modulus[4] = {};
+            if (variant == 0)
+                trans_pp32_r32<false>(0, 0, &p, 1, &start32, 1, nullptr, narrow, batch, nullptr,
+                                      4, 4, 1, 0, 1, true);
+            else if (variant == 1)
+                trans_pp32_r64<false>(0, 0, &p, 1, &start32, 1, nullptr, wide, batch, nullptr,
+                                      4, 4, 1, 0, 1, true);
+            else
+                trans_pp64_r64<false, true>(0, 0, &p, 1, &start, 1, nullptr, wide_modulus, batch, hi,
+                                            4, 4, 1, 0, 1, true);
+            for (unsigned i = 0; i < 4; i++) {
+                const int64_t offset = variant == 0 ? (int32_t)narrow[i] :
+                    variant == 1 ? (int64_t)wide[i] : wide_modulus[i];
+                if (i == 2) {
+                    CHECK(offset == 0);
+                    continue;
+                }
+                CHECK(4 * offset >= -(int64_t)pp && 4 * offset < 3 * (int64_t)pp);
+                const uint64_t nonnegative = offset < 0 ? offset + (int64_t)pp : offset;
+                const u128 square = (u128)batch[i].p * batch[i].p;
+                CHECK((square * nonnegative + batch[i].root_lo) % pp == start);
+                if (i == 0)
+                    CHECK(nonnegative == residue);
+            }
+        }
+    }
+}
+
 /* the three transform kernels on special-q above 2^32 against the same kernel on an
    equivalent narrow batch: per p, q^2 and the roots reduced mod p^2 with 128-bit
    arithmetic (not s1_mod_wide), and each distinct q replaced by a distinct 32-bit value
@@ -991,6 +1069,8 @@ int main(int, char **argv)
     check_coefficient();
     check_wide_arith();
     check_specialq_above_2_32();
+    check_equal_prefix_transforms();
+    check_quarter_offset_transforms();
     check_wide_transforms();
     check_ad_sequence();
     check_hitlog();

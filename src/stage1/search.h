@@ -52,6 +52,7 @@ struct Batch {
     uint32_t num_specialq = 0;
     uint32_t num_q = 0; /* distinct q values among them */
     uint32_t shift = 0, key_bits = 0, num_aprog_vals = 1;
+    bool quarter_offset = false;
 };
 
 /* what a backend counted for one batch (the engine's statistics, and capacity events:
@@ -104,6 +105,7 @@ struct SearchOptions {
        bound and, with qmax above 2^32 - 1, msieve's clamp too. The hits are still
        checked as always (the c_{d-2} bound, Kleinjung's check) */
     bool q_bound = true;
+    bool quarter_offset = false;            /* use [-p^2/4, 3*p^2/4) with aprog == 1 */
 };
 
 /* a coefficient's outcome */
