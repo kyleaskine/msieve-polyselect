@@ -1,0 +1,22 @@
+c194-correctness-compare.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 102000000 other 6976800 - 16744320
+mode=compare lanes=1 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=1622 entries=56314439875 wide=0 multi_plane=0 repeated_q=1622 hits=134 sha256=5407b789a567f62b6b39bb3c719aed3e65ce6a23b562b6e2659343fbc2097430 engine_ms=4901.141215 common_bytes=280001224 packed_bytes=788347478 bucket_bytes=183949291 counting_bytes=607371638 survivors=22661761442 peak_survivors=14034762 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0
+result q_roots=82715 collisions=134 polys=134 hit_sha256=57257bea23d609be19ded1f1098302263a8e036c9df43904bddf5125a0f7f9e1 wall=36.875779
+
+c194-two-planes-compare.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 100100000 other 6976800 - 16744320
+mode=compare lanes=1 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=167 entries=5664464000 wide=0 multi_plane=167 repeated_q=167 hits=16 sha256=7e40f12aaca41b58ec9e783583cd9994698e2e051dca86b655a054f67208686f engine_ms=485.394591 common_bytes=280000600 packed_bytes=775764566 bucket_bytes=179653147 counting_bytes=589063090 survivors=2241917513 peak_survivors=13550450 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0
+result q_roots=4160 collisions=16 polys=16 hit_sha256=8ff2d73fc62880256543ebb20f67a1658c6c96f87f7126829eb6c4cd48ac86b2 wall=5.344503
+
+c217-correctness-compare.txt
+coeff 332640 norm 6.15e+32 specialq 4294967296 - 4295967296 other 38235760 - 91765824
+mode=compare lanes=1 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=1455 entries=50563952000 wide=1455 multi_plane=0 repeated_q=1455 hits=12 sha256=5fb52a1d596d2c29a610dbecad51196aa9ca6861c682ddddddeb8e1b8f7fd8a6 engine_ms=4390.453951 common_bytes=280000440 packed_bytes=788871766 bucket_bytes=184076851 counting_bytes=608480694 survivors=20395846832 peak_survivors=14064192 packed_grows=0,0,0 packed_hash_cuts=1454 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0
+result q_roots=16000 collisions=12 polys=12 hit_sha256=c9cc65fbc0fba213d2d7ee435f286419b29f587e8502cdb182891c1a7cfcdb00 wall=41.467447
+
+synthetic.txt
+synthetic exact match: 17 pairs, forced alias 7316081
+lane batches=1 entries=81 wide=1 multi_plane=1 repeated_q=1 hits=17 sha256=78d61489b7aa67521bc00c6b5e868d4972d5da845b36e3dbb3c8600baad2983b engine_ms=3.676192 common_bytes=768 packed_bytes=19758272 bucket_bytes=6298675 counting_bytes=16779688 survivors=12 peak_survivors=12 packed_grows=1,1,1 packed_hash_cuts=1 bucket_grows=1 bucket_found_grows=1 counting_found_grows=1
+

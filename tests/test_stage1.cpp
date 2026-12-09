@@ -32,6 +32,7 @@
 #include "stage1/partial.h"
 #include "stage1/prime_sieve.h"
 #include "stage1/search.h"
+#include "stage1/trans_short.h"
 
 using namespace ps;
 using namespace ps::s1;
@@ -574,6 +575,83 @@ void check_equal_prefix_transforms()
     CHECK(roots64[0] == 2 && roots64[1] == 0 && roots64[2] == -1 && roots64[3] == -2);
 }
 
+template <unsigned Groups>
+void check_short_wide_transform()
+{
+    constexpr uint32_t p[] = {65537, 65539, 65535};
+    constexpr uint32_t num_p = 3, num_roots = 2, entries = 8;
+    constexpr uint64_t start[] = {7, 25, 123, 1234, 2345, 3456};
+    const uint64_t wide_q = (1ull << 32) + (uint64_t)p[0] * p[0];
+    uint64_t qs[] = {3, p[0], 0};
+    qs[Groups - 1] = wide_q;
+    const uint32_t root_counts[] = {2, 3, 2};
+    std::vector<SpecialQ> q;
+    std::vector<SpecialQHi> hi;
+    for (uint32_t g = 0; g < Groups; g++) {
+        const u128 square = (u128)qs[g] * qs[g];
+        for (uint32_t r = 0; r < root_counts[g]; r++) {
+            u128 root = (7 + 5 * r) % square;
+            if (qs[g] == wide_q)
+                root += (u128)1 << 64;
+            q.push_back({qs[g], (uint64_t)square, (uint64_t)root});
+            hi.push_back({(uint64_t)(square >> 64), (uint64_t)(root >> 64)});
+        }
+    }
+    const uint32_t records = (uint32_t)q.size(), stride = records * entries;
+    const ShortQGroups groups = short_q_groups(q.data(), records, Groups);
+    constexpr uint32_t ends[] = {2, 5, 7};
+    for (uint32_t i = 0; i < Groups; i++)
+        CHECK(groups.end[i] == ends[i]);
+
+    for (uint32_t planes : {1u, 2u, 5u})
+        for (bool quarter : {false, true}) {
+            if (quarter && planes != 1)
+                continue;
+            for (uint32_t tile_size : {1u, 2u, 4u, 8u}) {
+                // Single-plane buffers are reused without a clear. A stale nonzero
+                // key must be overwritten even when this progression is noncoprime.
+                std::vector<int64_t> output(stride * planes, planes == 1 ? 99 : 0);
+                for (uint32_t i = 0; i < output.size(); i++)
+                    if (i % entries >= num_p * num_roots)
+                        output[i] = 99; // An adjacent group owns these slots.
+                auto general = output;
+                const uint32_t tiles = (records + tile_size - 1) / tile_size;
+                for (uint32_t tile = 0; tile <= tiles; tile++)
+                    for (uint32_t pi = 0; pi < num_p; pi++) {
+                        if (tile < tiles)
+                            trans_pp64_r64<false, true>(pi, tile, p, num_p, start, num_roots, nullptr, general.data(),
+                                                       q.data(), hi.data(), records, tile_size, entries, 0, planes,
+                                                       quarter);
+                        trans_pp64_r64_short<Groups, true>(pi, tile, p, num_p, start, num_roots, output.data(),
+                                                          q.data(), hi.data(), groups, records, tile_size, entries,
+                                                          planes, quarter);
+                    }
+                CHECK(output == general);
+                for (uint32_t r = 0; r < records; r++)
+                    for (uint32_t i = 0; i < num_p * num_roots; i++) {
+                        const uint64_t progression = p[i % num_p], pp = progression * progression;
+                        const bool coprime = std::gcd(progression, q[r].p) == 1;
+                        const uint64_t root = (uint64_t)(((u128)hi[r].root_hi << 64 | q[r].root_lo) % pp);
+                        const uint64_t square = (uint64_t)(((u128)q[r].p * q[r].p) % pp);
+                        for (uint32_t plane = 0; plane < planes; plane++) {
+                            const int64_t offset = output[plane * stride + r * entries + i];
+                            if (!coprime) {
+                                CHECK(offset == 0);
+                                continue;
+                            }
+                            const int64_t modulus = (int64_t)pp;
+                            const int64_t lo = planes == 1 ? -(int64_t)(pp / (quarter ? 4 : 2)) :
+                                ((int64_t)plane - planes / 2) * modulus;
+                            const int64_t reduced = offset % modulus;
+                            const uint64_t residue = reduced < 0 ? reduced + modulus : reduced;
+                            CHECK(offset >= lo && offset < lo + modulus);
+                            CHECK((((u128)residue * square % pp) + root) % pp == start[i]);
+                        }
+                    }
+            }
+        }
+}
+
 void check_quarter_offset_transforms()
 {
     for (unsigned variant = 0; variant < 3; variant++) {
@@ -1070,6 +1148,9 @@ int main(int, char **argv)
     check_wide_arith();
     check_specialq_above_2_32();
     check_equal_prefix_transforms();
+    check_short_wide_transform<1>();
+    check_short_wide_transform<2>();
+    check_short_wide_transform<3>();
     check_quarter_offset_transforms();
     check_wide_transforms();
     check_ad_sequence();

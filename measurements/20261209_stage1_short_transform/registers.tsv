@@ -1,0 +1,9 @@
+groups	wide_q	registers	stack_bytes	spill_store_bytes	spill_load_bytes
+1	0	56	0	0	0
+1	1	56	0	0	0
+2	0	64	0	0	0
+2	1	64	0	0	0
+3	0	64	0	0	0
+3	1	72	0	0	0
+general	0	64	0	0	0
+general	1	64	0	0	0

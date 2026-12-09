@@ -1,0 +1,31 @@
+trace	phase	device_ms	events	host_launch_ms
+c194-profile-count-full	clear	771.2596	85959	0.0000
+c194-profile-count-full	copy	3.0713	4865	0.0000
+c194-profile-count-full	emit	8.4064	1622	0.0000
+c194-profile-count-full	filter+sort	220.7688	32440	0.0000
+c194-profile-count-full	launch API	0.0000	204357	2293.7416
+c194-profile-count-full	partition	1378.9904	82715	0.0000
+c194-profile-count-full	select records	1230.8469	82715	0.0000
+c194-profile-count-full	transform	1801.7338	4866	0.0000
+c194-profile-packed	clear	1.7886	4866	0.0000
+c194-profile-packed	copy	6.8161	9731	0.0000
+c194-profile-packed	emit	11.9161	1622	0.0000
+c194-profile-packed	filter+sort	1515.1172	3244	0.0000
+c194-profile-packed	launch API	0.0000	14595	280.1844
+c194-profile-packed	partition	2764.8663	4866	0.0000
+c194-profile-packed	transform	1798.8549	4866	0.0000
+c217-profile-count-full	clear	150.4337	18910	0.0000
+c217-profile-count-full	copy	3.1274	5818	0.0000
+c217-profile-count-full	emit	16.3923	1455	0.0000
+c217-profile-count-full	filter+sort	566.2624	29100	0.0000
+c217-profile-count-full	launch API	0.0000	66919	988.4069
+c217-profile-count-full	partition	1192.8668	16000	0.0000
+c217-profile-count-full	select records	1030.8607	16000	0.0000
+c217-profile-count-full	transform	3825.4051	4365	0.0000
+c217-profile-packed	clear	1.8447	4365	0.0000
+c217-profile-packed	copy	6.5232	10183	0.0000
+c217-profile-packed	emit	11.0321	1455	0.0000
+c217-profile-packed	filter+sort	1404.3268	2910	0.0000
+c217-profile-packed	launch API	0.0000	13093	303.5086
+c217-profile-packed	partition	2526.1040	4365	0.0000
+c217-profile-packed	transform	3890.5751	4365	0.0000

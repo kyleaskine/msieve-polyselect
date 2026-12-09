@@ -1,0 +1,41 @@
+trace	phase	device_ms	events	host_launch_ms
+c194-profile-bucket	clear	1.4521	3244	0.0000
+c194-profile-bucket	copy	3.4738	4865	0.0000
+c194-profile-bucket	launch API	0.0000	17839	312.1188
+c194-profile-bucket	partition	3868.8456	11353	0.0000
+c194-profile-bucket	transform	1814.4303	4866	0.0000
+c194-profile-bucket	verify+emit	9651.8736	1622	0.0000
+c194-profile-count	clear	21.9074	3244	0.0000
+c194-profile-count	copy	3.9822	4865	0.0000
+c194-profile-count	emit	280.8911	1622	0.0000
+c194-profile-count	filter+sort	11509.6870	35684	0.0000
+c194-profile-count	launch API	0.0000	43791	720.3500
+c194-profile-count	partition	1640.4923	1622	0.0000
+c194-profile-count	transform	1825.1941	4866	0.0000
+c194-profile-packed	clear	1.7737	4866	0.0000
+c194-profile-packed	copy	6.7172	9731	0.0000
+c194-profile-packed	emit	11.8515	1622	0.0000
+c194-profile-packed	filter+sort	1513.8509	3244	0.0000
+c194-profile-packed	launch API	0.0000	14597	415.9946
+c194-profile-packed	partition	2711.9994	4866	0.0000
+c194-profile-packed	transform	1806.7315	4866	0.0000
+c217-profile-bucket	clear	1.2823	2910	0.0000
+c217-profile-bucket	copy	3.5156	5818	0.0000
+c217-profile-bucket	launch API	0.0000	16000	275.5096
+c217-profile-bucket	partition	2501.3377	10183	0.0000
+c217-profile-bucket	transform	3916.8962	4365	0.0000
+c217-profile-bucket	verify+emit	8803.6075	1455	0.0000
+c217-profile-count	clear	16.0891	2910	0.0000
+c217-profile-count	copy	3.8462	5818	0.0000
+c217-profile-count	emit	242.9468	1455	0.0000
+c217-profile-count	filter+sort	10139.1392	32010	0.0000
+c217-profile-count	launch API	0.0000	39283	561.3131
+c217-profile-count	partition	1412.0369	1455	0.0000
+c217-profile-count	transform	3846.9146	4365	0.0000
+c217-profile-packed	clear	1.6065	4365	0.0000
+c217-profile-packed	copy	6.3144	10183	0.0000
+c217-profile-packed	emit	10.4075	1455	0.0000
+c217-profile-packed	filter+sort	1374.8426	2910	0.0000
+c217-profile-packed	launch API	0.0000	13093	299.0261
+c217-profile-packed	partition	2460.5596	4365	0.0000
+c217-profile-packed	transform	3818.7676	4365	0.0000

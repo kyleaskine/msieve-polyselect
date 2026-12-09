@@ -1,0 +1,79 @@
+short-transform-check/c217-correctness-short-check.txt
+coeff 332640 norm 6.15e+32 specialq 4294967296 - 4295967296 other 38235760 - 91765824
+mode=short-check lanes=2 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=728 entries=25291456741 wide=728 multi_plane=0 repeated_q=728 hits=6 sha256=9dfe1247fd1727c390652adeffef72e80e46417708f66aef3c632429b2c617b2 engine_ms=4412.205533 common_bytes=280000440 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=727 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=63
+q_groups count=2 batches=42
+q_groups count=3 batches=623
+short_batches count=728
+lane batches=727 entries=25272495259 wide=727 multi_plane=0 repeated_q=727 hits=6 sha256=253389a894ad28e8d4dbbeb8a032689b83e91887a630332f4c95bcb9601ead37 engine_ms=4320.155427 common_bytes=280000440 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=727 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=62
+q_groups count=2 batches=43
+q_groups count=3 batches=622
+short_batches count=727
+result q_roots=16000 collisions=12 polys=12 hit_sha256=c9cc65fbc0fba213d2d7ee435f286419b29f587e8502cdb182891c1a7cfcdb00 wall=20.205582
+
+short-transform-check/c217-low-correctness-short-check.txt
+coeff 332640 norm 6.15e+32 specialq 100000000 - 100500000 other 38235760 - 91765824
+mode=short-check lanes=2 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=483 entries=16790392311 wide=0 multi_plane=1 repeated_q=482 hits=2 sha256=82530153aff42e7995e234debd33f4b5afbb375c9ec850ad1e2cf1911c4cb42e engine_ms=2779.254533 common_bytes=280000264 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=483 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=24
+q_groups count=2 batches=15
+q_groups count=3 batches=444
+short_batches count=483
+lane batches=482 entries=16755629594 wide=0 multi_plane=0 repeated_q=482 hits=7 sha256=4861ce2c478508a5f812aaeb02e88cfad9a7fb767063a41f8a1d0cc8df9b409a engine_ms=2792.104832 common_bytes=280000264 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=482 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=28
+q_groups count=2 batches=9
+q_groups count=3 batches=445
+short_batches count=482
+result q_roots=10605 collisions=9 polys=9 hit_sha256=843b67bf2885c120a0ca8e2486975f787948bdbded3990652588ea2da05105b6 wall=14.329622
+
+short-transform-check/synthetic.txt
+short transform exact checks passed on CUDA
+
+short-transform-fallback-check/c194-correctness-short-check.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 102000000 other 6976800 - 16744320
+mode=short-check lanes=2 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=811 entries=28159602825 wide=0 multi_plane=0 repeated_q=811 hits=76 sha256=d6ff78b2f1fc0613eea05377e9dccccd6472435da9a84fd807b65511adc66844 engine_ms=4137.265815 common_bytes=280001224 packed_bytes=788347478 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=2
+q_groups count=2 batches=2
+q_groups count=3 batches=9
+q_groups count=4 batches=13
+q_groups count=5 batches=17
+q_groups count=6 batches=22
+q_groups count=7 batches=169
+q_groups count=8 batches=31
+q_groups count=9 batches=36
+q_groups count=10 batches=36
+q_groups count=11 batches=474
+short_batches count=13
+lane batches=811 entries=28154837050 wide=0 multi_plane=0 repeated_q=811 hits=58 sha256=a505ec5542213a4efdfd45683f05d1327a109d921ca15d08674cb6355e469a3d engine_ms=4163.353916 common_bytes=280001224 packed_bytes=788347478 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=2
+q_groups count=2 batches=1
+q_groups count=3 batches=13
+q_groups count=4 batches=13
+q_groups count=5 batches=22
+q_groups count=6 batches=18
+q_groups count=7 batches=145
+q_groups count=8 batches=43
+q_groups count=9 batches=35
+q_groups count=10 batches=29
+q_groups count=11 batches=490
+short_batches count=16
+result q_roots=82715 collisions=134 polys=134 hit_sha256=57257bea23d609be19ded1f1098302263a8e036c9df43904bddf5125a0f7f9e1 wall=8.177350
+
+short-transform-fallback-check/c194-two-planes-short-check.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 100100000 other 6976800 - 16744320
+mode=short-check lanes=1 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=167 entries=5664464000 wide=0 multi_plane=167 repeated_q=167 hits=16 sha256=7e40f12aaca41b58ec9e783583cd9994698e2e051dca86b655a054f67208686f engine_ms=548.025824 common_bytes=280000600 packed_bytes=775764566 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=0 full_survivors=0 full_peak_survivors=0 full_found_grows=0
+q_groups count=1 batches=5
+q_groups count=2 batches=13
+q_groups count=3 batches=18
+q_groups count=4 batches=15
+q_groups count=5 batches=116
+short_batches count=36
+result q_roots=4160 collisions=16 polys=16 hit_sha256=8ff2d73fc62880256543ebb20f67a1658c6c96f87f7126829eb6c4cd48ac86b2 wall=2.755953
+
+short-transform-fallback-check/synthetic.txt
+short transform exact checks passed on CUDA
+

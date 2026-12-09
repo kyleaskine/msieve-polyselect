@@ -1030,9 +1030,28 @@ for the final polynomial. Two things matter more:
 
    Compare sorted collision multisets, including multiplicity. Exercise repeated roots, hash collisions and capacity replay. Time clearing, partitioning, verification, emission and launches. Record peak working memory per lane and time a two-lane stage 1 slice before proposing production integration. On the C194 one-lane profile, scatter and filter occupied 4.21 of 6.62 seconds. A proposal to replace them should show how much of that time it recovers on both sizes.
 
+   [C194 and C217 collision replay results and reproduction commands](measurements/20261208_stage1_collision_replay/README.md)
+
+   The full 16 MiB table reused per q-root record reduced survivors to
+   1.01% on C194 and 4.59% on C217. Packed matched the collision multisets
+   and won all six paired timing rounds on both slices. The full-table
+   path took 22.49% and 4.75% longer at the paired medians. Close the
+   collision throughput experiment and continue to the short-batch
+   transform. [Full-table replay results and commands](measurements/20261208_stage1_collision_replay/README.md#follow-up-with-the-full-table-per-record)
+
 ### Follow-up work
 
 3. **Short-batch transform.** On C217, record the distribution of distinct q values per batch. Specialize batches with one to three distinct values using explicit group boundaries, register-held prefix products and one batch inversion per p where applicable. Keep the general path for larger batches. Measure this change separately from precomputed per-p reductions, skipping gcd for proven prime p above the q factor-base ceiling, and improving occupancy for the 25-root p group. Check exact residues, zero slots, repeated q roots and wide q. Report registers, spills, transform time and coefficient wall time. The C116 fix already showed how differently kernel and whole-search timings can move. [Transform baseline](measurements/20261208_stage1_prefix/README.md)
+
+   The pp64/r64 prototype matched every checked transform key. On the
+   wide C217 slice, paired medians fell 10.83% for CUDA transform time
+   and 2.74% for two-lane Stage 1 wall time. [Results and reproduction commands](measurements/20261209_stage1_short_transform/README.md)
+
+   Production selects the short kernel for wide pp64/r64 batches with
+   up to three q groups. The regression prefills reused single-plane
+   output to check the noncoprime zero stores. The integrated build
+   passed `make test` and `make gate-stage1`. Its two-lane C217 replay
+   reproduced all 12 polynomials from the packed baseline.
 
 4. **Progression range.** Sweep the p-max multiplier 32, 48 and 64 against `kPScale` 2.4, 4 and 6, beginning on C170 with 64 and 2.4 as the control. Hold the coefficient and q windows fixed and record the offset-plane counts, since `kPScale` also affects automatic offset selection. On C208+, score the same sampled hits with production sopt and the existing Y1-independent candidate spread. Record P/|ν|, e0 tail per hour and finalist quality. Even the saved C188 top-1,000 pool had median P/|ν| of only 15 before narrowing p. [Spread experiment](measurements/20261124_q_quality/README.md) · [Measured ratios](measurements/20261124_q_quality/small_jobs.txt)
 

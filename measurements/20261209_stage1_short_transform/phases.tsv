@@ -1,0 +1,99 @@
+trace	phase	device_ms	events	host_launch_ms
+c217-1-packed	clear	1.6408	4365	0.0000
+c217-1-packed	copy	6.3619	10183	0.0000
+c217-1-packed	emit	10.1363	1455	0.0000
+c217-1-packed	filter+sort	1357.4976	2910	0.0000
+c217-1-packed	launch API	0.0000	13092	244.7528
+c217-1-packed	partition	2393.0169	4365	0.0000
+c217-1-packed	transform	3752.4289	4365	0.0000
+c217-1-short	clear	1.6333	4365	0.0000
+c217-1-short	copy	6.3517	10183	0.0000
+c217-1-short	emit	10.1379	1455	0.0000
+c217-1-short	filter+sort	1357.1863	2910	0.0000
+c217-1-short	launch API	0.0000	13093	262.9881
+c217-1-short	partition	2390.8253	4365	0.0000
+c217-1-short	transform	3350.0820	4365	0.0000
+c217-2-packed	clear	1.6866	4365	0.0000
+c217-2-packed	copy	6.3292	10183	0.0000
+c217-2-packed	emit	10.3883	1455	0.0000
+c217-2-packed	filter+sort	1359.3026	2910	0.0000
+c217-2-packed	launch API	0.0000	13092	233.6358
+c217-2-packed	partition	2394.1325	4365	0.0000
+c217-2-packed	transform	3759.9318	4365	0.0000
+c217-2-short	clear	1.6307	4365	0.0000
+c217-2-short	copy	6.3809	10183	0.0000
+c217-2-short	emit	10.1255	1455	0.0000
+c217-2-short	filter+sort	1357.8627	2910	0.0000
+c217-2-short	launch API	0.0000	13092	239.3619
+c217-2-short	partition	2396.6673	4365	0.0000
+c217-2-short	transform	3350.0703	4365	0.0000
+c217-3-packed	clear	1.7271	4365	0.0000
+c217-3-packed	copy	6.3607	10183	0.0000
+c217-3-packed	emit	10.1430	1455	0.0000
+c217-3-packed	filter+sort	1358.1519	2910	0.0000
+c217-3-packed	launch API	0.0000	13094	234.8921
+c217-3-packed	partition	2393.6593	4365	0.0000
+c217-3-packed	transform	3759.9362	4365	0.0000
+c217-3-short	clear	1.6474	4365	0.0000
+c217-3-short	copy	6.3615	10183	0.0000
+c217-3-short	emit	10.1469	1455	0.0000
+c217-3-short	filter+sort	1358.6148	2910	0.0000
+c217-3-short	launch API	0.0000	13092	261.8114
+c217-3-short	partition	2394.2046	4365	0.0000
+c217-3-short	transform	3352.6391	4365	0.0000
+c217-4-packed	clear	1.6637	4365	0.0000
+c217-4-packed	copy	6.3971	10183	0.0000
+c217-4-packed	emit	10.1578	1455	0.0000
+c217-4-packed	filter+sort	1359.4144	2910	0.0000
+c217-4-packed	launch API	0.0000	13092	211.6251
+c217-4-packed	partition	2391.5049	4365	0.0000
+c217-4-packed	transform	3763.3115	4365	0.0000
+c217-4-short	clear	1.6488	4365	0.0000
+c217-4-short	copy	6.3703	10183	0.0000
+c217-4-short	emit	10.1254	1455	0.0000
+c217-4-short	filter+sort	1357.9110	2910	0.0000
+c217-4-short	launch API	0.0000	13093	236.7229
+c217-4-short	partition	2392.6364	4365	0.0000
+c217-4-short	transform	3355.6439	4365	0.0000
+c217-5-packed	clear	1.6950	4365	0.0000
+c217-5-packed	copy	6.3632	10183	0.0000
+c217-5-packed	emit	10.1415	1455	0.0000
+c217-5-packed	filter+sort	1359.3984	2910	0.0000
+c217-5-packed	launch API	0.0000	13093	234.8161
+c217-5-packed	partition	2393.1211	4365	0.0000
+c217-5-packed	transform	3764.5242	4365	0.0000
+c217-5-short	clear	1.6564	4365	0.0000
+c217-5-short	copy	6.3833	10183	0.0000
+c217-5-short	emit	10.1404	1455	0.0000
+c217-5-short	filter+sort	1358.5636	2910	0.0000
+c217-5-short	launch API	0.0000	13093	253.2224
+c217-5-short	partition	2393.7689	4365	0.0000
+c217-5-short	transform	3355.7627	4365	0.0000
+c217-6-packed	clear	1.7131	4365	0.0000
+c217-6-packed	copy	6.3725	10183	0.0000
+c217-6-packed	emit	10.1437	1455	0.0000
+c217-6-packed	filter+sort	1359.5828	2910	0.0000
+c217-6-packed	launch API	0.0000	13093	190.6251
+c217-6-packed	partition	2386.1022	4365	0.0000
+c217-6-packed	transform	3761.0408	4365	0.0000
+c217-6-short	clear	1.6361	4365	0.0000
+c217-6-short	copy	6.3747	10183	0.0000
+c217-6-short	emit	10.1408	1455	0.0000
+c217-6-short	filter+sort	1357.9239	2910	0.0000
+c217-6-short	launch API	0.0000	13094	242.7897
+c217-6-short	partition	2392.8784	4365	0.0000
+c217-6-short	transform	3353.6600	4365	0.0000
+c217-warmup-packed	clear	1.5816	4365	0.0000
+c217-warmup-packed	copy	6.3064	10183	0.0000
+c217-warmup-packed	emit	10.1481	1455	0.0000
+c217-warmup-packed	filter+sort	1356.5793	2910	0.0000
+c217-warmup-packed	launch API	0.0000	13094	234.2499
+c217-warmup-packed	partition	2390.4868	4365	0.0000
+c217-warmup-packed	transform	3751.8565	4365	0.0000
+c217-warmup-short	clear	1.5865	4365	0.0000
+c217-warmup-short	copy	6.3571	10183	0.0000
+c217-warmup-short	emit	10.1561	1455	0.0000
+c217-warmup-short	filter+sort	1356.2382	2910	0.0000
+c217-warmup-short	launch API	0.0000	13094	240.3833
+c217-warmup-short	partition	2395.2460	4365	0.0000
+c217-warmup-short	transform	3349.5273	4365	0.0000
