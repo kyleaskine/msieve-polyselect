@@ -12,7 +12,8 @@
 # n is the first 125 digits of the stage 1 golden's C157 (ending in 1); a_d from 60 to
 # 400 (6 units), special-q up to 5000 and one offset per progression keep a whole run to
 # a few seconds with 15 polynomials. BIN selects the build; WORK (default
-# build/crash_stage1) holds the runs.
+# build/crash_stage1) holds the runs. OLD_BIN optionally checks that an older
+# executable refuses to resume the quarter-window run.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
 work=${WORK:-build/crash_stage1}
@@ -262,5 +263,47 @@ for resume in "$nbargs" "--no-q-bound --cpu-reference"; do
         fail=$((fail + 1))
     fi
 done
+
+# Crash after the first committed quarter-window unit. An older binary must
+# refuse the settings before writing any centered hits, even with an override.
+quarter=$work/quarter
+interrupted=$work/quarter-interrupted
+trials=$((trials + 1))
+if ! "$bin" stage1 --run-dir "$quarter" $args --offset-alpha 0.25 >> "$log" 2>&1 ||
+    ! grep -q '"aprog_quarter": 1' "$quarter/stage1/settings.json" ||
+    grep -q '"aprog":' "$quarter/stage1/settings.json" ||
+    cmp -s "$quarter/stage1/hits.ms" "$run/stage1/hits.ms"; then
+    echo "crash_stage1: the quarter window did not record distinct hits and settings"
+    fail=$((fail + 1))
+fi
+trials=$((trials + 1))
+POLYSELECT_CRASH_AT=stage1:after-done POLYSELECT_CRASH_UNIT=1 \
+    "$bin" stage1 --run-dir "$interrupted" $args --offset-alpha 0.25 >> "$log" 2>&1
+status=$?
+if [ "$status" -ne 137 ]; then
+    echo "crash_stage1: the quarter-window run did not stop after its first unit"
+    fail=$((fail + 1))
+fi
+if [ -n "${OLD_BIN:-}" ]; then
+    trials=$((trials + 1))
+    cp "$interrupted/stage1/hits.log" "$work/quarter-before.log"
+    "$OLD_BIN" stage1 --run-dir "$interrupted" --cpu-reference --allow-other-build > "$work/older.out" 2>&1
+    status=$?
+    cat "$work/older.out" >> "$log"
+    if [ "$status" -eq 0 ] || ! grep -Fq "JSON: no key 'aprog'" "$work/older.out" ||
+        [ -e "$interrupted/stage1/hits.ms" ] ||
+        ! cmp -s "$work/quarter-before.log" "$interrupted/stage1/hits.log"; then
+        echo "crash_stage1: the old build did not reject the quarter window before writing (status $status)"
+        fail=$((fail + 1))
+    fi
+fi
+trials=$((trials + 1))
+if ! "$bin" stage1 --run-dir "$interrupted" --cpu-reference >> "$log" 2>&1 ||
+    ! cmp -s "$quarter/stage1/hits.ms" "$interrupted/stage1/hits.ms" ||
+    ! cmp -s "$quarter/stage1/hits.log" "$interrupted/stage1/hits.log"; then
+    echo "crash_stage1: the quarter window did not resume with byte-identical hits"
+    fail=$((fail + 1))
+fi
+
 echo "crash_stage1: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
 [ "$fail" -eq 0 ]

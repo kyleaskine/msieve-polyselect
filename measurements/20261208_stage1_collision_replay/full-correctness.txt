@@ -1,0 +1,24 @@
+c194-correctness-compare-full.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 102000000 other 6976800 - 16744320
+mode=compare-full lanes=2 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=811 entries=28159602825 wide=0 multi_plane=0 repeated_q=811 hits=76 sha256=d6ff78b2f1fc0613eea05377e9dccccd6472435da9a84fd807b65511adc66844 engine_ms=3907.343008 common_bytes=280001224 packed_bytes=788347478 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=167102971 full_survivors=284004440 full_peak_survivors=353911 full_found_grows=0
+lane batches=811 entries=28154837050 wide=0 multi_plane=0 repeated_q=811 hits=58 sha256=a505ec5542213a4efdfd45683f05d1327a109d921ca15d08674cb6355e469a3d engine_ms=4065.762398 common_bytes=280001224 packed_bytes=788347478 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=167089647 full_survivors=283891564 full_peak_survivors=353488 full_found_grows=0
+result q_roots=82715 collisions=134 polys=134 hit_sha256=57257bea23d609be19ded1f1098302263a8e036c9df43904bddf5125a0f7f9e1 wall=14.909777
+
+c194-two-planes-compare-full.txt
+coeff 60060 norm 2.34e+29 specialq 100000000 - 100100000 other 6976800 - 16744320
+mode=compare-full lanes=1 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=167 entries=5664464000 wide=0 multi_plane=167 repeated_q=167 hits=16 sha256=7e40f12aaca41b58ec9e783583cd9994698e2e051dca86b655a054f67208686f engine_ms=666.198815 common_bytes=280000600 packed_bytes=775764566 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=0 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=175108803 full_survivors=113460343 full_peak_survivors=687334 full_found_grows=0
+result q_roots=4160 collisions=16 polys=16 hit_sha256=8ff2d73fc62880256543ebb20f67a1658c6c96f87f7126829eb6c4cd48ac86b2 wall=3.654673
+
+c217-correctness-compare-full.txt
+coeff 332640 norm 6.15e+32 specialq 4294967296 - 4295967296 other 38235760 - 91765824
+mode=compare-full lanes=2 device=NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB
+lane batches=728 entries=25291456741 wide=728 multi_plane=0 repeated_q=728 hits=6 sha256=9dfe1247fd1727c390652adeffef72e80e46417708f66aef3c632429b2c617b2 engine_ms=3494.423197 common_bytes=280000440 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=727 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=207511491 full_survivors=1161425429 full_peak_survivors=1604647 full_found_grows=0
+lane batches=727 entries=25272495259 wide=727 multi_plane=0 repeated_q=727 hits=6 sha256=253389a894ad28e8d4dbbeb8a032689b83e91887a630332f4c95bcb9601ead37 engine_ms=3758.617313 common_bytes=280000440 packed_bytes=788871766 bucket_bytes=0 counting_bytes=0 survivors=0 peak_survivors=0 packed_grows=0,0,0 packed_hash_cuts=727 bucket_grows=0 bucket_found_grows=0 counting_found_grows=0 full_count_bytes=207529227 full_survivors=1160424870 full_peak_survivors=1605201 full_found_grows=0
+result q_roots=16000 collisions=12 polys=12 hit_sha256=c9cc65fbc0fba213d2d7ee435f286419b29f587e8502cdb182891c1a7cfcdb00 wall=21.965280
+
+synthetic.txt
+synthetic exact match: 17 pairs, 12 full-table survivors
+lane batches=1 entries=81 wide=1 multi_plane=1 repeated_q=1 hits=17 sha256=78d61489b7aa67521bc00c6b5e868d4972d5da845b36e3dbb3c8600baad2983b engine_ms=3.993216 common_bytes=768 packed_bytes=19758272 bucket_bytes=6298675 counting_bytes=16779708 survivors=13 peak_survivors=13 packed_grows=1,1,1 packed_hash_cuts=1 bucket_grows=1 bucket_found_grows=1 counting_found_grows=1 full_count_bytes=16778665 full_survivors=12 full_peak_survivors=12 full_found_grows=1
+

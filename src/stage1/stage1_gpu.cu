@@ -5,6 +5,7 @@
  * statistics histogram. After the filter it is this project's packed slots (below): from
  * there on no kernel corresponds to the reference's. */
 #include "stage1/stage1_gpu.h"
+#include "stage1/trans_short.h"
 
 #include <cuda_runtime.h>
 #include <cub/cub.cuh>
@@ -44,33 +45,51 @@ template <bool kWide>
 __global__ void k_trans_pp32_r32(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint32_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp32_r32<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
 template <bool kWide>
 __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const uint32_t *start_roots,
                                  uint32_t num_roots, uint64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp32_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
 template <bool kWide>
 __global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
                                  uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
-                                 uint32_t num_entries, uint32_t num_aprog_vals)
+                                 uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp64_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
                                  num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals);
+                                 num_entries, 0, num_aprog_vals, quarter_offset);
+}
+
+template <unsigned Groups>
+__global__ void k_trans_pp64_short_wide(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
+                                       uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
+                                       const SpecialQHi *q_hi, ShortQGroups groups, uint32_t num_specialq,
+                                       uint32_t specialq_block, uint32_t num_entries, uint32_t num_aprog_vals,
+                                       bool quarter_offset)
+{
+    trans_pp64_r64_short<Groups, true>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p,
+                                      start_roots, num_roots, roots_out, q_batch, q_hi, groups, num_specialq,
+                                      specialq_block, num_entries, num_aprog_vals, quarter_offset);
+}
+
+inline auto short_q_kernel(uint32_t groups)
+{
+    return groups == 1 ? k_trans_pp64_short_wide<1> :
+           groups == 2 ? k_trans_pp64_short_wide<2> : k_trans_pp64_short_wide<3>;
 }
 
 /* ---- the collision engine -------------------------------------------------------------- */
@@ -765,6 +784,10 @@ class GpuBackend : public CollisionBackend {
         tpb_[1][1] = (uint32_t)fa.maxThreadsPerBlock;
         S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64<true>));
         tpb_[2][1] = (uint32_t)fa.maxThreadsPerBlock;
+        for (uint32_t groups = 1; groups <= kShortQGroups; groups++) {
+            S1_CHECK(cudaFuncGetAttributes(&fa, short_q_kernel(groups)));
+            short_tpb_[groups - 1] = (uint32_t)fa.maxThreadsPerBlock;
+        }
 
         /* the first lane, as before lanes; more while the free memory holds each one's
            fixed buffers (measured from the first, and at least its transform output, in
@@ -861,6 +884,10 @@ class GpuBackend : public CollisionBackend {
         if (b.num_aprog_vals > 1)
             S1_CHECK(cudaMemsetAsync(L.root_array.p, 0, (size_t)n * root_bytes, stream));
 
+        const bool use_short_q = wide && pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;
+        const ShortQGroups short_bounds =
+            use_short_q ? short_q_groups(b.q, b.num_specialq, b.num_q) : ShortQGroups{};
+        const auto short_kernel = use_short_q ? short_q_kernel(b.num_q) : nullptr;
         uint32_t j = 0;
         for (DevGroup &g : dev_groups_) {
             const int variant = pp_is_64_ ? 2 : root_bytes == 8 ? 1 : 0;
@@ -871,7 +898,9 @@ class GpuBackend : public CollisionBackend {
                 total_blocks = 1000;
             if (total_blocks < 1)
                 total_blocks = 1;
-            const uint32_t tpb = tpb_[variant][wide];
+            uint32_t tpb = tpb_[variant][wide];
+            if (use_short_q)
+                tpb = std::min(tpb, short_tpb_[b.num_q - 1]);
             uint32_t size_x = tpb < 256 ? tpb : 256;
             uint32_t blocks_x, blocks_y, size_y;
             for (;;) {
@@ -884,18 +913,22 @@ class GpuBackend : public CollisionBackend {
             }
             const dim3 grid(blocks_x, blocks_y), block(size_x);
             /* the wide instances only for a batch with high words */
-            if (variant == 2)
+            if (short_kernel)
+                short_kernel<<<grid, block, 0, stream>>>(
+                    g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
+                    qh, short_bounds, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
+            else if (variant == 2)
                 (wide ? k_trans_pp64_r64<true> : k_trans_pp64_r64<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 1)
                 (wide ? k_trans_pp32_r64<true> : k_trans_pp32_r64<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint64_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else
                 (wide ? k_trans_pp32_r32<true> : k_trans_pp32_r32<false>)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint32_t *)g.roots.p, g.num_roots, (uint32_t *)L.root_array.p + j, L.q.p,
-                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals);
+                    qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             S1_CHECK(cudaGetLastError());
             j += g.num_p * g.num_roots;
         }
@@ -956,6 +989,7 @@ class GpuBackend : public CollisionBackend {
     };
     const int dev_;
     uint32_t warp_size_ = 32, tpb_[3][2] = {{256, 256}, {256, 256}, {256, 256}}; /* [variant][wide] */
+    uint32_t short_tpb_[kShortQGroups] = {};
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
     std::vector<DevGroup> dev_groups_; /* the coefficient's progressions, read by every lane */

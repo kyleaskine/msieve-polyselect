@@ -124,17 +124,17 @@ class HostBackend : public CollisionBackend {
                     trans_pp64_r64<true, kWide>(x, 0, g->p.data(), num_p, g->start_roots.data(), g->num_roots,
                                                 p_arr.data() + base, (int64_t *)roots64.data() + base, b.q, b.q_hi,
                                                 b.num_specialq, b.num_specialq, num_entries_, b.shift,
-                                                b.num_aprog_vals);
+                                                b.num_aprog_vals, b.quarter_offset);
                 } else if (root_bytes == 8) {
                     trans_pp32_r64<true, kWide>(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
                                                 p_arr.data() + base, roots64.data() + base, b.q, b.q_hi,
                                                 b.num_specialq, b.num_specialq, num_entries_, b.shift,
-                                                b.num_aprog_vals);
+                                                b.num_aprog_vals, b.quarter_offset);
                 } else {
                     trans_pp32_r32<true, kWide>(x, 0, g->p.data(), num_p, roots32_[gi].data(), g->num_roots,
                                                 p_arr.data() + base, roots32.data() + base, b.q, b.q_hi,
                                                 b.num_specialq, b.num_specialq, num_entries_, b.shift,
-                                                b.num_aprog_vals);
+                                                b.num_aprog_vals, b.quarter_offset);
                 }
             }
             base += num_p * g->num_roots;
@@ -306,6 +306,18 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     const uint64_t special_q_max = r.special_q_max;
     const uint32_t p_min = r.p_min, p_max = r.p_max;
     const uint64_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
+    bool quarter_needs_64 = false;
+    if (o.quarter_offset) {
+        if (o.aprog != 1)
+            throw std::runtime_error("stage 1: the quarter-offset window requires one offset");
+        const uint64_t pp = (uint64_t)p_max * p_max;
+        const uint64_t positive_end = pp - pp / 4;
+        /* The positive side is longer. Its exclusive end also bounds the
+           magnitude of every negative offset for each p <= p_max. */
+        if (positive_end > (1ull << 63))
+            throw std::runtime_error("stage 1: the quarter-offset window exceeds signed 64-bit keys");
+        quarter_needs_64 = positive_end > (1ull << 31);
+    }
     if (resumed.batches && (out.special_q_min != special_q_min2 || out.special_q_max != special_q_max2 ||
                            out.p_min != p_min || out.p_max != p_max))
         unusable_checkpoint("the saved special-q or progression ranges differ from the current coefficient");
@@ -461,7 +473,8 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             if (max_batch_size > (1u << unused_bits))
                 max_batch_size = 1u << unused_bits;
             if (o.aprog) {
-                const uint32_t lim = audit_batch_limit(p_max, o.aprog, max_batch_specialq32, max_batch_specialq64);
+                const uint32_t lim = quarter_needs_64 ? max_batch_specialq64 :
+                    audit_batch_limit(p_max, o.aprog, max_batch_specialq32, max_batch_specialq64);
                 if (max_batch_size > lim)
                     max_batch_size = lim;
             }
@@ -495,6 +508,8 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             key_bits = to_u32(ceil(log((double)p_max * p_max * ((num_aprog_vals + 1) / 2)) / M_LN2));
             if (num_aprog_vals > 1)
                 key_bits++;
+            if (quarter_needs_64 && !pp_is_64)
+                key_bits = std::max(key_bits, 33u);
             if (key_bits < kMinKeyBits)
                 throw std::runtime_error("stage 1: the collision engine needs at least 20 key bits; this "
                                          "input is too small");
@@ -527,6 +542,7 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
             b.shift = 32 - unused_bits;
             b.key_bits = key_bits;
             b.num_aprog_vals = num_aprog_vals;
+            b.quarter_offset = o.quarter_offset;
             j.found.clear();
             j.stats = BatchStats();
             j.error = nullptr;

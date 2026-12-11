@@ -101,13 +101,23 @@
     | AS2982 C196 (rented 5070 Ti) | 0.990 | −0.14 | 44% | +0.22 |
     | AS276 C177 (local 5070, `polyselect N`) | 0.982 | −0.24 | 42% | −1.04 |
     | AS19560 C198 (rented 5080) | 0.961 | −0.52 | 31% | −0.11 |
+    | AS564 C205 (laptop 5070 Ti, `polyselect N`) | 0.987 | −0.17 | 43% | +1.10 |
+    | AS4788 C217 (rented 5080) | 0.807 | −2.83 | 0% | −3.93 |
+    | C167 (laptop 5070 Ti, `polyselect N`) | 1.038 | +0.49 | 68% | −0.07 |
+    | C181 (laptop 5070 Ti, `polyselect N`) | 0.972 | −0.38 | 37% | −1.16 |
+    | AS18528 C203 (laptop 5070 Ti, `polyselect N`) | 0.890 | −1.54 | 7% | −0.50 |
 
   - The first seven have a geometric mean of 0.986 of the line, all twelve (the last
     five added 2026-11-29) 0.998, with AS3373380's C151 thirteen 0.989, with
     AS9336's C167 fourteen 0.995, with AS1632's C182 fifteen 0.992, with AS2484's
     C185 sixteen 0.995, with AS3432's C194 seventeen 0.994, with
     AS1734's C172 eighteen 0.999, with AS2982's C196 nineteen 0.998, with
-    AS276's C177 twenty 0.998, and with AS19560's C198 twenty-one 0.996: about average. The C204's −1.26 is the
+    AS276's C177 twenty 0.998, with AS19560's C198 twenty-one 0.996, with AS564's C205
+    twenty-two 0.995, with AS4788's C217 twenty-three 0.986, and with the laptop's C167, C181
+    and AS18528's C203 (added 2026-12-11) twenty-six 0.984, 0.992 without AS4788: about
+    average. AS4788 sits
+    past the data: the tracker stores polynomials only to C216, and only six lie within ten
+    digits of it, so its 0.81 and z of −2.8 rest on the line drawn to the edge. The C204's −1.26 is the
     all-sizes line's, which only 31 polynomials hold up near 200 digits; the local fit puts
     it at −0.09.
 

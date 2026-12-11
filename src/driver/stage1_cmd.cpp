@@ -78,6 +78,7 @@ std::atomic<bool> g_stage1_hard_stop{false};
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
     "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
+    "  [--offset-alpha 0.50|0.25 (requires --aprog 1)]\n"
     "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n";
 
 namespace {
@@ -134,6 +135,8 @@ std::string time_stamp()
 Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inherited_coeffs = nullptr)
 {
     a.require_explicit_qmax();
+    if (a.offset_alpha_percent >= 0 && a.aprog != 1)
+        throw RunError("--offset-alpha requires --aprog 1");
     if (!parse_integer(a.n, n) || mpz_sgn(n.get()) <= 0)
         throw RunError("--n must be a positive integer");
     const size_t digits = mpz_sizeinbase(n.get(), 10);
@@ -205,7 +208,9 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inheri
        stop at a missing "qmax" rather than apply the bound to the units left. The default
        writes "qmax", so older runs' settings stand */
     q.set(a.no_q_bound ? "qmax_absolute" : "qmax", Json::integer(qmax));
-    q.set("aprog", Json::integer(a.aprog > 0 ? a.aprog : 0));
+    /* Replace the required aprog key for the quarter window so older builds
+       fail closed even with --allow-other-build. */
+    q.set(a.offset_alpha_percent == 25 ? "aprog_quarter" : "aprog", Json::integer(a.aprog > 0 ? a.aprog : 0));
     s.set("audit", q);
     Json batch = Json::object();
     s1::SearchOptions dflt;
@@ -239,7 +244,19 @@ bool any_given(const Stage1Args &a)
 {
     return !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() || !a.coeff_list.empty() ||
            !a.stage1_norm.empty() || a.num_polys >= 0 || a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 ||
-           a.aprog >= 0 || a.no_q_bound;
+           a.aprog >= 0 || a.offset_alpha_percent >= 0 || a.no_q_bound;
+}
+
+const char *saved_aprog_key(const Json &audit)
+{
+    if (audit.has("offset_alpha_percent"))
+        throw RunError("unsafe pilot offset settings: start the search in a new run directory");
+    if (const Json *quarter = audit.find("aprog_quarter")) {
+        if (audit.has("aprog") || quarter->as_int() != 1)
+            throw RunError("invalid quarter-offset setting");
+        return "aprog_quarter";
+    }
+    return "aprog";
 }
 
 } // namespace
@@ -268,6 +285,7 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
             a.coeff_mult = coeffs.at("multiplier").as_int();
     }
     const Json &audit = saved->at("audit");
+    const char *aprog_key = saved_aprog_key(audit);
     const bool absolute = audit.has("qmax_absolute") || (audit.has("bound") && audit.at("bound").as_string() == "none");
     if (a.qmin < 0) a.qmin = audit.at("qmin").as_int();
     if (a.qmax < 0) {
@@ -276,7 +294,9 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
     } else if (absolute && !a.no_q_bound) {
         throw RunError("this run has an absolute q window; give --no-q-bound with --qmax to repeat its cap");
     }
-    if (a.aprog < 0) a.aprog = audit.at("aprog").as_int();
+    if (a.aprog < 0) a.aprog = audit.at(aprog_key).as_int();
+    if (a.offset_alpha_percent < 0 && audit.has("aprog_quarter"))
+        a.offset_alpha_percent = 25;
     if (a.stage1_norm.empty()) a.stage1_norm = saved->at("stage1_norm").number_text();
     if (a.num_polys < 0) a.num_polys = saved->at("num_polys").as_int();
     Json wanted = make_settings(a, n, norm, inherit_coeffs ? &coeffs : nullptr);
@@ -286,7 +306,7 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
         Json q = Json::object();
         q.set("qmin", audit.at("qmin"));
         q.set("qmax_absolute", audit.at("qmax"));
-        q.set("aprog", audit.at("aprog"));
+        q.set(aprog_key, audit.at(aprog_key));
         expected.set("audit", q);
     }
     if (wanted != expected)
@@ -330,7 +350,12 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         a.no_q_bound = true;
     else if (s == "--aprog" && has)
         ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
-    else if (s == "--dev" && has)
+    else if (s == "--offset-alpha" && has) {
+        const std::string alpha = argv[++i];
+        ok = alpha == "0.50" || alpha == "0.25";
+        if (ok)
+            a.offset_alpha_percent = alpha == "0.25" ? 25 : 50;
+    } else if (s == "--dev" && has)
         a.dev = atoi(argv[++i]);
     else if (s == "--lanes" && has) {
         long long k;
@@ -418,6 +443,7 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
     target_ = (uint64_t)settings.at("num_polys").as_int();
     so_.stage1_norm = norm_;
     const Json &audit = settings.at("audit");
+    const char *aprog_key = saved_aprog_key(audit);
     so_.qmin = (uint64_t)audit.at("qmin").as_int();
     if (const Json *top = audit.find("qmax_absolute")) {
         so_.qmax = (uint64_t)top->as_int();
@@ -425,7 +451,8 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
     } else {
         so_.qmax = (uint64_t)audit.at("qmax").as_int();
     }
-    so_.aprog = (uint32_t)audit.at("aprog").as_int();
+    so_.aprog = (uint32_t)audit.at(aprog_key).as_int();
+    so_.quarter_offset = audit.has("aprog_quarter");
     /* --no-q-bound's first record (2026-11-24, before qmax_absolute): "bound": "none" */
     if (const Json *bound = audit.find("bound")) {
         if (bound->as_string() != "none")

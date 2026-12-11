@@ -24,9 +24,11 @@ for log in sorted(glob.glob('runs/*/logs/stage1.log')):
             rows.append((run, dev, ad, q1, p1 - p0, roots, secs, polys))
 digits = {}
 for run in {r[0] for r in rows}:
-    for f in ('runs/%s/stage1/settings.json' % run,):
-        try: digits[run] = len(str(json.load(open(f))['n']))
-        except Exception: digits[run] = 0
+    digits[run] = 0
+    try: digits[run] = len(str(json.load(open('runs/%s/stage1/settings.json' % run))['n']))
+    except Exception:  # a box run copied back without stage1/: best.poly's n
+        try: digits[run] = len(next(l for l in open('runs/%s/results/best.poly' % run) if l.startswith('n: '))[3:].strip())
+        except Exception: pass
 print('run\tC\tgpu\ta_d\tq_top\tp_width\troots\tsecs\troots/s\tK\tpolys/root')
 for run, dev, ad, q1, w, roots, secs, polys in rows:
     r = roots / secs

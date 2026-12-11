@@ -1,0 +1,10 @@
+workload	distinct_q	batches
+c217-low	1	52
+c217-low	2	24
+c217-low	3	889
+c217-mid	1	42
+c217-mid	2	33
+c217-mid	3	743
+c217	1	125
+c217	2	85
+c217	3	1245
