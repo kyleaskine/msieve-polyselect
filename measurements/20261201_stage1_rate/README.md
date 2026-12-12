@@ -53,6 +53,9 @@ This collects it.
 | RTX 4080 SUPER (sm_89) | AS3432 C194, 138600–554400 to 2^33 | 7.39–8.89M | 1.224–1.261 (median 1.24) | the box's stage1.log lines, pasted 2026-12-01 (1.50–1.59e-3 polys per root; stage 1 21.8 h, run 22.8 h) |
 | RTX 5070 Ti Laptop GPU (the user's laptop) | AS564 C205, 360360–2162160 to 2^33 (`polyselect N`) | 15.6–16.8M | 0.867–0.916 (median 0.905) | the terminal's lines, pasted 2026-12-07 (the run directory was lost: each coefficient's time from its end-time stamps, its roots from the root counter; 1.23–1.34e-3 polys per root; stage 1 84.1 h, run 85.2 h) |
 | RTX 5070 Ti | AS2982 C196, 138600–554400 to 2^33 | 7.96–9.58M | 1.388–1.447 (median 1.43) | the box's stage1.log lines, pasted 2026-12-02 (1.50–1.57e-3 polys per root; stage 1 19.3 h, run 19.9 h) |
+| RTX 5070 Ti Laptop GPU (the user's laptop; added 2026-12-11) | C167, 2520–57960 to their bounds | 1.65–2.50M | 0.69–0.82 (median 0.72) | `krate.py` run on the laptop over its `build/runs/` (2.25–2.69e-3 polys per root; stage 1 2.25 h, run 2.81 h) |
+| RTX 5070 Ti Laptop GPU | C181, 27720–194040 to their bounds | 3.65–4.73M | 0.80–0.87 (median 0.85) | as above (1.79–1.99e-3; stage 1 9.03 h, run 9.87 h) |
+| RTX 5070 Ti Laptop GPU | AS18528 C203, 360360–2882880 to 2^33 | 12.8–13.9M | 0.87–0.91 (median 0.90) | as above (1.28–1.38e-3; stage 1 70.6 h, run 71.8 h) |
 
 **What it means.**
 - **K is roughly constant only from about C175 up.**
@@ -72,8 +75,13 @@ This collects it.
   - the 4080 SUPER 1.12× (1.24e11 against AS1134's 1.11e11 at the same 7–9M widths);
   - the 5070 Ti 1.29× (1.43e11 against AS1134's 1.11e11 at 7–9.6M widths), about 1.15× the
     4080 SUPER at the same widths.
-  - the 5070 Ti Laptop GPU about 0.85× (0.905e11 at 15.6–16.8M, where the 5070 runs about
-    1.05–1.1e11; AS564, 2026-12-07), so about 0.63× the desktop 5070 Ti.
+  - the 5070 Ti Laptop GPU about 0.85× on wide ranges (0.905e11 at 15.6–16.8M on AS564 and
+    0.90e11 at 12.8–13.9M on AS18528, where the 5070 runs about 1.05–1.1e11) and about 0.75×
+    on narrow ones (0.72e11 at C167's 1.7–2.5M against AS9336's 0.97e11, 0.85e11 at C181's
+    3.7–4.7M against AS1632's 1.16e11; added 2026-12-11), so about 0.63× the desktop 5070 Ti.
+    Its limit is 115 W against the desktop 5070's 250 W (208 W drawn in stage 1,
+    2026-11-09), so at those limits it does about 1.6–1.85× the stage 1 work per watt; its
+    own draw during these runs wasn't recorded.
   - Those remote figures rest on one job per box, each from its stage1.log lines.
 - **Polynomials per root fall with size,** from about 4e-3 at C148 to 1.5–1.65e-3 at C193
   and 1.15–1.3e-3 at C204–C214. Within a job they vary by about ±10% from coefficient to
