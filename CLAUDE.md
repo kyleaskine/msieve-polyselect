@@ -69,6 +69,10 @@ Read these first:
   resume from the same directory with `sh tests/gpu_free.sh && build/polyselect "$N" > chosen.poly`.
   Edit `polyselect-defaults.json` for future jobs or pass `--defaults FILE`.
   [Usage and lattice assumptions](STANDALONE_PLAN.md#command-line-usability)
+- `sh tools/bench_box.sh` benchmarks a GPU box (a new rented instance, after `make -j
+  CUDA=<cc>`): three fixed stage 1 windows (C172, C193, C217), about 5 min on the 5070,
+  each timed against the 5070 and its hit set checked against the 5070's
+  (`measurements/20261212_bench_box/`). It gates each run with `tests/gpu_free.sh`.
 - `make`, `make test` (host-only), `make test-gpu` (refuses while the GPU is busy),
   `make test-crash` (the crash tests of the driver, stage 1 and `polyselect run`, CPU,
   about 8 minutes), `make check-standalone`, `make check-fixtures`, `make

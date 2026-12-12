@@ -89,5 +89,9 @@ This collects it.
   a projection should rest on a whole coefficient's line, as the remote figures above will
   once their logs come back.
 
+**A new box's rate before a job:** `tools/bench_box.sh` (`../20261212_bench_box/`) times
+three fixed windows against the 5070. Its windows read about 5% above these whole-coefficient
+K values, so use its ratio to the 5070 with the 5070's K here.
+
 **Files.** `krate.py`, `krate.tsv`, and `remote_stage1_lines.txt` (the rented boxes' lines). The run logs it reads are in git-ignored `runs/`, so the
 table keeps their numbers.

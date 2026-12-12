@@ -573,6 +573,34 @@ void check_equal_prefix_transforms()
     int64_t roots64[4] = {};
     trans_pp64_r64<false, true>(0, 0, &p64, 1, &start64, 1, nullptr, roots64, wide, hi, 4, 4, 1, 0, 1);
     CHECK(roots64[0] == 2 && roots64[1] == 0 && roots64[2] == -1 && roots64[3] == -2);
+
+    /* Two *distinct* wide special-q with equal stored running-product prefixes, for
+       the pp64_r64 path. q_b == -2^32 (mod p^2), so q_b^2 == 2^64 (mod p^2), the
+       64-bit Montgomery identity: multiplying it in leaves the product unchanged,
+       so q_b's stored prefix equals q_a's. q_a is an ordinary wide q, so the two
+       squares differ mod p^2, and so do the inverses they need. The backward pass
+       must key the merge on the special-q itself (q_batch[].p), not on the running
+       product, or it folds q_b into q_a's group and q_b gets q_a's inverse.
+       (If q_a == +-2^32 too, the squares would be equal and the merged group would
+       still get the right inverse, so the bug would pass unseen.) Regresses the
+       equal-prefix merge bug for the wide path (the 32-bit variants are covered
+       above). */
+    const uint64_t qa = ((uint64_t)1 << 32) + 5;       /* == 6 (mod p64): coprime */
+    const uint64_t qb = 2 * pp - ((uint64_t)1 << 32);  /* == -2^32 (mod pp) */
+    CHECK(qa != qb && qa > ((uint64_t)1 << 32) && qb > ((uint64_t)1 << 32));
+    const u128 sa = (u128)qa * qa, sb = (u128)qb * qb;
+    CHECK((uint64_t)(sb % pp) == (uint64_t)(((u128)1 << 64) % pp)); /* q_b keeps the prefix */
+    CHECK((uint64_t)(sa % pp) != (uint64_t)(sb % pp));                /* but needs another inverse */
+    const SpecialQ two[] = {{qa, (uint64_t)sa, 123456789}, {qb, (uint64_t)sb, 987654321}};
+    const SpecialQHi twohi[] = {{(uint64_t)(sa >> 64), 0}, {(uint64_t)(sb >> 64), 0}};
+    int64_t out[2] = {};
+    trans_pp64_r64<false, true>(0, 0, &p64, 1, &start64, 1, nullptr, out, two, twohi, 2, 2, 1, 0, 1);
+    for (unsigned i = 0; i < 2; i++) {
+        const uint64_t square = (uint64_t)(((u128)two[i].p * two[i].p) % pp), root = two[i].root_lo % pp;
+        const int64_t reduced = out[i] % (int64_t)pp;
+        const uint64_t residue = reduced < 0 ? (uint64_t)(reduced + (int64_t)pp) : (uint64_t)reduced;
+        CHECK(((u128)residue * square % pp + root) % pp == start64);
+    }
 }
 
 template <unsigned Groups>

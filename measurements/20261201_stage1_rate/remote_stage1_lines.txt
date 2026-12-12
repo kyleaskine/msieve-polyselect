@@ -68,3 +68,20 @@ run: best.poly at 306733.7 s
 # 1441440  15.90M 300916321 55211 5450 8.67e10 1.34e-3
 # 1801800  15.76M 266826532 46057 5793 9.13e10 1.23e-3
 # 2162160  15.64M 233445387 40128 5818 9.10e10 1.25e-3
+
+## RTX 5080 (the second box, instance 63576413), AS966 C205 (runs/as966 on the box), the
+## console's completion lines, pasted 2026-12-09; the box went down 12-08 19:42 UTC during
+## 1081080 and resumed at 23:50 UTC. Only the console came back (no per-batch stage1.log);
+## times are coefficient-completion to completion, roots and p ranges from the root counter.
+[2026-12-08 08:19:16] coeff 360360: found 201709 polys (no start line: left out)
+[2026-12-08 17:56:53] coeff 720720: found 439566 polys
+[2026-12-09 07:03:58] coeff 1081080: found 439777 polys (spans the ~4 h 08 m outage)
+[2026-12-09 12:33:31] coeff 1441440: found 252742 polys
+[2026-12-09 19:00:00] coeff 1801800: found 312199 polys
+[2026-12-10 01:44:23] coeff 2162160: found 333783 polys
+# a_d, seconds, roots, roots/s, K, width  (1081080 less 14901 s outage)
+# 720720   34657 358502856 10344 1.76e11 17.0M
+# 1081080  32324 321159590  9936 1.66e11 16.7M  (outage-adjusted, less reliable)
+# 1441440  19773 208767860 10558 1.75e11 16.5M
+# 1801800  23189 237670948 10249 1.68e11 16.4M
+# 2162160  24263 258405193 10650 1.73e11 16.3M
