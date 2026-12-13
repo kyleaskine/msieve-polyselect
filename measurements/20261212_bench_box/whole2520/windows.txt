@@ -1,0 +1,3 @@
+window/c172: coeff 2520: 5217 polys in 81.3 s; 21251 batches, 2486261 q roots of 2486261, 5217 collisions (pea
+nice19/c172: coeff 2520: 5217 polys in 86.9 s; 21251 batches, 2486261 q roots of 2486261, 5217 collisions (pea
+nice0/c172: coeff 2520: 5217 polys in 84.7 s; 21251 batches, 2486261 q roots of 2486261, 5217 collisions (peak

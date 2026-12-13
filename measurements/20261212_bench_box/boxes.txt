@@ -1,0 +1,81 @@
+# tools/bench_box.sh on rented boxes, as the user pasted it (README.md here). The run
+# directories stayed on the boxes.
+
+## RTX 4070, power-capped by the host (vast.ai instance 65376233), 2026-12-12 17:17 UTC
+## built there with make CUDA=89; the 150 W limit is below the stock 4070's 200 W
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 17:17 UTC
+build 223751c64d17, CUDA=89; 0: NVIDIA GeForce RTX 4070, sm_89, 11.6 GiB
+GPU NVIDIA GeForce RTX 4070, driver 580.196.07, 12282 MiB, power limit 150.00 W (max 210.00), SM clock max 3105 MHz, PCIe gen 4 x16
+CPU Intel(R) Core(TM) i5-14400F, 16 threads, load 3.59 3.34 1.93
+
+work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median                 hits (polys)
+c172     2520    3.5M   2486261   126.1    19717 6.89e+10   0.64x  2670 MHz, 149 W, 50 C, 100% ok (5217)
+c193   138600    8.5M   1245275   136.0     9156 7.81e+10   0.65x  2580 MHz, 149 W, 54 C, 100% ok (1869)
+c217   360360   53.4M    181095   124.5     1455 7.76e+10   0.68x  2610 MHz, 149 W, 55 C, 100% ok (197)
+
+## RTX 5080, the second 5080 box (vast.ai instance 63576413, which ran AS1734, AS19560,
+## AS4788 and AS966), 2026-12-12 18:20 UTC, between coefficients of a C198 job (paused
+## with one SIGINT after a_d 138600). Built there at d5b0aaf's sources (CUDA=120); the
+## 250 W limit is below the stock 5080's 360 W. This script version predates the
+## power-cap note.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 18:20 UTC
+build 6d256075eb31, CUDA=120; 0: NVIDIA GeForce RTX 5080, sm_120, 15.5 GiB
+GPU NVIDIA GeForce RTX 5080, driver 595.84, 16303 MiB, power limit 250.00 W (max 396.00), SM clock max 3135 MHz, PCIe gen 4 x16
+CPU AMD Ryzen 7 5700X 8-Core Processor, 16 threads, load 0.21 0.54 0.54
+
+work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median                 hits (polys)
+c172     2520    3.5M   2486261    58.4    42573 1.49e+11   1.38x  2730 MHz, 250 W, 69 C, 100% ok (5217)
+c193   138600    8.5M   1245275    61.8    20150 1.72e+11   1.42x  2625 MHz, 249 W, 71 C, 100% ok (1869)
+c217   360360   53.4M    181095    59.9     3023 1.61e+11   1.42x  2700 MHz, 249 W, 71 C, 100% ok (197)
+
+## RTX 4070 SUPER (vast.ai instance 64776431), 2026-12-12 18:32 UTC, built there with
+## make CUDA=89; the 200 W limit is below the stock 4070 SUPER's 220 W. The host's CPU
+## carried other tenants' load (about 49 on 80 threads). This script version predates
+## the power-cap note.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 18:32 UTC
+build 223751c64d17, CUDA=89; 0: NVIDIA GeForce RTX 4070 SUPER, sm_89, 11.6 GiB
+GPU NVIDIA GeForce RTX 4070 SUPER, driver 580.159.03, 12282 MiB, power limit 200.00 W (max 220.00), SM clock max 3105 MHz, PCIe gen 3 x16
+CPU Intel(R) Xeon(R) CPU E5-2673 v4 @ 2.30GHz, 80 threads, load 48.05 49.21 49.56
+
+work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median                 hits (polys)
+c172     2520    3.5M   2486261   105.9    23477 8.21e+10   0.76x  2775 MHz, 185 W, 68 C, 100% ok (5217)
+c193   138600    8.5M   1245275   113.5    10972 9.36e+10   0.77x  2745 MHz, 198 W, 80 C, 99% ok (1869)
+c217   360360   53.4M    181095   115.2     1572 8.39e+10   0.74x  2745 MHz, 199 W, 80 C, 99% ok (197)
+
+## RTX 5070 Ti (vast.ai instance 65524553), 2026-12-12 22:01 UTC, the user dropped it
+## after this run. The 250 W limit is below the stock 5070 Ti's 300 W, but it drew only
+## 184-199 W: the SM clock held at 2595 MHz on all three workloads at 62-63 C, so the host
+## had limited the clock. This script version predates the power-cap note.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 22:01 UTC
+build 6d256075eb31, CUDA=120; 0: NVIDIA GeForce RTX 5070 Ti, sm_120, 15.5 GiB
+GPU NVIDIA GeForce RTX 5070 Ti, driver 595.99.02, 16303 MiB, power limit 250.00 W (max 350.00), SM clock max 3090 MHz, PCIe gen 3 x16
+CPU Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz, 6 threads, load 0.69 1.06 0.85
+
+work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median                 hits (polys)
+c172     2520    3.5M   2486261    73.4    33873 1.18e+11   1.10x  2595 MHz, 187 W, 63 C, 100% ok (5217)
+c193   138600    8.5M   1245275    77.3    16110 1.37e+11   1.14x  2595 MHz, 199 W, 63 C, 100% ok (1869)
+c217   360360   53.4M    181095    81.0     2236 1.19e+11   1.05x  2595 MHz, 184 W, 62 C, 100% ok (197)
+
+## RTX 4070 Ti SUPER (vast.ai instance 65530861), 2026-12-12 22:58 UTC, built there with
+## make CUDA=89; the 210 W limit is below the stock 4070 Ti SUPER's 285 W, and the card
+## drew 209 W throughout at 51-57 C: power-bound. This script version predates the
+## power-cap note.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 22:58 UTC
+build 223751c64d17, CUDA=89; 0: NVIDIA GeForce RTX 4070 Ti SUPER, sm_89, 15.6 GiB
+GPU NVIDIA GeForce RTX 4070 Ti SUPER, driver 580.178.04, 16376 MiB, power limit 210.00 W (max 325.00), SM clock max 3105 MHz, PCIe gen 4 x16
+CPU AMD Ryzen 7 5700X 8-Core Processor, 16 threads, load 5.13 7.95 8.84
+
+work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median                 hits (polys)
+c172     2520    3.5M   2486261    92.0    27025 9.45e+10   0.88x  2730 MHz, 209 W, 51 C, 100% ok (5217)
+c193   138600    8.5M   1245275    97.8    12733 1.09e+11   0.90x  2670 MHz, 209 W, 55 C, 100% ok (1869)
+c217   360360   53.4M    181095    90.5     2001 1.07e+11   0.94x  2670 MHz, 209 W, 57 C, 100% ok (197)
+
+## RTX 3070 (vast.ai instance 65534651), 2026-12-12 23:27 UTC, built there with
+## make CUDA=86; the user stopped after c172. Power limit at the stock 220 W, but the
+## card drew 86 W at 1200 MHz of 2100, 42 C: the host had locked the clock.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-12 23:27 UTC
+build d1e4c0ef3d1b, CUDA=86; 0: NVIDIA GeForce RTX 3070, sm_86, 7.7 GiB
+GPU NVIDIA GeForce RTX 3070, driver 595.71.05, 8192 MiB, power limit 220.00 W (max 231.00), SM clock max 2100 MHz, PCIe gen 4 x16
+CPU AMD EPYC 7352 24-Core Processor, 24 threads, load 4.53 3.99 3.77
+c172: a_d 2520, q 150000000-172000000 ...
+  c172     2520    3.5M   2486261   200.5    12400 4.34e+10   0.40x  1200 MHz, 86 W, 42 C, 100% ok (5217)

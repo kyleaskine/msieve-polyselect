@@ -70,13 +70,21 @@ fi
     echo "bench_box: note: the build is for sm_$build_cc and device 0 is sm_$dev_cc (the driver compiles the PTX; make CUDA=$dev_cc builds for it)"
 
 smi() { nvidia-smi -i 0 "$@" 2> /dev/null; }
-gpu=$(smi --query-gpu=name,driver_version,memory.total,power.limit,power.max_limit,clocks.max.sm,pcie.link.gen.max,pcie.link.width.max \
+gpu=$(smi --query-gpu=name,driver_version,memory.total,power.limit,power.default_limit,power.max_limit,clocks.max.sm,clocks.max.mem,pcie.link.gen.max,pcie.link.width.max \
     --format=csv,noheader,nounits)
 cpu=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1)
 say "polyselect stage 1 benchmark (tools/bench_box.sh), $(date -u '+%Y-%m-%d %H:%M UTC')"
 say "build $src, CUDA=$build_cc; ${devline#device }"
-echo "$gpu" | awk -F', *' 'NF >= 8 { printf "GPU %s, driver %s, %s MiB, power limit %s W (max %s), SM clock max %s MHz, PCIe gen %s x%s\n",
-    $1, $2, $3, $4, $5, $6, $7, $8 }' | tee -a "$out"
+# a rented box's host may cap the power limit below the card's default (an RTX 4070 at
+# 150 W of 200, 2026-12-12), which a listing may not show: stage 1 then runs at the cap,
+# if it reaches it (a 5070 Ti held at 2595 MHz drew 184-199 W of its 250). A host may also
+# hold the SM or memory clock down: the medians below give both, against the maximums here.
+echo "$gpu" | awk -F', *' 'NF >= 10 {
+    printf "GPU %s, driver %s, %s MiB, power limit %s W (default %s, max %s), clock max SM %s, memory %s MHz, PCIe gen %s x%s\n",
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+    if ($4 ~ /^[0-9.]+$/ && $5 ~ /^[0-9.]+$/ && $4 + 0 > 0 && $4 + 0 < 0.97 * $5)
+        printf "note: the power limit is %.0f%% of the default: the host has capped it, which slows stage 1 if the card reaches it (the power medians below)\n",
+            100 * $4 / $5 }' | tee -a "$out"
 say "CPU ${cpu:-unknown}, $(nproc) threads, load $(cut -d' ' -f1-3 /proc/loadavg)"
 
 # the GPU check before each run, retried for up to two minutes: the previous run's
@@ -121,8 +129,9 @@ for w in $workloads; do
     echo "$ad" > "$rd.coeffs" || exit 1
     echo "$w: a_d $ad, q $qmin-$qmax ..."
     gpu_wait || { say "$w: the GPU isn't free; stopping"; fail=1; break; }
-    # GPU samples every 2 s while it runs: SM clock, power, temperature, utilization
-    nvidia-smi -i 0 --query-gpu=clocks.sm,power.draw,temperature.gpu,utilization.gpu \
+    # GPU samples every 2 s while it runs: SM clock, power, temperature, utilization,
+    # memory clock (stage 1 leans on memory: measurements/20261212_stage1_ncu/)
+    nvidia-smi -i 0 --query-gpu=clocks.sm,power.draw,temperature.gpu,utilization.gpu,clocks.mem \
         --format=csv,noheader,nounits -lms 2000 > "$rd.smi" 2> /dev/null &
     smi_pid=$!
     "$bin" stage1 --run-dir "$rd" --dev 0 --n "$n" --coeff-list "$rd.coeffs" --qmin "$qmin" --qmax "$qmax" \
@@ -160,13 +169,13 @@ for w in $workloads; do
         n = 0
         while ((getline line < smi) > 0) {
             split(line, f, /, */)
-            if (f[4] + 0 > 50) { n++; clk[n] = f[1] + 0; pw[n] = f[2] + 0; tc[n] = f[3] + 0; ut[n] = f[4] + 0 }
+            if (f[4] + 0 > 50) { n++; clk[n] = f[1] + 0; pw[n] = f[2] + 0; tc[n] = f[3] + 0; ut[n] = f[4] + 0; mc[n] = f[5] + 0 }
         }
         if (n) {
-            gpu = sprintf("%d MHz, %d W, %d C, %d%%", med(clk, n), med(pw, n), med(tc, n), med(ut, n))
+            gpu = sprintf("SM %d, mem %d MHz, %d W, %d C, %d%%", med(clk, n), med(mc, n), med(pw, n), med(tc, n), med(ut, n))
         } else
             gpu = "no samples"
-        printf "%-5s %7s %6.1fM %9d %7.1f %8.0f %8.2e %7s  %-26s %s\n", w, ad, width / 1e6, roots, secs, rate, rate * width, vs, gpu, hits
+        printf "%-5s %7s %6.1fM %9d %7.1f %8.0f %8.2e %7s  %-38s %s\n", w, ad, width / 1e6, roots, secs, rate, rate * width, vs, gpu, hits
     }
     function med(a, n,    i, j, t) {
         for (i = 2; i <= n; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] > t; j--) a[j + 1] = a[j]; a[j + 1] = t }
@@ -178,7 +187,7 @@ for w in $workloads; do
 done
 
 say ""
-printf "%-5s %7s %7s %9s %7s %8s %8s %7s  %-26s %s\n" work a_d "p width" roots secs roots/s K "vs 5070" \
+printf "%-5s %7s %7s %9s %7s %8s %8s %7s  %-38s %s\n" work a_d "p width" roots secs roots/s K "vs 5070" \
     "GPU median" "hits (polys)" | tee -a "$out"
 printf '%s' "$rows" | tee -a "$out"
 [ "$fail" = 0 ] || say "bench_box: FAILED (see above)"

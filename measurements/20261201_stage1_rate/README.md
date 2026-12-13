@@ -98,8 +98,13 @@ This collects it.
   once their logs come back.
 
 **A new box's rate before a job:** `tools/bench_box.sh` (`../20261212_bench_box/`) times
-three fixed windows against the 5070. Its windows read about 5% above these whole-coefficient
-K values, so use its ratio to the 5070 with the 5070's K here.
+three fixed windows against the 5070. A window runs at its whole coefficient's rate (within
+1% on the second 5080 box against AS1734 and AS4788, and 0.7% on the 5070 against AS1734's
+whole 2520 run back to back), so a box's window K projects its jobs directly. The 5070's
+rows here read about 6% below its windows because they ran at nice 19 beside the user's
+sievers: under a load of about 16 a nice-19 window ran 7% slow (2026-12-12). So the ratios
+between GPUs above are about 5% high against the 5070 on a free CPU, while its K values
+here stay right for local jobs run the same way.
 
 **Files.** `krate.py`, `krate.tsv`, and `remote_stage1_lines.txt` (the rented boxes' lines). The run logs it reads are in git-ignored `runs/`, so the
 table keeps their numbers.

@@ -1,0 +1,53 @@
+[2026-12-12 13:31:01] polyselect stage1 (build 1e230eea370967b9d000e00fb7c38df30f28979960f2fbf461c0454a290b56ed): 1 units, stage 1 norm 8.27e+25
+GPU: NVIDIA GeForce RTX 5070, sm_120, 11.9 GiB, 2 lanes, polling waits
+[2026-12-12 13:31:01] coeff 2520 norm 8.27e+25 specialq 1 - 195623479 other 2497440 - 5993856
+[2026-12-12 13:31:17] coeff 2520: checkpointed batch 4096, 479232/23652377 special-q roots, 1036 polynomials saved
+[2026-12-12 13:31:32] coeff 2520: checkpointed batch 8192, 958464/23652377 special-q roots, 2077 polynomials saved
+[2026-12-12 13:31:48] coeff 2520: checkpointed batch 12288, 1437696/23652377 special-q roots, 3083 polynomials saved
+[2026-12-12 13:32:03] coeff 2520: checkpointed batch 16384, 1916928/23652377 special-q roots, 4035 polynomials saved
+[2026-12-12 13:32:19] coeff 2520: checkpointed batch 20480, 2396160/23652377 special-q roots, 5129 polynomials saved
+[2026-12-12 13:32:34] coeff 2520: checkpointed batch 24576, 2875392/23652377 special-q roots, 6141 polynomials saved
+[2026-12-12 13:32:50] coeff 2520: checkpointed batch 28672, 3354624/23652377 special-q roots, 7163 polynomials saved
+[2026-12-12 13:33:06] coeff 2520: checkpointed batch 32768, 3833856/23652377 special-q roots, 8189 polynomials saved
+[2026-12-12 13:33:22] coeff 2520: checkpointed batch 36864, 4313088/23652377 special-q roots, 9226 polynomials saved
+[2026-12-12 13:33:37] coeff 2520: checkpointed batch 40960, 4792320/23652377 special-q roots, 10209 polynomials saved
+[2026-12-12 13:33:53] coeff 2520: checkpointed batch 45056, 5271552/23652377 special-q roots, 11302 polynomials saved
+[2026-12-12 13:34:09] coeff 2520: checkpointed batch 49152, 5750784/23652377 special-q roots, 12294 polynomials saved
+[2026-12-12 13:34:25] coeff 2520: checkpointed batch 53248, 6230016/23652377 special-q roots, 13304 polynomials saved
+[2026-12-12 13:34:41] coeff 2520: checkpointed batch 57344, 6709248/23652377 special-q roots, 14277 polynomials saved
+[2026-12-12 13:34:57] coeff 2520: checkpointed batch 61440, 7188480/23652377 special-q roots, 15317 polynomials saved
+[2026-12-12 13:35:13] coeff 2520: checkpointed batch 65536, 7667712/23652377 special-q roots, 16355 polynomials saved
+[2026-12-12 13:35:29] coeff 2520: checkpointed batch 69632, 8146944/23652377 special-q roots, 17320 polynomials saved
+[2026-12-12 13:35:45] coeff 2520: checkpointed batch 73728, 8626176/23652377 special-q roots, 18322 polynomials saved
+[2026-12-12 13:36:00] coeff 2520: checkpointed batch 77824, 9105408/23652377 special-q roots, 19292 polynomials saved
+[2026-12-12 13:36:16] coeff 2520: checkpointed batch 81920, 9584640/23652377 special-q roots, 20303 polynomials saved
+[2026-12-12 13:36:31] coeff 2520: checkpointed batch 86016, 10063872/23652377 special-q roots, 21319 polynomials saved
+[2026-12-12 13:36:47] coeff 2520: checkpointed batch 90112, 10543104/23652377 special-q roots, 22361 polynomials saved
+[2026-12-12 13:37:03] coeff 2520: checkpointed batch 94208, 11022336/23652377 special-q roots, 23362 polynomials saved
+[2026-12-12 13:37:18] coeff 2520: checkpointed batch 98304, 11501568/23652377 special-q roots, 24385 polynomials saved
+[2026-12-12 13:37:34] coeff 2520: checkpointed batch 102400, 11980800/23652377 special-q roots, 25419 polynomials saved
+[2026-12-12 13:37:49] coeff 2520: checkpointed batch 106496, 12460032/23652377 special-q roots, 26408 polynomials saved
+[2026-12-12 13:38:05] coeff 2520: checkpointed batch 110592, 12939264/23652377 special-q roots, 27428 polynomials saved
+[2026-12-12 13:38:21] coeff 2520: checkpointed batch 114688, 13418496/23652377 special-q roots, 28470 polynomials saved
+[2026-12-12 13:38:36] coeff 2520: checkpointed batch 118784, 13897728/23652377 special-q roots, 29441 polynomials saved
+[2026-12-12 13:38:52] coeff 2520: checkpointed batch 122880, 14376960/23652377 special-q roots, 30457 polynomials saved
+[2026-12-12 13:39:07] coeff 2520: checkpointed batch 126976, 14856192/23652377 special-q roots, 31479 polynomials saved
+[2026-12-12 13:39:23] coeff 2520: checkpointed batch 131072, 15335424/23652377 special-q roots, 32501 polynomials saved
+[2026-12-12 13:39:39] coeff 2520: checkpointed batch 135168, 15814656/23652377 special-q roots, 33482 polynomials saved
+[2026-12-12 13:39:55] coeff 2520: checkpointed batch 139264, 16293888/23652377 special-q roots, 34503 polynomials saved
+[2026-12-12 13:40:10] coeff 2520: checkpointed batch 143360, 16773120/23652377 special-q roots, 35535 polynomials saved
+[2026-12-12 13:40:26] coeff 2520: checkpointed batch 147456, 17252352/23652377 special-q roots, 36604 polynomials saved
+[2026-12-12 13:40:42] coeff 2520: checkpointed batch 151552, 17731584/23652377 special-q roots, 37621 polynomials saved
+[2026-12-12 13:40:59] coeff 2520: checkpointed batch 155648, 18210816/23652377 special-q roots, 38693 polynomials saved
+[2026-12-12 13:41:15] coeff 2520: checkpointed batch 159744, 18690048/23652377 special-q roots, 39723 polynomials saved
+[2026-12-12 13:41:31] coeff 2520: checkpointed batch 163840, 19169280/23652377 special-q roots, 40754 polynomials saved
+[2026-12-12 13:41:47] coeff 2520: checkpointed batch 167936, 19648512/23652377 special-q roots, 41786 polynomials saved
+[2026-12-12 13:42:03] coeff 2520: checkpointed batch 172032, 20127744/23652377 special-q roots, 42852 polynomials saved
+[2026-12-12 13:42:18] coeff 2520: checkpointed batch 176128, 20606976/23652377 special-q roots, 43888 polynomials saved
+[2026-12-12 13:42:34] coeff 2520: checkpointed batch 180224, 21086208/23652377 special-q roots, 44895 polynomials saved
+[2026-12-12 13:42:50] coeff 2520: checkpointed batch 184320, 21565440/23652377 special-q roots, 45938 polynomials saved
+[2026-12-12 13:43:06] coeff 2520: checkpointed batch 188416, 22044672/23652377 special-q roots, 47021 polynomials saved
+[2026-12-12 13:43:22] coeff 2520: checkpointed batch 192512, 22523904/23652377 special-q roots, 48074 polynomials saved
+[2026-12-12 13:43:38] coeff 2520: checkpointed batch 196608, 23003136/23652377 special-q roots, 49119 polynomials saved
+[2026-12-12 13:43:54] coeff 2520: checkpointed batch 200704, 23482368/23652377 special-q roots, 50114 polynomials saved
+coeff 2520: 50492 polys in 778.6 s; 202158 batches, 23652377 q roots of 23652377, 50492 collisions (peak 7 per batch), 50492 admitted, 50492 valid, 0 not coprime, 0 failed Kleinjung's check, 0 over the norm, 0 expansions failed; engine 956.280 s (each batch's, summed: the lanes overlap), candidates 472039049 dedup 205521066 matched 463608209, max bucket 2414; replays: 0 bucket, 0 candidate, 0 found; hash caps 0, hash cuts 0

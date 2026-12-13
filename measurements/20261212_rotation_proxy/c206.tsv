@@ -1,0 +1,10 @@
+source	parent	score	raw_ad	abs_lambda	denominator	Q
+runs/c206_export/results/summary.json	24	2285006000.0	2162160	8	8	2.275360322e-06
+runs/c206_export/results/summary.json	3	2228295000.0	1801800	1	1	1.5482383e-07
+runs/c206_export/results/summary.json	4	2221353000.0	1081080	4	4	1.015152597e-06
+runs/c206_export/results/summary.json	19	2192870000.0	2162160	6	6	3.174677589e-06
+runs/c206_export/results/summary.json	109	2180716000.0	360360	18	18	1.908096306e-05
+runs/c206_export/results/summary.json	6	2167722000.0	1801800	3	3	1.029369559e-06
+runs/c206_export/results/summary.json	27	2160612000.0	2522520	2	2	8.856154389e-07
+runs/c206_export/results/summary.json	51	2152729000.0	2522520	56	56	0.0001944678993
+runs/c206_export/results/summary.json	31	2145408000.0	2522520	3	3	3.736900622e-06
