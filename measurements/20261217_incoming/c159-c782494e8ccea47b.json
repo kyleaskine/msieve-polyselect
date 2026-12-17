@@ -1,0 +1,93 @@
+{
+  "job": "c159-c782494e8ccea47b",
+  "score": 455084300.0,
+  "tracker": 2.28534171e-12,
+  "logN": 158.23514644080632,
+  "unique": 748903,
+  "ad": 7560,
+  "unit": 3,
+  "units": 7,
+  "seconds": 1666.3,
+  "qscore": 0.0002975683964470175,
+  "qrank": 3057,
+  "e0": 45,
+  "seed": 49,
+  "breadth": 2,
+  "e0_counts": [
+    1000,
+    319,
+    437
+  ],
+  "seed_counts": [
+    300,
+    119,
+    158
+  ],
+  "depth_counts": [
+    16,
+    10,
+    15
+  ],
+  "adjusted": 35,
+  "top50": 12,
+  "adjusted50": 12,
+  "position": {
+    "q": 156686879,
+    "first": 10195870,
+    "last": 10195874,
+    "roots": 35341539,
+    "pct": 28.85
+  },
+  "sha256": "b4b07c1cfb61be69bb75e159db1465bdf29d272675fe781fd12b7f677405b489",
+  "blocks": [
+    {
+      "ad": 2520,
+      "seconds": 106.7,
+      "unique": 40804,
+      "tight": 555,
+      "loose": 2579
+    },
+    {
+      "ad": 5040,
+      "seconds": 349.8,
+      "unique": 141621,
+      "tight": 1944,
+      "loose": 9095
+    },
+    {
+      "ad": 7560,
+      "seconds": 250.3,
+      "unique": 111945,
+      "tight": 1546,
+      "loose": 7076
+    },
+    {
+      "ad": 10080,
+      "seconds": 235.7,
+      "unique": 107465,
+      "tight": 1417,
+      "loose": 7006
+    },
+    {
+      "ad": 12600,
+      "seconds": 176.3,
+      "unique": 81106,
+      "tight": 1058,
+      "loose": 5078
+    },
+    {
+      "ad": 15120,
+      "seconds": 244.8,
+      "unique": 118326,
+      "tight": 1512,
+      "loose": 7525
+    },
+    {
+      "ad": 17640,
+      "seconds": 302.7,
+      "unique": 147636,
+      "tight": 1987,
+      "loose": 9412
+    }
+  ]
+}

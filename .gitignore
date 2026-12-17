@@ -5,3 +5,4 @@
 !/fixtures/large/README.md
 __pycache__/
 /runs/
+/results/

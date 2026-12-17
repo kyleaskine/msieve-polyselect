@@ -35,27 +35,34 @@ Two slices of bench_box's windows (`run.sh`):
 The cub sort and reduce and `emit_collisions_kernel` take under 1% together.
 
 **What it means.**
-- **Half to two-thirds of stage 1's device time scales with the memory system, not the
+- **Half to two-thirds of stage 1's device time is limited by the L2 and memory, not the
   SMs.** The scatter, the largest kernel, keeps the L2 at 71–72% of its peak while the SMs
   issue on 10% of cycles: it is the scattered writes the option B notes found limited by
   L2 throughput (`../20261115_option_b/`). The filter waits on memory at low occupancy.
   Only the transform, 31–44% of the time, is SM work, and only on wide p ranges does it
   load the SMs (78%).
-- **That accounts for most of the 5080's shortfall.** A model that speeds the scatter up
-  by the GB203's memory bus (256-bit against 192, 1.33x: L2 slices go with memory
-  controllers), the filter by its bandwidth (960 against 672 GB/s, 1.43x) and the
-  transform by SMs times clock predicts the second 5080 box at 1.44x (c172) and 1.47x
-  (c217), against 1.38 and 1.42 measured; SM count alone would predict 1.64 and 1.62. It
-  is a rough model: the filter isn't bandwidth-bound (DRAM at 42–48%), so with more SMs
-  it may gain more than bandwidth alone gives, which would leave more of the gap
-  unexplained. The measured ratios imply the memory-bound kernels ran about 1.28x the
-  5070's on the 5080 box.
-- **It doesn't account for the 5070 Ti box.** The same model gives 1.32x at its locked
-  2595 MHz; it ran 1.05–1.14x. Its memory-bound kernels must have run about as fast as
-  the 5070's (0.9–1.03x) despite a third more memory bus. That fits a host that lowered
-  the memory clock along with the core's, to save power (mining tunes did the opposite,
-  a low core and a raised memory clock); bench_box didn't sample the memory clock, so
-  this is untested.
+- **The L2's throughput follows the core clock.** Two rented 5070 Tis, the same card with
+  the core locked at 2595 and at 1342 MHz (the second with its memory at the full 13801
+  MHz), ran 1.75–1.84x apart for a 1.93x clock ratio: nearly all of stage 1, the
+  L2-bound scatter included, slows with the core clock.
+- **A model from these shares predicts every Blackwell box measured.** It speeds the
+  scatter up by L2 size times core clock (the L2's slices, against the 5070's 48 MB), the
+  filter by DRAM bandwidth, and the transform by SMs times core clock (against 48 SMs at
+  2910 MHz):
+
+  | box | SMs | L2 | GB/s | core clock | c172 model / measured | c217 model / measured |
+  |---|---:|---:|---:|---:|---|---|
+  | the second 5080 box | 84 | 64 MB | 960 | 2700–2730 | 1.40 / 1.38 | 1.43 / 1.42 |
+  | 5070 Ti, first box | 70 | 48 MB | 896 | 2595 (locked) | 1.09 / 1.10 | 1.13 / 1.05 |
+  | 5070 Ti, second box | 70 | 48 MB | 896 | 1342 (locked) | 0.63 / 0.63 | 0.65 / 0.60 |
+
+  Within 1–2%, except the 5070 Tis at c217, both 7% under (the filter's share of c217
+  isn't bandwidth-bound, DRAM at 42%, so the model is rough there). SM count alone
+  would have put the 5080 box at 1.62–1.64x. So the 5070 Ti falls short of its 70 SMs
+  because it has the 5070's 48 MB of L2 (a cut GB203; the 5080 has 64 MB): its scatter
+  runs no faster than the 5070's at the same clock. A stock 5070 Ti (about 2850 MHz)
+  would be about 1.15–1.2x the 5070. An earlier reading of the first 5070 Ti, that its
+  host had lowered the memory clock, was wrong: the L2 accounts for it.
 - **Ada's weaker integer path is a likely part of the Ada gap.** On wide ranges the
   transform's integer work loads the FMA pipe to 67–69% of its peak: 28–29% integer
   multiply-adds and 38–41% simple integer operations on its alulite subpipe, beside the
@@ -65,8 +72,9 @@ The cub sort and reduce and `emit_collisions_kernel` take under 1% together.
   for Ada has it; no Ada card was profiled). This bears on the transform only; at c172,
   where it is half busy, Ada's gap was no smaller in bench_box, so something else
   (Ada's memory systems differ too) is in it as well.
-- **For renting:** memory bandwidth and L2 buy stage 1 speed about as much as SMs do. A
-  card's memory clock is worth checking along with its core clock and power limit.
+- **For renting:** L2 size, SMs and the core clock set stage 1's speed on Blackwell, the
+  memory bandwidth less. A locked core clock costs nearly in proportion, because the L2
+  runs on it too.
 
 **Files.**
 - `run.sh` (from anywhere: it changes to the project root) profiles both slices into

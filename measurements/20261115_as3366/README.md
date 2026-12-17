@@ -107,6 +107,7 @@
     | C167 (laptop 5070 Ti, `polyselect N`) | 1.038 | +0.49 | 68% | −0.07 |
     | C181 (laptop 5070 Ti, `polyselect N`) | 0.972 | −0.38 | 37% | −1.16 |
     | AS18528 C203 (laptop 5070 Ti, `polyselect N`) | 0.890 | −1.54 | 7% | −0.50 |
+    | AS933436 C198 (rented 5080, `polyselect N`; for a forum user) | 0.882 | −1.67 | 5% | −1.48 |
 
   - The first seven have a geometric mean of 0.986 of the line, all twelve (the last
     five added 2026-11-29) 0.998, with AS3373380's C151 thirteen 0.989, with
@@ -116,8 +117,13 @@
     AS276's C177 twenty 0.998, with AS19560's C198 twenty-one 0.996, with AS564's C205
     twenty-two 0.995, with AS4788's C217 twenty-three 0.986, with AS966's C205
     twenty-four 0.987 (0.996 without AS4788), and with the laptop's C167, C181 and
-    AS18528's C203 (added 2026-12-11) twenty-seven 0.985, 0.992 without AS4788: about
-    average. AS4788 sits
+    AS18528's C203 (added 2026-12-11) twenty-seven 0.985, 0.992 without AS4788, and with
+    AS933436's C198 (added 2026-12-13) twenty-eight 0.981, 0.988 without AS4788: about
+    average. AS933436's C198 is the same size as AS19560's (log10 N 197.011 both, both 1.0257…)
+    and ran the same scoring settings on a similar input (1.73M polynomials against
+    1.86M), yet came out 8% lower on this scale (5% by the runs' own MurphyE); the top
+    four Murphy families of its run all sit below AS19560's four, so the number gave
+    weaker polynomials, not a search that missed one. AS4788 sits
     past the data: the tracker stores polynomials only to C216, and only six lie within ten
     digits of it, so its 0.81 and z of −2.8 rest on the line drawn to the edge. The C204's −1.26 is the
     all-sizes line's, which only 31 polynomials hold up near 200 digits; the local fit puts

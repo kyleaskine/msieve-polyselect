@@ -1,0 +1,254 @@
+{
+  "c206-first5": {
+    "preparation": {
+      "source": "runs/c206_export/stage1/hits.ms.xz",
+      "source_sha256": "7e97afd874542299f3f8c8f722c1b4a14ddb50abe0418536ff8e2d1f8aefacb6",
+      "original": 2283006,
+      "count": 1521927,
+      "input_sha256": "45d09174c88a687dd02ea2c6ea2285547c7cfce5927c6914a8789f74209c4285",
+      "prepare_seconds": 18.024545669555664,
+      "used_units": 5,
+      "blocks": [
+        {
+          "ad": 360360,
+          "records": 249307,
+          "unique": 242831,
+          "seconds": 20952.0
+        },
+        {
+          "ad": 720720,
+          "records": 299198,
+          "unique": 288647,
+          "seconds": 23451.5
+        },
+        {
+          "ad": 1081080,
+          "records": 281916,
+          "unique": 272866,
+          "seconds": 22003.3
+        },
+        {
+          "ad": 1441440,
+          "records": 455793,
+          "unique": 443169,
+          "seconds": 35144.3
+        },
+        {
+          "ad": 1801800,
+          "records": 285043,
+          "unique": 274414,
+          "seconds": 21649.8
+        },
+        {
+          "ad": 2162160,
+          "records": 300271,
+          "unique": 292358,
+          "seconds": 23253.7
+        },
+        {
+          "ad": 2522520,
+          "records": 480326,
+          "unique": 468721,
+          "seconds": 36216.5
+        }
+      ],
+      "omitted_seconds": 59470.2
+    },
+    "comparison": {
+      "original_count": 2283006,
+      "replay_count": 1521927,
+      "original_build": "6d256075eb314e8269f24a1f365456ec4ffc1d76d2155b5c082a6cd8e2054595",
+      "replay_build": "1e230eea370967b9d000e00fb7c38df30f28979960f2fbf461c0454a290b56ed",
+      "original_score": 2285006000.0,
+      "replay_score": 2228295000.0,
+      "score_change_pct": -2.4818753211151345,
+      "same_family": false,
+      "same_polynomial": false,
+      "same_poly_and_skew": false,
+      "original_winner_e0_rank": null,
+      "original_winner_seed": null,
+      "original_winner_in_depth": false,
+      "replay_winner_e0_rank": 31,
+      "replay_winner_seed": 3,
+      "e0_overlap": 699,
+      "seed_overlap": 220,
+      "depth_overlap": 9,
+      "sopt_e0_seconds": 1112.52862906456
+    },
+    "best_sha256": "b9b7ea1fb84c0a4306324029f166f816bcf1f766430821e8bc7e724a22d001e8"
+  },
+  "c177-first8": {
+    "preparation": {
+      "source": "runs/c177-6b166ea6147c6257/stage1/hits.ms.xz",
+      "source_sha256": "4c86a932d2ba839cf4dece3869e1da447407fa91a4f73a463c027505a770f86f",
+      "original": 1352399,
+      "count": 1003259,
+      "input_sha256": "b2b684bf91e3893fcb9ee90ddc566a2ec42db66f011ac59fc1196bd16f140dea",
+      "prepare_seconds": 12.643095016479492,
+      "used_units": 8,
+      "blocks": [
+        {
+          "ad": 27720,
+          "records": 89071,
+          "unique": 84501,
+          "seconds": 1421.9
+        },
+        {
+          "ad": 55440,
+          "records": 162717,
+          "unique": 153334,
+          "seconds": 2317.4
+        },
+        {
+          "ad": 83160,
+          "records": 74931,
+          "unique": 72041,
+          "seconds": 1028.3
+        },
+        {
+          "ad": 110880,
+          "records": 94927,
+          "unique": 90141,
+          "seconds": 1205.4
+        },
+        {
+          "ad": 138600,
+          "records": 93295,
+          "unique": 88726,
+          "seconds": 1210.3
+        },
+        {
+          "ad": 166320,
+          "records": 206831,
+          "unique": 195011,
+          "seconds": 2514.6
+        },
+        {
+          "ad": 194040,
+          "records": 166142,
+          "unique": 155859,
+          "seconds": 1985.1
+        },
+        {
+          "ad": 249480,
+          "records": 173404,
+          "unique": 163646,
+          "seconds": 1933.7
+        },
+        {
+          "ad": 277200,
+          "records": 378399,
+          "unique": 349140,
+          "seconds": 4118.6
+        }
+      ],
+      "omitted_seconds": 4118.6
+    },
+    "comparison": {
+      "original_count": 1352399,
+      "replay_count": 1003259,
+      "original_build": "350d8052768a12675eb677a67742b292b0e70046716d19cc68951eb4b1625b13",
+      "replay_build": "1e230eea370967b9d000e00fb7c38df30f28979960f2fbf461c0454a290b56ed",
+      "original_score": 120844000.0,
+      "replay_score": 119276600.0,
+      "score_change_pct": -1.2970441230015561,
+      "same_family": false,
+      "same_polynomial": false,
+      "same_poly_and_skew": false,
+      "original_winner_e0_rank": null,
+      "original_winner_seed": null,
+      "original_winner_in_depth": false,
+      "replay_winner_e0_rank": 29,
+      "replay_winner_seed": 33,
+      "e0_overlap": 753,
+      "seed_overlap": 228,
+      "depth_overlap": 13,
+      "sopt_e0_seconds": 585.5327036380768
+    },
+    "best_sha256": "893c10f099a1a523d3b64d808f05ac9467051e77ca2e0d6a6876b747a467ebe0"
+  },
+  "c178-first7": {
+    "preparation": {
+      "source": "runs/as2664/stage1/hits.ms.xz",
+      "source_sha256": "022f5e0df2d97acf9a0bcbe3e8373f76a2b45077828a42b4a1228830086d417c",
+      "original": 1479539,
+      "count": 1000275,
+      "input_sha256": "79be265ecfac3e4d6d3370e11ea7fed9f782ac4ac5f58f35846cd156c39d8d58",
+      "prepare_seconds": 13.231254577636719,
+      "used_units": 7,
+      "blocks": [
+        {
+          "ad": 27720,
+          "records": 60120,
+          "unique": 57364,
+          "seconds": 1060.8
+        },
+        {
+          "ad": 55440,
+          "records": 101964,
+          "unique": 97167,
+          "seconds": 1648.3
+        },
+        {
+          "ad": 83160,
+          "records": 128924,
+          "unique": 121520,
+          "seconds": 1858.8
+        },
+        {
+          "ad": 110880,
+          "records": 188852,
+          "unique": 179727,
+          "seconds": 2866.8
+        },
+        {
+          "ad": 138600,
+          "records": 151486,
+          "unique": 143089,
+          "seconds": 2076.3
+        },
+        {
+          "ad": 166320,
+          "records": 270214,
+          "unique": 249553,
+          "seconds": 3419.8
+        },
+        {
+          "ad": 194040,
+          "records": 159313,
+          "unique": 151855,
+          "seconds": 2150.0
+        },
+        {
+          "ad": 249480,
+          "records": 512085,
+          "unique": 479264,
+          "seconds": 6438.0
+        }
+      ],
+      "omitted_seconds": 6438.0
+    },
+    "comparison": {
+      "original_count": 1479539,
+      "replay_count": 1000275,
+      "original_build": "367876ae246fb6f94b1bea97140d9fcc90eba9fe38a49e000265bb706218a08f",
+      "replay_build": "1e230eea370967b9d000e00fb7c38df30f28979960f2fbf461c0454a290b56ed",
+      "original_score": 547418600.0,
+      "replay_score": 547418600.0,
+      "score_change_pct": 0.0,
+      "same_family": true,
+      "same_polynomial": true,
+      "same_poly_and_skew": true,
+      "original_winner_e0_rank": 144,
+      "original_winner_seed": 149,
+      "original_winner_in_depth": true,
+      "replay_winner_e0_rank": 144,
+      "replay_winner_seed": 149,
+      "e0_overlap": 724,
+      "seed_overlap": 220,
+      "depth_overlap": 12,
+      "sopt_e0_seconds": 593.2102789878845
+    },
+    "best_sha256": "886df29a9f2127ef59c48aa78d231cb88fb0aa0ed152f87891437679e623cbd3"
+  }
+}

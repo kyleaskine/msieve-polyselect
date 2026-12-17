@@ -1,0 +1,51 @@
+{
+  "job": "c137-ad7333dc0df3ddf3",
+  "score": 232509500.0,
+  "tracker": 3.87302245e-11,
+  "logN": 136.82739860917385,
+  "unique": 31276,
+  "ad": 420,
+  "unit": 1,
+  "units": 1,
+  "seconds": 15.4,
+  "qscore": 0.0018430544218518833,
+  "qrank": 801,
+  "e0": 21,
+  "seed": 22,
+  "breadth": 1,
+  "e0_counts": [
+    200,
+    45,
+    66
+  ],
+  "seed_counts": [
+    40,
+    7,
+    12
+  ],
+  "depth_counts": [
+    4,
+    1,
+    3
+  ],
+  "adjusted": 14,
+  "top50": 4,
+  "adjusted50": 4,
+  "position": {
+    "q": 15163973,
+    "first": 6831466,
+    "last": 6831490,
+    "roots": 9323480,
+    "pct": 73.272
+  },
+  "sha256": "64fefbaea0ef89e9ecc07f430d3eca7a939738f451bc1db9e94eddd09e7a9d00",
+  "blocks": [
+    {
+      "ad": 420,
+      "seconds": 15.4,
+      "unique": 31276,
+      "tight": 455,
+      "loose": 2132
+    }
+  ]
+}

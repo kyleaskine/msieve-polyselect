@@ -54,7 +54,11 @@ def guarded(job, cmd, binary_sha):
                         break
         finally:
             if worker.poll() is None:
-                worker.terminate()
+                # A test-sieve driver may have a bench process in its session.
+                try:
+                    os.killpg(worker.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
                 worker.wait()
         if rc != 75:
             log(job, stage, f"exit {rc}, {time.time()-started:.1f} wall seconds")
@@ -66,12 +70,12 @@ def guarded(job, cmd, binary_sha):
             time.sleep(3)
 
 
-def run_queue():
+def run_queue(jobs, finish):
     for var in ("FORCE_GPU", "GPU_FREE_IGNORE_PIDS", "GPU_IDLE_MAX", "GPU_MEM_MAX"):
         os.environ.pop(var, None)
     sha = digest(BINARY)
     log("queue PID", os.getpid(), "binary SHA256", sha)
-    for job in JOBS:
+    for job in jobs:
         check_stop()
         run = OUT / job
         status = run / "status.json"
@@ -83,10 +87,12 @@ def run_queue():
                 if cmd[1] == "import":
                     check_import(run, info)
         log(job, report(job))
+    if finish:
+        finish(sha)
     log("all replays complete")
 
 
-def main():
+def main(jobs=JOBS, finish=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["launch", "run", "status", "report"])
     action = parser.parse_args().action
@@ -94,7 +100,7 @@ def main():
     if not __debug__:
         raise SystemExit("enable Python assertions for replay validation")
     if action == "report":
-        for job in JOBS:
+        for job in jobs:
             status = OUT / job / "status.json"
             if status.exists() and read_json(status)["stage"] == "complete":
                 print(job, report(job))
@@ -126,7 +132,7 @@ def main():
                 os.dup2(out.fileno(), 2)
         signal.signal(signal.SIGTERM, interrupt)
         os.nice(19)
-        run_queue()
+        run_queue(jobs, finish)
 
 
 if __name__ == "__main__":

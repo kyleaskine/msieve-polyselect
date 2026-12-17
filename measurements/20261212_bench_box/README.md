@@ -91,9 +91,9 @@ These are three runs of the full script, from 10:21 to 10:34 EST:
     host has capped the card, and it runs slower than a stock one would: the 4070 below.
   - SM clock well under the card's maximum, with power under the limit: a thermal or
     clock cap (cool and steady at one clock: a lock, the 5070 Ti and the 3070 below).
-  - Memory clock under its maximum: the host has lowered it, and stage 1 loses more than
-    a core-clock cut would cost, since half to two-thirds of its device time is limited
-    by memory and L2 (`../20261212_stage1_ncu/`).
+  - Memory clock under its maximum: the host has lowered it. That slows mainly the
+    filter, about a quarter of stage 1's device time; the larger scatter is limited by
+    the L2, which runs on the core clock (`../20261212_stage1_ncu/`).
   - Utilization well under 95%: the host thread is limiting. That is stage 1's CPU side:
     a slow or shared CPU, or a loaded one (the CPU line gives the load).
 - **What it doesn't measure:** stage 2/3 (sopt, ropt), about 1/50 of a job's time
@@ -132,6 +132,8 @@ Against the reference rate (30,771 roots/s, three windows at load 2–3):
 | 2026-12-12 | RTX 5070 Ti (sm_120), i5-9400F (6 threads) | 250 W of a stock 300 (184–199 W) | 1.10x | 1.14x | 1.05x | 2595 MHz of 3090 on all three, 100% | ok, all three |
 | 2026-12-12 | RTX 4070 Ti SUPER (sm_89), Ryzen 7 5700X | 210 W of a stock 285 (209 W) | 0.88x | 0.90x | 0.94x | 2670–2730 MHz of 3105, 100% | ok, all three |
 | 2026-12-12 | RTX 3070 (sm_86, `CUDA=86`), EPYC 7352 | the stock 220 W (86 W) | 0.40x | - | - | 1200 MHz of 2100, 100% | ok (c172 only) |
+| 2026-12-13 | RTX 5070 Ti (sm_120), Xeon E5-1650 v3 | 250 W of a stock 300 (91–100 W) | 0.63x | 0.62x | 0.60x | 1342 MHz of 3090 on all three, memory 13801 of 14001 MHz, 100% | ok, all three |
+| 2026-12-13 | RTX 5080 (sm_120), Threadripper PRO 5975WX; `FORCE_GPU=1` | 250 W of a stock 360 (249–250 W) | 1.36x | 1.38x | 1.32x | 2602–2707 MHz of 3090, memory 14801 of 15001 MHz, 99–100% | ok, all three |
 
 - **The RTX 4070, capped at 150 W** (vast.ai instance 65376233): 0.64–0.68x the 5070, so
   slower on stage 1 than the user's laptop 5070 Ti (0.75–0.85x on whole jobs,
@@ -160,18 +162,14 @@ Against the reference rate (30,771 roots/s, three windows at load 2–3):
   184–199 W), not heat (62–63 C), not the CPU (utilization 100%). The SM clock sat at
   2595 MHz, 84% of its maximum, on all three workloads while the power varied: the host
   had limited the clock (a lock, `nvidia-smi -lgc`, or an offset; this run can't tell
-  which). The 5070 runs these windows at 2910 MHz. At that clock the card did what its
-  size predicts: per SM and MHz it matched the second 5080 box within 3% at c172 and c193
-  (8% lower at c217). A 5070 Ti at a stock clock (about 2850 MHz) would be about
-  1.15–1.25x the 5070: 70 SMs against 48 at that clock would give 1.43x if stage 1 scaled
-  with SMs, but per SM and MHz both bigger cards deliver about 85% of the 5070's (the
-  5080 box has 75% more SMs and runs 1.38–1.42x). The reason, profiled on the 5070
-  (`../20261212_stage1_ncu/`): half to two-thirds of stage 1's device time is in the
-  scatter (L2-bound) and the filter (waiting on memory), and the GB203 cards have only a
-  third more memory bus and L2 than the 5070 (256-bit against 192, 64 MB against 48). A
-  model built on that predicts the 5080 box within 4–5%, but this box at 1.32x: its
-  memory side ran no faster than the 5070's, which suggests the host lowered the memory
-  clock too. The script didn't sample it then; it does now.
+  which). The 5070 runs these windows at 2910 MHz. At its clock the card did what its
+  SMs, L2 and memory predict (`../20261212_stage1_ncu/`): 1.09x and 1.13x modelled, 1.10x
+  and 1.05x measured. 70 SMs against 48 don't give 1.46x because half to two-thirds of
+  stage 1's device time is in the L2-bound scatter and the filter, and a 5070 Ti has the
+  5070's 48 MB of L2 (the 5080 has 64 MB). A stock 5070 Ti (about 2850 MHz) would be
+  about 1.15–1.2x the 5070. (I first guessed its host had also lowered the memory clock;
+  the second 5070 Ti below, its memory at full speed, fits the same model, so the L2
+  accounts for it.)
 - **The RTX 4070 Ti SUPER, capped at 210 W** (vast.ai instance 65530861): 0.88–0.94x the
   5070. Power-bound: 209 W of its 210 on all three workloads, at 51–57 C and 86–88% of
   its maximum clock. Its stock 285 W would raise the clock some way toward the top of
@@ -190,6 +188,21 @@ Against the reference rate (30,771 roots/s, three windows at load 2–3):
   5070's, more than any card above: at 1200 MHz the memory runs at full speed against a
   slow core, which fits stage 1 leaning on memory at full clocks. 1100–1200 MHz core
   locks were the usual Ethereum mining tune on these cards.
+- **A second RTX 5070 Ti, its clock locked at 1342 MHz** (vast.ai instance 65539592; the
+  first run with the memory clock in the rows): 0.60–0.63x the 5070, at 91–100 W of its
+  250 (capped from 300; the script's note fired) and 35–46 C, the memory at full speed.
+  Against the first 5070 Ti (2595 MHz) it ran 1.75–1.84x slower for a 1.93x lower clock,
+  so stage 1 follows the core clock almost in proportion, the L2-bound scatter
+  included. With that, the model in `../20261212_stage1_ncu/` predicts it at 0.63x
+  (c172) and 0.65x (c217).
+- **A third RTX 5080, capped at 250 W like the second** (vast.ai instance 65541090):
+  1.32–1.38x the 5070, within 1–3% of the second 5080 box at c172 and c193 and 7% under
+  it at c217 (the model gives 1.39x and 1.42x). Its idle card read 100% utilization
+  (`nvidia-smi dmon`: sm 100%, mem 0%, 2 MB of memory in use, 77 W at P0), so
+  `tests/gpu_free.sh` refused and the run needed `FORCE_GPU=1`. A stuck reading, not a
+  hidden tenant: no CUDA context can run in 2 MB, and the run was as fast as the other
+  5080's. `polyselect` itself doesn't read utilization, so jobs run normally on such a
+  box; only gated commands (this script, `make test-gpu`) need `FORCE_GPU=1`.
 
 **Use on a box** (after `git clone`):
 
