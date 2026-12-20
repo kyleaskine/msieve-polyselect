@@ -18,6 +18,15 @@
 #define PS_HD_CALL_INLINE inline
 #endif
 
+/* Unroll a loop whose trip count is a compile-time constant, so its array stays in
+   registers. Only in the device pass: g++ does this on its own for a small constant
+   count and warns about the pragma, and nvcc runs the host pass through g++. */
+#if defined(__CUDA_ARCH__)
+#define PS_UNROLL _Pragma("unroll")
+#else
+#define PS_UNROLL
+#endif
+
 #include <stdint.h>
 
 namespace ps {

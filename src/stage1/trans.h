@@ -11,10 +11,15 @@
  *
  * Special-q above 2^32 (this project's, not msieve's): q is 64-bit, and q^2 and q's
  * root mod q^2 take a high word, nonzero only for q >= 2^32. The high words live in
- * their own array (SpecialQHi), which only a wide batch has. The kernels read q^2 and
- * the root only mod p^2, through s1_q_pp and s1_q_root, and q only through its gcd with
- * p (s1_gcd_q). Their kWide = false instance, for a batch with every q below 2^32, is
- * msieve's code: msieve's 24-byte record, read as `pp % p^2`, and msieve's gcd32. */
+ * their own array (SpecialQHi), which only a wide batch has. The kernels read q^2 mod
+ * p^2 through s1_q_pp and q only through its gcd with p (s1_gcd_q); in the pp32
+ * transforms the root goes through s1_q_root as well, and there the kWide = false
+ * instance, for a batch with every q below 2^32, is msieve's code (msieve's 24-byte
+ * record read as `pp % p^2`, and msieve's gcd32).
+ *
+ * The pp64 transform's record step is this project's: it scales the root instead of
+ * reducing it, which removes a 64-bit division per record and shares one multiply
+ * across p's roots (s1_q_root_scaled below). The values are unchanged. */
 #pragma once
 
 #include <cstdint>
@@ -385,6 +390,96 @@ PS_HD uint64_t montmul64_r(uint64_t n, uint32_t w)
     return montmul64(res, res, n, w);
 }
 
+/* ---- the pp64 record step ---------------------------------------------------------
+   The transform's inner step is montmul64(start - (q's root mod p^2), inv) for each of
+   p's roots. montmul64 distributes over the subtraction, so
+
+       montmul64(start_m - root, inv) == montmul64(start_m, inv) - montmul64(root, inv)
+
+   as residues mod p^2. That moves the start term out of the record loop (inv is one q
+   group's) and leaves one scaled root per record for all of p's roots to share. It also
+   removes the reduction of the root mod p^2: montmul64 takes any 64-bit multiplicand,
+   so the record's low word goes in unreduced, and a high word (kWide) contributes
+   root_hi * inv, with no 2^-64 of its own. Every value is the same residue the unscaled
+   form produced, so the output is unchanged.
+   This is not msieve's arithmetic; the pp32 transforms below still are. */
+
+/* montmul64(the root of special-q i mod p^2, inv): s1_q_root's value, scaled. The high
+   word is at most 3 for every q below 2^33 (q^2 < 2^66), so it costs one to three
+   additions of inv; a larger one takes the doubling ladder s1_mod_wide uses, with inv
+   in place of 2^64 mod p^2. */
+template <bool kWide>
+PS_HD uint64_t s1_q_root_scaled(const SpecialQ &q, const SpecialQHi *qh, uint32_t i, uint64_t pp, uint32_t w,
+                                uint64_t inv)
+{
+    const uint64_t t = montmul64(q.root_lo, inv, pp, w);
+    if constexpr (kWide) {
+        const uint64_t hi = qh[i].root_hi;
+        if (hi == 0)
+            return t;
+        if (hi > 3)
+            return s1_mod_wide_hi(t, hi, pp, inv);
+        uint64_t acc = s1_addmod64(t, inv, pp);
+        if (hi >= 2)
+            acc = s1_addmod64(acc, inv, pp);
+        if (hi == 3)
+            acc = s1_addmod64(acc, inv, pp);
+        return acc;
+    } else {
+        (void)qh;
+        (void)i;
+        return t;
+    }
+}
+
+/* one entry's slots: the centred value for a single offset plane, or num_aprog_vals
+   planes aprog_stride apart, with val = (q index << shift) | p when the caller keeps
+   the entries' values (the host reference; the GPU engine takes them from the position).
+   kOnePlane drops the multi-plane loop, which is what costs the registers: leaving it in
+   the record loop takes ptxas from 40 to 80. A batch gets more than one plane only when
+   its special-q could not fill it (search.cpp), so every batch of a job big enough for
+   stage 1 time to matter is single-plane; kOnePlane = false keeps the general form. */
+template <bool kValues, bool kOnePlane>
+PS_HD void s1_write_entry(int64_t *roots_out, uint32_t *p_out, uint32_t at, uint64_t value, uint32_t val,
+                          uint64_t pp, uint64_t positive_end, uint32_t num_aprog_vals, uint32_t aprog_stride)
+{
+    if (kOnePlane || num_aprog_vals == 1) {
+        (void)aprog_stride;
+        if (value >= positive_end)
+            value -= pp;
+        if constexpr (kValues) p_out[at] = val;
+        roots_out[at] = (int64_t)value;
+    } else if constexpr (!kOnePlane) {
+        uint32_t r = at;
+        value -= pp * (num_aprog_vals / 2);
+        for (uint32_t n = 0; n < num_aprog_vals; n++) {
+            if constexpr (kValues) p_out[r] = val;
+            roots_out[r] = (int64_t)value;
+            r += aprog_stride;
+            value += pp;
+        }
+    }
+}
+
+/* a q group's scaled starts for one p: montmul64(start, inv) for each of p's roots.
+   With kNR known they stay in registers and the record loop reuses them; with kNR == 0
+   only the single-root case hoists, and the rest is recomputed per record. */
+template <unsigned kNR>
+PS_HD void s1_hoist_starts(uint64_t *ss, const uint64_t *start_roots, uint32_t p_offset, uint32_t num_p,
+                           uint32_t num_roots, uint64_t inv, uint64_t pp, uint32_t w)
+{
+    if constexpr (kNR != 0) {
+        (void)num_roots;
+        PS_UNROLL
+        for (uint32_t m = 0; m < kNR; m++)
+            ss[m] = montmul64(start_roots[p_offset + m * num_p], inv, pp, w);
+    } else {
+        (void)num_p;
+        if (num_roots == 1)
+            ss[0] = montmul64(start_roots[p_offset], inv, pp, w);
+    }
+}
+
 /* the signed root a key stands for: the engine reads 32-bit roots zero-extended, and
    this sign-extends them back */
 PS_HD int64_t key_root(uint64_t k, uint32_t root_bytes)
@@ -723,7 +818,13 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
 #undef S1_PP32R64_SCRATCH_SET
 #undef S1_PP32R64_SCRATCH
 
-template <bool kValues = true, bool kWide = false>
+/* kNR: the roots a progression has, when the caller knows it at compile time, so the
+   scaled starts hoist into registers instead of one montmul64 per root per record. The
+   progression groups carry 1, 5 or 25 roots (search.cpp); 5 is the one that pays, since
+   1 already hoists through the runtime branch below and 25 would not fit in registers.
+   kNR = 0 means num_roots is whatever the argument says. **The caller must pass
+   num_roots == kNR when kNR is nonzero**: the hoisted loop writes kNR slots. */
+template <bool kValues = true, bool kWide = false, bool kOnePlane = false, unsigned kNR = 0>
 PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
                           const uint64_t *start_roots, uint32_t num_roots, uint32_t *p_out, int64_t *roots_out,
                           const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32_t num_specialq,
@@ -732,11 +833,13 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
                           bool quarter_offset = false)
 {
     uint32_t p, pp_w, p_offset_ = p_offset;
-    uint64_t pp, qq_prod = 0, qroot, newroot, write_val;
+    uint64_t pp, qq_prod = 0, qscaled, write_val;
     uint32_t specialq_start, specialq_end;
     uint32_t q, qq_prod_offset, curr_offset, q_count;
     uint32_t i, j, k, m, start_i, gcd;
     uint64_t inv, curr_inv;
+    uint64_t ss[kNR ? kNR : 1] = {0}; /* the group's scaled starts; ss[0] alone when kNR == 0 */
+    uint32_t val = 0; /* (q index << shift) | p, kValues only */
     const SpecialQ *curr_q;
     uint64_t qv; /* the special-q value, as q is reused as an index below */
     uint64_t two64 = ~0ull; /* 2^64 mod p^2, once a wide q needs it (kWide only) */
@@ -820,26 +923,25 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         }
         curr_inv = montmul64(curr_qq_prod, inv, pp, pp_w);
         inv = montmul64(inv, s1_q_pp<kWide>(q_batch[q], q_hi, q, pp, two64), pp, pp_w);
+        /* the group's scaled starts: curr_inv is fixed here, so they are the record loop's */
+        s1_hoist_starts<kNR>(ss, start_roots, p_offset_, num_p, num_roots, curr_inv, pp, pp_w);
         do {
-            qroot = s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
-            for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
-                newroot = modsub64(start_roots[k], qroot, pp);
-                newroot = montmul64(newroot, curr_inv, pp, pp_w);
-                if (num_aprog_vals == 1) {
-                    if (newroot >= positive_end)
-                        newroot -= pp;
-                    if constexpr (kValues) p_out[j] = (q << shift) | p;
-                    roots_out[j] = (int64_t)newroot;
-                } else {
-                    uint32_t r = j;
-                    newroot -= pp * (num_aprog_vals / 2);
-                    for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                        if constexpr (kValues) p_out[r] = (q << shift) | p;
-                        roots_out[r] = (int64_t)newroot;
-                        r += aprog_stride;
-                        newroot += pp;
-                    }
-                }
+            qscaled = s1_q_root_scaled<kWide>(q_batch[q], q_hi, q, pp, pp_w, curr_inv);
+            if constexpr (kValues) val = (q << shift) | p;
+            if constexpr (kNR != 0) {
+                PS_UNROLL
+                for (m = 0, j = qq_prod_offset; m < kNR; m++, j += num_p)
+                    s1_write_entry<kValues, kOnePlane>(roots_out, p_out, j, modsub64(ss[m], qscaled, pp), val, pp,
+                                                       positive_end, num_aprog_vals, aprog_stride);
+            } else if (num_roots == 1) {
+                s1_write_entry<kValues, kOnePlane>(roots_out, p_out, qq_prod_offset, modsub64(ss[0], qscaled, pp),
+                                                   val, pp, positive_end, num_aprog_vals, aprog_stride);
+            } else {
+                for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++)
+                    s1_write_entry<kValues, kOnePlane>(
+                        roots_out, p_out, j,
+                        modsub64(montmul64(start_roots[k], curr_inv, pp, pp_w), qscaled, pp), val, pp, positive_end,
+                        num_aprog_vals, aprog_stride);
             }
             q--;
             qq_prod_offset -= num_entries;
@@ -850,26 +952,24 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     }
 
     curr_inv = inv;
+    s1_hoist_starts<kNR>(ss, start_roots, p_offset_, num_p, num_roots, curr_inv, pp, pp_w);
     while ((int32_t)q >= (int32_t)start_i) {
-        qroot = s1_q_root<kWide>(q_batch[q], q_hi, q, pp, two64);
-        for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++) {
-            newroot = modsub64(start_roots[k], qroot, pp);
-            newroot = montmul64(newroot, curr_inv, pp, pp_w);
-            if (num_aprog_vals == 1) {
-                if (newroot >= positive_end)
-                    newroot -= pp;
-                if constexpr (kValues) p_out[j] = (q << shift) | p;
-                roots_out[j] = (int64_t)newroot;
-            } else {
-                uint32_t r = j;
-                newroot -= pp * (num_aprog_vals / 2);
-                for (uint32_t n = 0; n < num_aprog_vals; n++) {
-                    if constexpr (kValues) p_out[r] = (q << shift) | p;
-                    roots_out[r] = (int64_t)newroot;
-                    r += aprog_stride;
-                    newroot += pp;
-                }
-            }
+        qscaled = s1_q_root_scaled<kWide>(q_batch[q], q_hi, q, pp, pp_w, curr_inv);
+        if constexpr (kValues) val = (q << shift) | p;
+        if constexpr (kNR != 0) {
+            PS_UNROLL
+            for (m = 0, j = qq_prod_offset; m < kNR; m++, j += num_p)
+                s1_write_entry<kValues, kOnePlane>(roots_out, p_out, j, modsub64(ss[m], qscaled, pp), val, pp,
+                                                   positive_end, num_aprog_vals, aprog_stride);
+        } else if (num_roots == 1) {
+            s1_write_entry<kValues, kOnePlane>(roots_out, p_out, qq_prod_offset, modsub64(ss[0], qscaled, pp), val,
+                                               pp, positive_end, num_aprog_vals, aprog_stride);
+        } else {
+            for (j = qq_prod_offset, k = p_offset_, m = 0; m < num_roots; j += num_p, k += num_p, m++)
+                s1_write_entry<kValues, kOnePlane>(roots_out, p_out, j,
+                                                   modsub64(montmul64(start_roots[k], curr_inv, pp, pp_w), qscaled,
+                                                            pp),
+                                                   val, pp, positive_end, num_aprog_vals, aprog_stride);
         }
         q--;
         qq_prod_offset -= num_entries;

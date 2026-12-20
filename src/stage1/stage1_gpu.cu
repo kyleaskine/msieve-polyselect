@@ -63,33 +63,78 @@ __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const 
                                  num_entries, 0, num_aprog_vals, quarter_offset);
 }
 
-template <bool kWide>
+/* kOnePlane: the batch has one offset plane a progression, which is every batch whose
+   special-q filled it (search.cpp's num_aprog_vals). Dropping the multi-plane loop halves
+   the registers, so this is the instance the hot path wants; the kOnePlane = false one
+   runs the tail batches and small jobs. */
+template <bool kWide, bool kOnePlane, unsigned kNR>
 __global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
                                  uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
                                  uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
-    trans_pp64_r64<false, kWide>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p, start_roots,
-                                 num_roots, nullptr, roots_out, q_batch, q_hi, num_specialq, specialq_block,
-                                 num_entries, 0, num_aprog_vals, quarter_offset);
+    trans_pp64_r64<false, kWide, kOnePlane, kNR>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p,
+                                                 start_roots, num_roots, nullptr, roots_out, q_batch, q_hi,
+                                                 num_specialq, specialq_block, num_entries, 0, num_aprog_vals,
+                                                 quarter_offset);
 }
 
-template <unsigned Groups>
-__global__ void k_trans_pp64_short_wide(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
-                                       uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
-                                       const SpecialQHi *q_hi, ShortQGroups groups, uint32_t num_specialq,
-                                       uint32_t specialq_block, uint32_t num_entries, uint32_t num_aprog_vals,
-                                       bool quarter_offset)
+/* kNR is 5 only when the progression group has exactly five roots a p (the dispatch
+   below and `s1_hoist_starts`'s contract); every other group takes the kNR = 0 instance. */
+constexpr unsigned kHoistedRoots = 5;
+
+template <bool OnePlane, unsigned NR>
+inline auto pp64_kernel_w(bool wide)
 {
-    trans_pp64_r64_short<Groups, true>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p,
-                                      start_roots, num_roots, roots_out, q_batch, q_hi, groups, num_specialq,
-                                      specialq_block, num_entries, num_aprog_vals, quarter_offset);
+    return wide ? k_trans_pp64_r64<true, OnePlane, NR> : k_trans_pp64_r64<false, OnePlane, NR>;
 }
 
-inline auto short_q_kernel(uint32_t groups)
+/* The hoist only with one plane: with several, the two together reach 128 registers and
+   a third of the occupancy, and a multi-plane batch is the cold path anyway (one arises
+   only when a batch's special-q could not fill it). */
+inline auto pp64_kernel(bool wide, bool one_plane, uint32_t num_roots = 0)
 {
-    return groups == 1 ? k_trans_pp64_short_wide<1> :
-           groups == 2 ? k_trans_pp64_short_wide<2> : k_trans_pp64_short_wide<3>;
+    if (!one_plane)
+        return pp64_kernel_w<false, 0>(wide);
+    return num_roots == kHoistedRoots ? pp64_kernel_w<true, kHoistedRoots>(wide) : pp64_kernel_w<true, 0>(wide);
+}
+
+/* kWide as for the general kernels: the batch has high words (q_hi) for special-q above
+   2^32. A batch with every q below 2^32 takes the Wide = false instance, which ignores
+   q_hi; the batch shapes a short transform fits are as common there
+   (measurements/20261209_stage1_short_transform/, the 1e8 and 1e9 C217 windows). */
+template <unsigned Groups, bool Wide, bool OnePlane, unsigned NR>
+__global__ void k_trans_pp64_short(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
+                                   uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
+                                   const SpecialQHi *q_hi, ShortQGroups groups, uint32_t num_specialq,
+                                   uint32_t specialq_block, uint32_t num_entries, uint32_t num_aprog_vals,
+                                   bool quarter_offset)
+{
+    trans_pp64_r64_short<Groups, Wide, OnePlane, NR>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array,
+                                                     num_p, start_roots, num_roots, roots_out, q_batch, q_hi, groups,
+                                                     num_specialq, specialq_block, num_entries, num_aprog_vals,
+                                                     quarter_offset);
+}
+
+template <bool Wide, bool OnePlane, unsigned NR>
+inline auto short_q_kernel_g(uint32_t groups)
+{
+    return groups == 1 ? k_trans_pp64_short<1, Wide, OnePlane, NR> :
+           groups == 2 ? k_trans_pp64_short<2, Wide, OnePlane, NR> : k_trans_pp64_short<3, Wide, OnePlane, NR>;
+}
+
+template <bool OnePlane, unsigned NR>
+inline auto short_q_kernel_w(uint32_t groups, bool wide)
+{
+    return wide ? short_q_kernel_g<true, OnePlane, NR>(groups) : short_q_kernel_g<false, OnePlane, NR>(groups);
+}
+
+inline auto short_q_kernel(uint32_t groups, bool wide, bool one_plane, uint32_t num_roots = 0)
+{
+    if (!one_plane)
+        return short_q_kernel_w<false, 0>(groups, wide);
+    return num_roots == kHoistedRoots ? short_q_kernel_w<true, kHoistedRoots>(groups, wide)
+                                      : short_q_kernel_w<true, 0>(groups, wide);
 }
 
 /* ---- the collision engine -------------------------------------------------------------- */
@@ -776,18 +821,26 @@ class GpuBackend : public CollisionBackend {
         tpb_[0][0] = (uint32_t)fa.maxThreadsPerBlock;
         S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r64<false>));
         tpb_[1][0] = (uint32_t)fa.maxThreadsPerBlock;
-        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64<false>));
-        tpb_[2][0] = (uint32_t)fa.maxThreadsPerBlock;
         S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r32<true>));
         tpb_[0][1] = (uint32_t)fa.maxThreadsPerBlock;
         S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp32_r64<true>));
         tpb_[1][1] = (uint32_t)fa.maxThreadsPerBlock;
-        S1_CHECK(cudaFuncGetAttributes(&fa, k_trans_pp64_r64<true>));
-        tpb_[2][1] = (uint32_t)fa.maxThreadsPerBlock;
-        for (uint32_t groups = 1; groups <= kShortQGroups; groups++) {
-            S1_CHECK(cudaFuncGetAttributes(&fa, short_q_kernel(groups)));
-            short_tpb_[groups - 1] = (uint32_t)fa.maxThreadsPerBlock;
-        }
+        /* The pp64 instances differ in registers, so each may take a different block:
+           one plane rather than several, and five hoisted roots rather than a runtime
+           count, both cut the register count. Each entry is the limit of the instance
+           that batch and group shape will launch. */
+        for (unsigned pl = 0; pl < 2; pl++)
+            for (unsigned nr = 0; nr < 2; nr++) {
+                const uint32_t roots = nr ? kHoistedRoots : 0;
+                for (unsigned w = 0; w < 2; w++) {
+                    S1_CHECK(cudaFuncGetAttributes(&fa, pp64_kernel(w != 0, pl != 0, roots)));
+                    pp64_tpb_[w][pl][nr] = (uint32_t)fa.maxThreadsPerBlock;
+                    for (uint32_t groups = 1; groups <= kShortQGroups; groups++) {
+                        S1_CHECK(cudaFuncGetAttributes(&fa, short_q_kernel(groups, w != 0, pl != 0, roots)));
+                        short_tpb_[groups - 1][w][pl][nr] = (uint32_t)fa.maxThreadsPerBlock;
+                    }
+                }
+            }
 
         /* the first lane, as before lanes; more while the free memory holds each one's
            fixed buffers (measured from the first, and at least its transform output, in
@@ -884,10 +937,10 @@ class GpuBackend : public CollisionBackend {
         if (b.num_aprog_vals > 1)
             S1_CHECK(cudaMemsetAsync(L.root_array.p, 0, (size_t)n * root_bytes, stream));
 
-        const bool use_short_q = wide && pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;
+        const bool one_plane = b.num_aprog_vals == 1;
+        const bool use_short_q = pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;
         const ShortQGroups short_bounds =
             use_short_q ? short_q_groups(b.q, b.num_specialq, b.num_q) : ShortQGroups{};
-        const auto short_kernel = use_short_q ? short_q_kernel(b.num_q) : nullptr;
         uint32_t j = 0;
         for (DevGroup &g : dev_groups_) {
             const int variant = pp_is_64_ ? 2 : root_bytes == 8 ? 1 : 0;
@@ -898,9 +951,13 @@ class GpuBackend : public CollisionBackend {
                 total_blocks = 1000;
             if (total_blocks < 1)
                 total_blocks = 1;
-            uint32_t tpb = tpb_[variant][wide];
+            /* the hoisted-root instances only for a group with exactly that many roots */
+            const unsigned nr = one_plane && g.num_roots == kHoistedRoots;
+            const auto short_kernel =
+                use_short_q ? short_q_kernel(b.num_q, wide, one_plane, g.num_roots) : nullptr;
+            uint32_t tpb = variant == 2 ? pp64_tpb_[wide][one_plane][nr] : tpb_[variant][wide];
             if (use_short_q)
-                tpb = std::min(tpb, short_tpb_[b.num_q - 1]);
+                tpb = std::min(tpb, short_tpb_[b.num_q - 1][wide][one_plane][nr]);
             uint32_t size_x = tpb < 256 ? tpb : 256;
             uint32_t blocks_x, blocks_y, size_y;
             for (;;) {
@@ -918,7 +975,7 @@ class GpuBackend : public CollisionBackend {
                     g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
                     qh, short_bounds, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 2)
-                (wide ? k_trans_pp64_r64<true> : k_trans_pp64_r64<false>)<<<grid, block, 0, stream>>>(
+                pp64_kernel(wide, one_plane, g.num_roots)<<<grid, block, 0, stream>>>(
                     g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
                     qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 1)
@@ -988,8 +1045,10 @@ class GpuBackend : public CollisionBackend {
         std::vector<uint32_t> host32;
     };
     const int dev_;
-    uint32_t warp_size_ = 32, tpb_[3][2] = {{256, 256}, {256, 256}, {256, 256}}; /* [variant][wide] */
-    uint32_t short_tpb_[kShortQGroups] = {};
+    uint32_t warp_size_ = 32, tpb_[2][2] = {{256, 256}, {256, 256}}; /* [pp32 variant][wide] */
+    /* [groups - 1][wide][one plane][five hoisted roots] */
+    uint32_t short_tpb_[kShortQGroups][2][2][2] = {};
+    uint32_t pp64_tpb_[2][2][2] = {}; /* [wide][one plane][five hoisted roots] */
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
     std::vector<DevGroup> dev_groups_; /* the coefficient's progressions, read by every lane */

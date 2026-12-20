@@ -603,15 +603,22 @@ void check_equal_prefix_transforms()
     }
 }
 
-template <unsigned Groups>
-void check_short_wide_transform()
+/* The short transform against the general one on identical inputs, and every emitted
+   slot against exact 128-bit arithmetic. Wide false is a batch with every q below 2^32
+   (the general kernel's own narrow instance). num_roots 1 takes the record step's
+   single-root path, where the scaled start comes out of the record loop (trans.h). */
+template <unsigned Groups, bool Wide>
+void check_short_wide_transform(uint32_t num_roots)
 {
     constexpr uint32_t p[] = {65537, 65539, 65535};
-    constexpr uint32_t num_p = 3, num_roots = 2, entries = 8;
-    constexpr uint64_t start[] = {7, 25, 123, 1234, 2345, 3456};
+    constexpr uint32_t num_p = 3, entries = 16; /* room for 5 roots a progression */
+    constexpr uint64_t start[] = {7,       25,      123,     1234,    2345,    3456,    4567,   5678,
+                                  678901,  789012,  890123,  901234,  1012345, 1123456, 1234567};
+    CHECK(num_roots >= 1 && num_p * num_roots <= entries);
     const uint64_t wide_q = (1ull << 32) + (uint64_t)p[0] * p[0];
-    uint64_t qs[] = {3, p[0], 0};
-    qs[Groups - 1] = wide_q;
+    uint64_t qs[] = {3, p[0], 65521};
+    if constexpr (Wide)
+        qs[Groups - 1] = wide_q;
     const uint32_t root_counts[] = {2, 3, 2};
     std::vector<SpecialQ> q;
     std::vector<SpecialQHi> hi;
@@ -643,18 +650,51 @@ void check_short_wide_transform()
                     if (i % entries >= num_p * num_roots)
                         output[i] = 99; // An adjacent group owns these slots.
                 auto general = output;
+                // The kOnePlane instances, which the GPU launches for every batch whose
+                // special-q filled it; the host reference keeps the general ones.
+                const bool one_plane = planes == 1;
+                // ...and the kNR = 5 ones, which hoist the five-root group's scaled starts
+                const bool hoist = one_plane && num_roots == 5;
+                auto flat = output, flat_general = output, hoisted = output, hoisted_general = output;
                 const uint32_t tiles = (records + tile_size - 1) / tile_size;
                 for (uint32_t tile = 0; tile <= tiles; tile++)
                     for (uint32_t pi = 0; pi < num_p; pi++) {
-                        if (tile < tiles)
-                            trans_pp64_r64<false, true>(pi, tile, p, num_p, start, num_roots, nullptr, general.data(),
+                        if (tile < tiles) {
+                            trans_pp64_r64<false, Wide>(pi, tile, p, num_p, start, num_roots, nullptr, general.data(),
                                                        q.data(), hi.data(), records, tile_size, entries, 0, planes,
                                                        quarter);
-                        trans_pp64_r64_short<Groups, true>(pi, tile, p, num_p, start, num_roots, output.data(),
+                            if (one_plane)
+                                trans_pp64_r64<false, Wide, true>(pi, tile, p, num_p, start, num_roots, nullptr,
+                                                                  flat_general.data(), q.data(), hi.data(), records,
+                                                                  tile_size, entries, 0, planes, quarter);
+                            if (hoist)
+                                trans_pp64_r64<false, Wide, true, 5>(pi, tile, p, num_p, start, num_roots, nullptr,
+                                                                     hoisted_general.data(), q.data(), hi.data(),
+                                                                     records, tile_size, entries, 0, planes,
+                                                                     quarter);
+                        }
+                        trans_pp64_r64_short<Groups, Wide>(pi, tile, p, num_p, start, num_roots, output.data(),
                                                           q.data(), hi.data(), groups, records, tile_size, entries,
                                                           planes, quarter);
+                        if (one_plane)
+                            trans_pp64_r64_short<Groups, Wide, true>(pi, tile, p, num_p, start, num_roots,
+                                                                     flat.data(), q.data(), hi.data(), groups,
+                                                                     records, tile_size, entries, planes, quarter);
+                        if (hoist)
+                            trans_pp64_r64_short<Groups, Wide, true, 5>(pi, tile, p, num_p, start, num_roots,
+                                                                        hoisted.data(), q.data(), hi.data(), groups,
+                                                                        records, tile_size, entries, planes,
+                                                                        quarter);
                     }
                 CHECK(output == general);
+                if (one_plane) {
+                    CHECK(flat == output);
+                    CHECK(flat_general == general);
+                }
+                if (hoist) {
+                    CHECK(hoisted == output);
+                    CHECK(hoisted_general == general);
+                }
                 for (uint32_t r = 0; r < records; r++)
                     for (uint32_t i = 0; i < num_p * num_roots; i++) {
                         const uint64_t progression = p[i % num_p], pp = progression * progression;
@@ -1176,9 +1216,17 @@ int main(int, char **argv)
     check_wide_arith();
     check_specialq_above_2_32();
     check_equal_prefix_transforms();
-    check_short_wide_transform<1>();
-    check_short_wide_transform<2>();
-    check_short_wide_transform<3>();
+    for (uint32_t roots : {1u, 2u, 5u}) {
+        check_short_wide_transform<1, true>(roots);
+        check_short_wide_transform<2, true>(roots);
+        check_short_wide_transform<3, true>(roots);
+        check_short_wide_transform<1, false>(roots);
+        check_short_wide_transform<2, false>(roots);
+        check_short_wide_transform<3, false>(roots);
+    }
+    printf("short transform: 1-3 q groups, narrow and wide q, 1/2/5 roots a p, 1/2/5 offset planes, the quarter "
+           "window, 4 tile sizes, and the one-plane and hoisted-start instances: every slot equal to the general "
+           "transform and exact mod p^2\n");
     check_quarter_offset_transforms();
     check_wide_transforms();
     check_ad_sequence();

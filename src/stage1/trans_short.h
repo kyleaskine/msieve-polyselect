@@ -1,6 +1,8 @@
 /* Short pp64/r64 batches, with the prefix products kept in scalar registers.
- * The GPU selects these transforms for batches with high q words and up to
- * three consecutive q groups. See trans.h for the root-buffer layout. */
+ * The GPU selects these transforms for a pp64 batch with up to three
+ * consecutive q groups, whether or not it has high q words (the shape is as
+ * common below 2^32: measurements/20261209_stage1_short_transform/).
+ * See trans.h for the root-buffer layout and the record step. */
 #pragma once
 
 #include <stdexcept>
@@ -49,10 +51,14 @@ PS_HD uint64_t short_q_factor(ShortQRange range, uint32_t p, uint64_t pp, const 
     return s1_q_pp<Wide>(q[range.first], hi, range.first, pp, two64);
 }
 
-template <bool Wide>
+/* One q group's records. The group's inverse is fixed, so the record step is trans.h's
+   distributed form: one scaled special-q root per record, shared by p's roots, and the
+   starts scaled out of the loop when p has a single root or, for NR == 5, when the
+   caller has picked the five-root instance. */
+template <bool Wide, bool OnePlane, unsigned NR>
 PS_HD void short_q_write(ShortQRange range, uint64_t inverse, uint32_t p_index, uint32_t num_p,
                          const uint64_t *starts, uint32_t num_roots, int64_t *out, const SpecialQ *q,
-                         const SpecialQHi *hi, uint64_t pp, uint32_t w, uint64_t &two64,
+                         const SpecialQHi *hi, uint64_t pp, uint32_t w,
                          uint64_t positive_end, uint32_t entries, uint32_t planes, uint32_t stride)
 {
     if (!inverse) {
@@ -63,26 +69,30 @@ PS_HD void short_q_write(ShortQRange range, uint64_t inverse, uint32_t p_index, 
                     out[r * entries + p_index + i * num_p] = 0;
         return;
     }
+    uint64_t ss[NR ? NR : 1] = {0};
+    s1_hoist_starts<NR>(ss, starts, p_index, num_p, num_roots, inverse, pp, w);
     for (uint32_t r = range.first; r < range.end; r++) {
-        const uint64_t qroot = s1_q_root<Wide>(q[r], hi, r, pp, two64);
-        for (uint32_t i = 0; i < num_roots; i++) {
-            const uint32_t p_entry = p_index + i * num_p;
-            const uint32_t at = r * entries + p_entry;
-            uint64_t value = montmul64(modsub64(starts[p_entry], qroot, pp), inverse, pp, w);
-            if (planes == 1) {
-                if (value >= positive_end)
-                    value -= pp;
-                out[at] = (int64_t)value;
-            } else {
-                value -= pp * (planes / 2);
-                for (uint32_t plane = 0; plane < planes; plane++, value += pp)
-                    out[at + plane * stride] = (int64_t)value;
+        const uint64_t qscaled = s1_q_root_scaled<Wide>(q[r], hi, r, pp, w, inverse);
+        if constexpr (NR != 0) {
+            PS_UNROLL
+            for (uint32_t i = 0; i < NR; i++)
+                s1_write_entry<false, OnePlane>(out, nullptr, r * entries + p_index + i * num_p,
+                                                modsub64(ss[i], qscaled, pp), 0, pp, positive_end, planes, stride);
+        } else if (num_roots == 1) {
+            s1_write_entry<false, OnePlane>(out, nullptr, r * entries + p_index, modsub64(ss[0], qscaled, pp), 0, pp,
+                                            positive_end, planes, stride);
+        } else {
+            for (uint32_t i = 0; i < num_roots; i++) {
+                const uint32_t p_entry = p_index + i * num_p;
+                s1_write_entry<false, OnePlane>(out, nullptr, r * entries + p_entry,
+                                                modsub64(montmul64(starts[p_entry], inverse, pp, w), qscaled, pp), 0,
+                                                pp, positive_end, planes, stride);
             }
         }
     }
 }
 
-template <unsigned Groups, bool Wide>
+template <unsigned Groups, bool Wide, bool OnePlane = false, unsigned NR = 0>
 PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t *p_list, uint32_t num_p,
                                 const uint64_t *starts, uint32_t num_roots, int64_t *out, const SpecialQ *q,
                                 const SpecialQHi *hi, ShortQGroups groups, uint32_t records, uint32_t tile_size,
@@ -137,13 +147,13 @@ PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t 
     }
     const uint64_t positive_end = quarter ? pp - pp / 4 : pp / 2 + 1;
     const uint32_t stride = entries * records;
-    short_q_write<Wide>(a, qa ? inverse : 0, p_index, num_p, starts, num_roots, out, q, hi, pp, w, two64,
+    short_q_write<Wide, OnePlane, NR>(a, qa ? inverse : 0, p_index, num_p, starts, num_roots, out, q, hi, pp, w,
                         positive_end, entries, planes, stride);
     if constexpr (Groups >= 2)
-        short_q_write<Wide>(b, inv_b, p_index, num_p, starts, num_roots, out, q, hi, pp, w, two64,
+        short_q_write<Wide, OnePlane, NR>(b, inv_b, p_index, num_p, starts, num_roots, out, q, hi, pp, w,
                             positive_end, entries, planes, stride);
     if constexpr (Groups == 3)
-        short_q_write<Wide>(c, inv_c, p_index, num_p, starts, num_roots, out, q, hi, pp, w, two64,
+        short_q_write<Wide, OnePlane, NR>(c, inv_c, p_index, num_p, starts, num_roots, out, q, hi, pp, w,
                             positive_end, entries, planes, stride);
 }
 

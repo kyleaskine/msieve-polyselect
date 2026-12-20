@@ -1,0 +1,66 @@
+ncu per-kernel GPU time, RTX 5070 sm_120, CUDA 13.5, WSL2, 2026-12-19.
+Method and windows: README.md, 'Transform kernel time'. Raw CSVs were not kept.
+
+=== c217: per-kernel GPU time, same launch window both arms ===
+kernel                                     old (ms)   new (ms)   speedup   occ %       n
+scatter_roots_kernel                         165.04     159.27     1.04x       -     100
+filter_per_bucket_kernel                     113.51     118.16     0.96x       -     100
+k_trans_pp64_r64<0>                          219.32       0.00         -       -       0
+k_trans_pp64_short<2,0,1,0>                    0.00     124.41         -       -     144
+k_trans_pp64_short<1,0,1,0>                    0.00      39.69         -       -      56
+k_trans_pp64_short<2,0,1,5>                    0.00      10.69         -       -      72
+cub/thrust (sort, scan, reduce)                1.79       1.81     0.99x       -     300
+k_trans_pp64_short<1,0,1,5>                    0.00       3.43         -       -      28
+emit_collisions_kernel                         0.88       0.88     1.00x       -     100
+----------------------------------------------------------------------------------------
+transform kernels, all                       219.32     178.23     1.23x
+all profiled kernels                         500.54     458.35     1.09x
+transform share: old 43.8%, new 38.9%
+control (untouched engine kernels): old 281.21 ms, new 280.12 ms -> 1.004x (1.000x means clocks matched)
+old occupancy of transform kernels:
+new occupancy of transform kernels:
+
+=== c172: per-kernel GPU time, same launch window both arms ===
+kernel                                     old (ms)   new (ms)   speedup   occ %       n
+scatter_roots_kernel                         100.64      93.30     1.08x       -      53
+filter_per_bucket_kernel                      56.19      56.70     0.99x       -      54
+k_trans_pp64_r64<0>                           69.94       0.00         -       -       0
+k_trans_pp64_r64<0,1,0>                        0.00      51.40         -       -     102
+k_trans_pp64_r64<0,1,5>                        0.00      11.44         -       -      51
+cub/thrust (sort, scan, reduce)                3.16       2.11     1.50x       -     580
+emit_collisions_kernel                         0.57       0.56     1.02x       -      54
+k_trans_pp64_short<3,0,1,0>                    0.00       0.44         -       -       2
+k_trans_pp64_short<2,0,1,0>                    0.00       0.42         -       -       2
+k_trans_pp64_short<2,0,1,5>                    0.00       0.16         -       -       1
+k_trans_pp64_short<3,0,1,5>                    0.00       0.15         -       -       1
+----------------------------------------------------------------------------------------
+transform kernels, all                        69.94      64.01     1.09x
+all profiled kernels                         230.50     216.69     1.06x
+transform share: old 30.3%, new 29.5%
+control (untouched engine kernels): old 160.56 ms, new 152.68 ms -> 1.052x (1.000x means clocks matched)
+old occupancy of transform kernels:
+new occupancy of transform kernels:
+
+=== wide: per-kernel GPU time, same launch window both arms ===
+kernel                                     old (ms)   new (ms)   speedup   occ %       n
+scatter_roots_kernel                         102.07     102.13     1.00x    85.0      67
+k_trans_pp64_short_wide                      145.88       0.00         -       -       0
+filter_per_bucket_kernel                      71.86      71.84     1.00x    24.7      67
+k_trans_pp64_short<2,1,1,0>                    0.00      93.82         -    54.8     100
+k_trans_pp64_short<1,1,1,0>                    0.00      25.31         -    53.6      32
+k_trans_pp64_short<2,1,1,5>                    0.00       7.70         -    59.4      50
+cub/thrust (sort, scan, reduce)                1.24       1.26     0.99x    15.9     201
+k_trans_pp64_short<1,1,1,5>                    0.00       2.14         -    58.8      16
+emit_collisions_kernel                         0.63       0.62     1.02x    12.3      67
+----------------------------------------------------------------------------------------
+transform kernels, all                       145.88     128.96     1.13x
+all profiled kernels                         321.68     304.81     1.06x
+transform share: old 45.3%, new 42.3%
+control (untouched engine kernels): old 175.80 ms, new 175.85 ms -> 1.000x (1.000x means clocks matched)
+old occupancy of transform kernels:
+  k_trans_pp64_short_wide                45.7%
+new occupancy of transform kernels:
+  k_trans_pp64_short<1,1,1,0>            53.6%
+  k_trans_pp64_short<1,1,1,5>            58.8%
+  k_trans_pp64_short<2,1,1,0>            54.8%
+  k_trans_pp64_short<2,1,1,5>            59.4%

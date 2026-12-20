@@ -1,0 +1,20 @@
+stage 1 paired A/B, 2026-12-20 01:12 UTC: new=build/polyselect old=build/ab_old/build/polyselect, 8 pairs of c217
+1 old c217 87.1 ok 2.07/2.32
+1 new c217 83.0 ok 2.32/2.54
+2 new c217 83.4 ok 2.54/2.53
+2 old c217 87.6 ok 2.53/3.53
+3 old c217 87.4 ok 3.53/2.79
+3 new c217 83.3 ok 2.79/2.48
+4 new c217 82.5 ok 2.48/2.68
+4 old c217 86.7 ok 2.68/3.01
+5 old c217 88.2 ok 3.01/2.70
+5 new c217 84.5 ok 2.70/2.91
+6 new c217 82.9 ok 2.91/3.10
+6 old c217 88.8 ok 3.10/5.22
+7 old c217 89.1 ok 5.22/5.35
+7 new c217 84.1 ok 5.35/6.05
+8 new c217 82.9 ok 6.05/6.05
+8 old c217 87.9 ok 6.05/6.49
+
+work    old med  new med new best med ratio    paired  hits
+c217       87.8     83.2     82.5    1.055x    1.051x  ok (both arms match the 5070 reference)
