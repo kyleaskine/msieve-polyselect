@@ -1,0 +1,38 @@
+1 c194 packed 7.582109 134 57257bea23d6
+1 c194 count-full 8.529501 134 57257bea23d6
+1 c194 count-bloom 6.172191 134 57257bea23d6
+1 c217 packed 19.504278 12 c9cc65fbc0fb
+1 c217 count-full 14.752308 12 c9cc65fbc0fb
+1 c217 count-bloom 12.931577 12 c9cc65fbc0fb
+2 c194 count-full 8.593435 134 57257bea23d6
+2 c194 count-bloom 6.201723 134 57257bea23d6
+2 c194 packed 7.157357 134 57257bea23d6
+2 c217 count-full 17.898365 12 c9cc65fbc0fb
+2 c217 count-bloom 13.029214 12 c9cc65fbc0fb
+2 c217 packed 14.271189 12 c9cc65fbc0fb
+3 c194 count-bloom 6.107894 134 57257bea23d6
+3 c194 packed 7.100863 134 57257bea23d6
+3 c194 count-full 11.642171 134 57257bea23d6
+3 c217 count-bloom 16.155480 12 c9cc65fbc0fb
+3 c217 packed 14.426854 12 c9cc65fbc0fb
+3 c217 count-full 20.135901 12 c9cc65fbc0fb
+4 c194 packed 7.935431 134 57257bea23d6
+4 c194 count-full 9.455922 134 57257bea23d6
+4 c194 count-bloom 6.813779 134 57257bea23d6
+4 c217 packed 14.813679 12 c9cc65fbc0fb
+4 c217 count-full 17.071276 12 c9cc65fbc0fb
+4 c217 count-bloom 23.470234 12 c9cc65fbc0fb
+5 c194 count-full 9.940701 134 57257bea23d6
+5 c194 count-bloom 6.758925 134 57257bea23d6
+5 c194 packed 8.169082 134 57257bea23d6
+5 c217 count-full 15.755158 12 c9cc65fbc0fb
+5 c217 count-bloom 14.813009 12 c9cc65fbc0fb
+5 c217 packed 18.114928 12 c9cc65fbc0fb
+
+c194   count-bloom      6.20     6.11     6.81    134 57257bea23d6
+c194   count-full       9.46     8.53    11.64    134 57257bea23d6
+c194   packed           7.58     7.10     8.17    134 57257bea23d6
+c217   count-bloom     14.81    12.93    23.47     12 c9cc65fbc0fb
+c217   count-full      17.07    14.75    20.14     12 c9cc65fbc0fb
+c217   packed          14.81    14.27    19.50     12 c9cc65fbc0fb
+work   engine         median     best    worst  polys hit hash

@@ -309,7 +309,50 @@ transform, is where the remaining stage 1 time is**, and `scatter_roots_kernel` 
 cooperative chunked L2-resident filter is the item that can move stage 1 by more than
 single digits.
 
-Two device attributes it needs, queried on this card (sm_120, CUDA 13.5, WSL2):
+### Where the transform's remaining time goes, measured
+
+Asked after the fact, because a review argued the record loop is now a small slice and the
+rest is per-p setup. It is, and by more than the review's estimate. On the wide C217 window
+(`--launch-skip 300 --launch-count 300`, one lane), the transform runs at **13.0% of DRAM
+peak and 44.5% of SM peak**, so writing `roots_out` is at most 13% of its time and ~87% is
+per-p setup plus the record loop -- the review put that at ~70%. (`dram__bytes_read.sum`
+and `dram__bytes_write.sum` are `n/a` on sm_120; the throughput ratios are what answer this.)
+
+Issue-slot utilization then says what kind of limit each kernel is under:
+
+| kernel | time (ms) | issue % of cycles | achieved occupancy | DRAM % of peak |
+|---|---|---|---|---|
+| `scatter_roots_kernel` | 53.61 | **11.0** | 85.1% | 53.1 |
+| `short<2,1,1,0>` | 48.46 | 44.6 | 54.7% | 9.1 |
+| `filter_per_bucket_kernel` | 35.81 | 22.1 | 24.6% | 38.9 |
+| `short<1,1,1,0>` | 13.57 | 42.6 | 53.3% | 11.0 |
+| `short<2,1,1,5>` | 3.85 | **63.9** | 59.4% | 56.6 |
+| `short<1,1,1,5>` | 1.07 | 60.8 | 58.3% | 58.9 |
+
+Three readings, in order of what they are worth:
+
+1. **`scatter_roots_kernel` is the best target in stage 1**, and it is not the transform.
+   It is the largest kernel here (53.6 ms of ~157 ms), holds 85% occupancy, and still
+   issues on **11% of cycles** at 53% of DRAM peak: warps resident and waiting, the
+   signature of a memory-latency bound. That agrees with
+   `measurements/20261212_stage1_ncu/` (L2 at 71-72%, SMs issuing on 10% of cycles) and is
+   exactly what an L2-resident cooperative filter is for.
+2. **The transform's dominant instances issue on 43-45% of cycles**, so there is real but
+   bounded headroom from cutting instructions (item 4's Hensel `modinv32`, precomputed
+   R1/R2, `kAlwaysCoprime`). They are neither DRAM-bound (9-11%) nor issue-saturated.
+3. **The five-root instances show what good looks like here**: 61-64% issue against the
+   NR0 instances' 43-45%, more work per record with fewer dependent stalls. A third
+   independent reason the hoist stays.
+
+Sizing item 4 from this, with the realization factor this change measured (5.15% of wall
+time for an 8.3% GPU-time saving, so 62%): a **1.5x** transform -- halving the setup
+instruction count, which 43-45% issue makes the plausible end rather than 1.8-2x -- takes
+15.1% of GPU time on wide C217 and about **1.10x off wall time**. A 2x transform would give
+1.16x. Against that, `scatter_roots_kernel` at 34% of this window's GPU time and 11% issue
+has more room in one kernel than the whole transform has left.
+
+Two device attributes the cooperative filter needs, queried on this card (sm_120, CUDA
+13.5, WSL2):
 
 | attribute | value |
 |---|---|
@@ -319,8 +362,48 @@ Two device attributes it needs, queried on this card (sm_120, CUDA 13.5, WSL2):
 | `cudaDevAttrMaxBlocksPerMultiprocessor` | 24 |
 | `cudaDevAttrMultiProcessorCount` | 48 |
 
-So a cooperative grid is 48 x 24 blocks at most, and at most 30 MiB of the 48 MiB L2 can
-be pinned as persisting -- the window a chunked filter has to fit its working set into.
+**`cudaDevAttrMaxBlocksPerMultiprocessor` is not the cooperative grid bound.** A
+cooperative launch needs every block co-resident, and the real cap is warps: 48 warps an SM
+x 48 SMs = 73,728 threads. Smoke-tested with `cudaLaunchCooperativeKernel` and 32
+`grid.sync()`s, on a kernel with no register pressure:
+
+| threads a block | blocks an SM | cooperative grid |
+|---|---|---|
+| 128 | 12 | 576 |
+| 256 | 6 | **288** |
+| 512 | 3 | 144 |
+
+288 blocks x 256 threads launched and synced correctly; 336 blocks returned `too many
+blocks in cooperative launch`, so the limit is enforced rather than advisory, and WSL2 does
+not get in the way.
+
+**Two cooperative lanes share the GPU.** This was the open architectural question: a
+cooperative grid needs every block co-resident, while stage 1 runs two lanes on separate
+streams precisely so one lane's syncs leave the GPU to the other
+(`measurements/20261114_stage1_gaps/`). Two cooperative launches of 144 blocks each, one per
+stream, both return `no error`, co-reside and make progress together:
+
+| arrangement | blocks | work | time (best of 3) |
+|---|---|---|---|
+| one half grid | 144 | W | 4.98 ms |
+| two half grids, separate streams | 144 + 144 | 2W | **8.11 ms** |
+| one full grid | 288 | 2W | 8.35 ms |
+
+Two lanes do twice the work in 1.63x the time -- serialization would be 9.96 ms -- and the
+two-lane arrangement is if anything cheaper than putting the same work in one grid. So a
+cooperative filter does not break the lane design.
+
+Two cautions on that number. The probe kernel is pure ALU and already saturates at 144
+blocks (3 blocks an SM, 24 warps), which caps the gain; a filter bound by memory latency,
+like `scatter_roots_kernel` at 11% issue, has idle issue slots and should overlap *better*
+than this. And a first attempt at this measurement was worthless: with the inner loop
+`v = v * 1664525 + 1013904223`, nvcc folded 20,000 compositions of an affine map into one,
+so the kernel ran in 0.2 ms and the "result" was launch-overhead noise that read 1.14x on
+one run and 1.82x on the next. The loop above uses xorshift, which is not collapsible. Check
+that a timing probe's work survives the optimizer before trusting its verdict. `filter_per_bucket_kernel` is 40 registers and 1120 B of shared memory,
+which still reaches 6 blocks an SM at 256 threads, so a cooperative filter in that budget
+keeps the full 288 and the registers are not what binds. At most 30 MiB of the 48 MiB L2
+can be pinned as persisting -- the window a chunked filter has to fit its working set into.
 
 ## Side probes, for the follow-up items
 

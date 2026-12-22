@@ -35,7 +35,10 @@ void Lane::replay_report()
            "engine_ms=%.6f common_bytes=%zu packed_bytes=%zu bucket_bytes=%zu counting_bytes=%zu survivors=%llu "
            "peak_survivors=%u packed_grows=%llu,%llu,%llu packed_hash_cuts=%llu bucket_grows=%llu "
            "bucket_found_grows=%llu counting_found_grows=%llu "
-           "full_count_bytes=%zu full_survivors=%llu full_peak_survivors=%u full_found_grows=%llu\n",
+           "full_count_bytes=%zu full_survivors=%llu full_peak_survivors=%u full_found_grows=%llu "
+           "bloom_bytes=%zu bloom_survivors=%llu bloom_peak_survivors=%u bloom_found_grows=%llu "
+           "bloom_pass1_survivors=%llu bloom_pass1_peak=%u "
+           "bloom_blocks=%u\n",
            (unsigned long long)batches, (unsigned long long)entries, (unsigned long long)wide,
            (unsigned long long)multi_plane, (unsigned long long)repeated_q, raw_hits.size(), hash.hex().c_str(),
            engine_ms, common_bytes, packed_bytes, buckets.peak_bytes, counting.peak_bytes,
@@ -45,7 +48,11 @@ void Lane::replay_report()
            (unsigned long long)buckets.bucket_grows, (unsigned long long)buckets.found_grows,
            (unsigned long long)counting.found_grows, counting_full.peak_bytes,
            (unsigned long long)counting_full.survivors, counting_full.peak_survivors,
-           (unsigned long long)counting_full.found_grows);
+           (unsigned long long)counting_full.found_grows, counting_bloom.peak_bytes,
+           (unsigned long long)counting_bloom.survivors, counting_bloom.peak_survivors,
+           (unsigned long long)counting_bloom.found_grows,
+           (unsigned long long)counting_bloom.pass1_survivors, counting_bloom.pass1_peak,
+           counting_bloom.survivors ? replay_bloom_blocks() : 0u);
     for (const auto &shape : q_groups)
         printf("q_groups count=%u batches=%llu\n", shape.first, (unsigned long long)shape.second);
     if (short_mode != ShortMode::Disabled)
@@ -140,11 +147,49 @@ void synthetic(bool host_only)
     BatchStats full_stats;
     lane.counting_full.run(ReplayMode::CountingFull, in, lane.engine, lane.stage, lane.stream, full, full_stats);
     require_same(expected, full, "synthetic counting per record");
+    std::vector<Found> bloom;
+    BatchStats bloom_stats;
+    // 27 entries a record against a slice cap of 8 forces P = 4, so the tiny synthetic
+    // exercises hash-range slicing against the same exact multiset.
+    replay_bloom_slice_entries = 8;
+    if (bloom_slice_bits(plane * planes / records, replay_bloom_cap()) != 2)
+        throw std::runtime_error("synthetic bloom: the slicing arm is not running P = 4");
+    lane.counting_bloom.run(ReplayMode::CountingBloom, in, lane.engine, lane.stage, lane.stream,
+                            bloom, bloom_stats);
+    require_same(expected, bloom, "synthetic cooperative bloom, 4 hash slices");
+    replay_bloom_slice_entries = kBloomMaxSliceEntries;
+    // And again with all three records in one table fill, which is the other way the filter
+    // shares a table: slicing splits a record across fills, chunking puts records together in
+    // one. Cross-record aliasing is then live -- two entries with the same key in different
+    // records hash differently and must not be paired - so this is the exact-multiset check
+    // on chunking, and the only one the harness has.
+    std::vector<Found> chunked;
+    BatchStats chunk_stats;
+    replay_bloom_chunk_force = records;
+    if (bloom_slice_bits(plane * planes / records, replay_bloom_cap()) != 0 ||
+        replay_bloom_chunk_records(plane * planes / records) != records)
+        throw std::runtime_error("synthetic bloom: the chunking arm is not running one fill");
+    lane.counting_bloom.run(ReplayMode::CountingBloom, in, lane.engine, lane.stage, lane.stream,
+                            chunked, chunk_stats);
+    require_same(expected, chunked, "synthetic cooperative bloom, 3 records a fill");
+    replay_bloom_chunk_force = 0;
     if (!stats.bucket_grows || !stats.candidate_grows || !stats.found_grows || !stats.hash_cuts ||
         !lane.buckets.bucket_grows || !lane.buckets.found_grows || !lane.counting.found_grows ||
         lane.counting.survivors != 13 || !lane.counting_full.found_grows ||
         lane.counting_full.survivors != full_survivors)
         throw std::runtime_error("synthetic input did not exercise all expected capacity and filter paths");
+    // The Bloom's own selectivity has to be pinned separately. require_same cannot catch a
+    // filter that stops filtering: replay_emit re-verifies the exact key, so a superset of
+    // candidates still yields the identical hit multiset, and a broken dup test, a wrong
+    // kBloomDupWords offset or a dropped clear would pass every other check in the tree.
+    // 11 + 11 is the two arms' pass-2 output; 22 their pass-1 output, equal here because the
+    // synthetic is far too small for pass 2 to drop anything.
+    if (!lane.counting_bloom.found_grows || lane.counting_bloom.survivors != 22 ||
+        lane.counting_bloom.pass1_survivors != 22 || lane.counting_bloom.pass1_peak != 11)
+        throw std::runtime_error("synthetic cooperative bloom: selectivity changed (survivors " +
+                                 std::to_string(lane.counting_bloom.survivors) + ", pass 1 " +
+                                 std::to_string(lane.counting_bloom.pass1_survivors) + ", peak " +
+                                 std::to_string(lane.counting_bloom.pass1_peak) + ")");
     printf("synthetic exact match: %zu pairs, %u full-table survivors\n", found.size(), full_survivors);
 }
 
@@ -178,8 +223,10 @@ int run_replay(int argc, char **argv)
     else if (mode == "bucket") replay_mode = ReplayMode::Buckets;
     else if (mode == "count") replay_mode = ReplayMode::Counting;
     else if (mode == "count-full") replay_mode = ReplayMode::CountingFull;
+    else if (mode == "count-bloom") replay_mode = ReplayMode::CountingBloom;
     else if (mode == "compare") replay_mode = ReplayMode::Compare;
     else if (mode == "compare-full") replay_mode = ReplayMode::CompareFull;
+    else if (mode == "compare-bloom") replay_mode = ReplayMode::CompareBloom;
     else if (mode == "short") short_mode = ShortMode::Enabled;
     else if (mode == "short-check") short_mode = ShortMode::Verify;
     else if (mode != "survey") throw std::runtime_error("unknown replay mode: " + mode);

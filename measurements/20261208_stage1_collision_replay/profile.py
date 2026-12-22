@@ -14,6 +14,10 @@ def phase(name):
         return "partition"
     if name.startswith("replay_select_record"):
         return "select records"
+    # The cooperative Bloom does clear, mark, select and pass 2 inside one launch, so its
+    # time cannot be split by phase here; it is the whole of record selection for that engine.
+    if name.startswith("replay_bloom_select"):
+        return "select records"
     if name.startswith("replay_verify_buckets"):
         return "verify+emit"
     if name.startswith(("emit_collisions", "replay_emit_grouped")):

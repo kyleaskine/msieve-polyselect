@@ -1,0 +1,16 @@
+1 packed 14.909956 load=7.30 c9cc65fbc0fb
+1 count-bloom 14.460645 load=6.62 c9cc65fbc0fb
+2 count-bloom 17.481171 load=6.00 c9cc65fbc0fb
+2 packed 14.733095 load=7.46 c9cc65fbc0fb
+3 packed 14.590972 load=6.84 c9cc65fbc0fb
+3 count-bloom 14.334156 load=6.29 c9cc65fbc0fb
+4 count-bloom 14.742767 load=6.66 c9cc65fbc0fb
+4 packed 14.214370 load=6.79 c9cc65fbc0fb
+5 packed 13.922214 load=6.31 c9cc65fbc0fb
+5 count-bloom 14.304105 load=5.91 c9cc65fbc0fb
+6 count-bloom 13.425918 load=8.99 c9cc65fbc0fb
+6 packed 14.650123 load=7.91 c9cc65fbc0fb
+7 packed 13.830284 load=7.42 c9cc65fbc0fb
+7 count-bloom 16.396000 load=6.55 c9cc65fbc0fb
+8 count-bloom 13.597362 load=7.84 c9cc65fbc0fb
+8 packed 14.431407 load=6.99 c9cc65fbc0fb

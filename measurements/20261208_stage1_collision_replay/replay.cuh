@@ -7,7 +7,8 @@ constexpr uint32 kCountWords = (16u << 20) / sizeof(uint32);
 constexpr uint32 kCountRecordThreads = 256;
 constexpr uint32 kScatterChunk = 1u << 23;
 
-enum class ReplayMode { Packed, Buckets, Counting, CountingFull, Compare, CompareFull };
+enum class ReplayMode { Packed, Buckets, Counting, CountingFull, CountingBloom, Compare, CompareFull,
+                        CompareBloom };
 ReplayMode replay_mode = ReplayMode::Packed;
 bool replay_tiny = false;
 
@@ -244,8 +245,11 @@ void require_same(std::vector<Found> a, std::vector<Found> b, const char *which)
                                  std::to_string(a.size()) + " versus " + std::to_string(b.size()) + ")");
 }
 
+#include "bloom.cuh"
+
 struct ReplayScratch {
-    DevBuf<uint32> counts, slots, tids, sorted_tids, count;
+    DevBuf<uint32> counts, slots, tids, sorted_tids, count, dup, tids2, count2;
+    DevBuf<uint64> surv_h;        // pass 1's hash a survivor, 8 bytes an element
     DevBuf<uint64> groups, sorted_groups;
     DevBuf<unsigned char> select, sort, reduce;
     DevBuf<Found> found;
@@ -253,11 +257,18 @@ struct ReplayScratch {
     uint32 found_cap = 0;
     uint64 bucket_grows = 0, found_grows = 0, survivors = 0;
     uint32 peak_survivors = 0;
+    // Pass 1's survivor count. select_bloom swaps the buffer handles so the shared tail sees
+    // pass 2's output, which leaves pass 1's counter reachable only through count2; without
+    // this it is invisible, and it is the number that sizes tids and surv_h.
+    const uint32 *pass1_count_dev = nullptr;
+    uint64 pass1_survivors = 0;
+    uint32 pass1_peak = 0;
     size_t peak_bytes = 0;
 
     size_t bytes() const
     {
-        return 4 * (counts.n + slots.n + tids.n + sorted_tids.n + count.n) +
+        return 4 * (counts.n + slots.n + tids.n + sorted_tids.n + count.n + dup.n + tids2.n +
+                    count2.n) + 8 * surv_h.n +
                8 * (groups.n + sorted_groups.n) + select.n + sort.n + reduce.n + sizeof(Found) * found.n;
     }
 
@@ -328,12 +339,80 @@ struct ReplayScratch {
         }
     }
 
-    uint32 counting(ReplayInput in, Engine &waiter, cudaStream_t stream, bool full_table)
+    // One cooperative launch for the whole batch: the clear, mark and select of every
+    // record and hash slice, with grid.sync() where select_full needs a kernel boundary.
+    void select_bloom(ReplayInput in, cudaStream_t stream)
+    {
+        // counting() sized counts[] for the old 16 MiB select pass; a larger seen[] needs more.
+        counts.reserve((1u << replay_bloom_seen_bits()) / 32);
+        dup.reserve(2 * kBloomDupWords);
+        count2.reserve(1);
+        surv_h.reserve(in.size);
+        if (replay_bloom_pass2)
+            tids2.reserve(in.size);
+        S1_CHECK(cudaMemsetAsync(count.p, 0, sizeof(uint32), stream));
+        S1_CHECK(cudaMemsetAsync(count2.p, 0, sizeof(uint32), stream));
+        const uint32 num_records = in.plane / in.entries;
+        const uint32 record_size = in.size / num_records;
+        const uint32 dbg_bits = bloom_slice_bits(record_size, replay_bloom_cap());
+        // Chunking and slicing are exclusive: a record that needs more than one fill cannot
+        // share one with its neighbours.
+        //
+        // The invariant the two numbers must satisfy together, which nothing else enforces:
+        // a fill holds chunk * record_size entries, and that product is what the cap bounds,
+        // but bloom_slice_bits only ever sees record_size. The automatic sizing cannot break
+        // it, since kBloomChunkEntries is below kBloomMaxSliceEntries and so a fill is at most
+        // max(record_size, kBloomChunkEntries); an explicit REPLAY_BLOOM_CHUNK_RECORDS can,
+        // and the C172 sweep deliberately ran R = 14 at a 4,155,802 fill against a 4,000,000
+        // cap. The clamp therefore applies to the automatic value only, and the override is
+        // left alone so a sweep can still walk past the cap on purpose.
+        uint32 chunk = dbg_bits ? 1u
+                                : std::min(num_records, replay_bloom_chunk_records(record_size));
+        if (!replay_bloom_chunk_overridden())
+            while (chunk > 1 && (uint64)chunk * record_size > replay_bloom_cap())
+                chunk--;
+        if (getenv("REPLAY_BLOOM_DEBUG")) {
+            static uint32 shown = 0;
+            if (shown < 3) {
+                shown++;
+                fprintf(stderr, "bloom: entries=%u plane=%u size=%zu num_records=%u "
+                                "record_size=%u cap=%u slice_bits=%u P=%u seen_bits=%u "
+                                "chunk_records=%u fill_entries=%u\n",
+                        in.entries, in.plane, (size_t)in.size, num_records, record_size,
+                        replay_bloom_cap(), dbg_bits, 1u << dbg_bits, replay_bloom_seen_bits(),
+                        chunk, chunk * (record_size >> dbg_bits));
+            }
+        }
+        BloomArgs a{in, num_records, record_size, dbg_bits, replay_bloom_seen_bits(), chunk,
+                    counts.p, dup.p, tids.p, count.p, tids2.p, count2.p, surv_h.p,
+                    replay_bloom_pass2, replay_bloom_no_clear(), replay_bloom_gather()};
+        void *args[] = {&a};
+        S1_CHECK(cudaLaunchCooperativeKernel((void *)replay_bloom_select, dim3(replay_bloom_blocks()),
+                                            dim3(kBloomThreads), args, 0, stream));
+        // Pass 2 wrote its survivors to the second pair of buffers; swapping the handles hands
+        // them to the shared sort-and-emit tail without copying up to 277 MB of indices.
+        if (replay_bloom_pass2) {
+            std::swap(tids.p, tids2.p);
+            std::swap(tids.n, tids2.n);
+            std::swap(count.p, count2.p);
+            std::swap(count.n, count2.n);
+            pass1_count_dev = count2.p;   // after the swap this is pass 1's counter
+        } else {
+            // Must be cleared, not left stale: without pass 2 there is no swap, count.p
+            // already holds pass 1's number, and a pointer left over from an earlier
+            // pass-2 batch would make bloom_pass1_survivors read a buffer nobody wrote.
+            pass1_count_dev = nullptr;
+        }
+    }
+
+    uint32 counting(ReplayInput in, Engine &waiter, cudaStream_t stream, ReplayMode mode)
     {
         counts.reserve(kCountWords);
         count.reserve(1);
         tids.reserve(in.size); // Every entry can survive, and is appended at most once.
-        if (full_table)
+        if (mode == ReplayMode::CountingBloom)
+            select_bloom(in, stream);
+        else if (mode == ReplayMode::CountingFull)
             select_full(in, stream);
         else
             select_split(in, stream);
@@ -343,6 +422,14 @@ struct ReplayScratch {
         const uint32 n = waiter.h[0];
         survivors += n;
         peak_survivors = std::max(n, peak_survivors);
+        if (pass1_count_dev) {
+            // The stream is idle here, so a blocking 4-byte copy costs a few microseconds once
+            // a batch. Instrumentation only.
+            uint32 first_pass = 0;
+            S1_CHECK(cudaMemcpy(&first_pass, pass1_count_dev, sizeof(uint32), cudaMemcpyDeviceToHost));
+            pass1_survivors += first_pass;
+            pass1_peak = std::max(first_pass, pass1_peak);
+        }
         if (n < 2)
             return 0;
         sorted_tids.reserve(n);
@@ -364,7 +451,7 @@ struct ReplayScratch {
     {
         S1_CHECK(cudaEventRecord(waiter.ev_start, stream));
         const uint32 n = mode == ReplayMode::Buckets ? buckets(in, waiter, stream) :
-            counting(in, waiter, stream, mode == ReplayMode::CountingFull);
+            counting(in, waiter, stream, mode);
         if (!found_cap)
             found_cap = replay_tiny ? 2 : 1000;
         found.reserve(found_cap);

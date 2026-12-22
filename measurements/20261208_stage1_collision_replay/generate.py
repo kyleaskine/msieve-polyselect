@@ -14,7 +14,11 @@ def main():
     source = Path("src/stage1/stage1_gpu.cu").read_text()
     # The measured packed arm uses the general transform. Let the harness
     # select the short kernel explicitly even after production enables it.
-    use_short = "const bool use_short_q = wide && pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;"
+    # Production dropped the `wide &&` gate on 2026-12-19 (commit a52c481, the narrow-q short
+    # instances), so accept either spelling rather than breaking on the older one.
+    use_short = "const bool use_short_q = pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;"
+    if use_short not in source:
+        use_short = "const bool use_short_q = wide && pp_is_64_ && b.num_q >= 1 && b.num_q <= kShortQGroups;"
     source = once(source, use_short, "const bool use_short_q = false;")
     start = source.index("        Engine &engine = L.engine;")
     end = source.index('\n    }\n\n    const char *name()', start)
@@ -30,9 +34,18 @@ def main():
     source = source[:start] + """        const ReplayInput input{L.root_array.p, root_bytes, num_entries_,
                                 b.num_specialq * num_entries_, n, p_of_e_.p, L.q.p, qh};
         replay_dispatch(L, input, b, out, st);""" + source[end:]
-    source = once(source, "struct Lane {", '#include "replay.cuh"\n#include "short_transform.cuh"\n\nstruct Lane {')
+    # The system headers go in at the top of the file, before `namespace ps { namespace s1 {`
+    # and the anonymous namespace inside it. Injected at the `struct Lane {` anchor instead,
+    # the whole of Cooperative Groups is declared as ps::s1::{anonymous}::cooperative_groups,
+    # which compiles today only because thrust and cub have already satisfied its libcu++
+    # dependencies at global scope. The project headers below stay at the Lane anchor: they
+    # are the harness's own code and belong in that namespace.
+    source = once(source, "#include <cub/cub.cuh>",
+        '#include <cub/cub.cuh>\n#include <cooperative_groups.h>\n#include <cstdlib>\n#include <algorithm>')
+    source = once(source, "struct Lane {", 'namespace cg = cooperative_groups;\n'
+        '#include "replay.cuh"\n#include "short_transform.cuh"\n\nstruct Lane {')
     source = once(source, "    Engine engine;", """    Engine engine;
-    ReplayScratch buckets, counting, counting_full;
+    ReplayScratch buckets, counting, counting_full, counting_bloom;
     DevBuf<unsigned char> short_check;
     DevBuf<uint32> short_bad;
     std::map<uint32, uint64> q_groups;
@@ -106,13 +119,20 @@ void replay_dispatch(Lane &L, ReplayInput input, const Batch &b, std::vector<Fou
         L.counting.run(replay_mode, input, L.engine, L.stage, L.stream, out, st);
     else if (replay_mode == ReplayMode::CountingFull)
         L.counting_full.run(replay_mode, input, L.engine, L.stage, L.stream, out, st);
+    else if (replay_mode == ReplayMode::CountingBloom)
+        L.counting_bloom.run(replay_mode, input, L.engine, L.stage, L.stream, out, st);
     else
         replay_packed(L, input, b, out, st);
-    if (replay_mode == ReplayMode::Compare || replay_mode == ReplayMode::CompareFull) {
+    if (replay_mode == ReplayMode::Compare || replay_mode == ReplayMode::CompareFull ||
+        replay_mode == ReplayMode::CompareBloom) {
         const std::vector<Found> packed(out.begin() + first, out.end());
         std::vector<Found> other;
         BatchStats ignored;
-        if (replay_mode == ReplayMode::CompareFull) {
+        if (replay_mode == ReplayMode::CompareBloom) {
+            L.counting_bloom.run(ReplayMode::CountingBloom, input, L.engine, L.stage, L.stream, other,
+                                 ignored);
+            require_same(packed, other, "cooperative bloom");
+        } else if (replay_mode == ReplayMode::CompareFull) {
             L.counting_full.run(ReplayMode::CountingFull, input, L.engine, L.stage, L.stream, other, ignored);
             require_same(packed, other, "counting per record");
         } else {
