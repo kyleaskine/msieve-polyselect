@@ -1,0 +1,91 @@
+#!/bin/sh
+# Production A/B of the two selection passes, on the three bench_box windows.
+#
+#   sh measurements/20261222_filter_port/wall_ab.sh [rounds] [windows]
+#
+# The arms are `polyselect stage1` as shipped (the cooperative Bloom) and the same binary
+# with --packed-filter (the bucket scatter and per-bucket hash it replaces). Both must
+# produce the window's expected polynomial count and hit sha256, which bench_box.sh
+# records, so a timing difference is never a difference in what was found.
+#
+# The arm order reverses on alternate rounds, so a drift in machine load over the run
+# cannot favour whichever arm goes first. Wall clock by `date`, because steady_clock runs
+# 3-5% fast under WSL2 (CLAUDE.md). Every run is gated with tests/gpu_free.sh.
+cd /home/kylea/msieve-polyselect || exit 1
+rounds=${1:-6}
+windows=${2:-"c172 c193 c217"}
+bin=build/polyselect
+work=build/filter_port_ab
+out=$work/results.txt
+mkdir -p "$work" || exit 1
+[ -x "$bin" ] || { echo "wall_ab: no $bin; make -j first"; exit 1; }
+
+# window a_d qmin qmax want_polys want_sha  (tools/bench_box.sh's table)
+table='
+c172 2520 150000000 172000000 5217 87566eaaae01fb5c4057a307632f64350ea03e651b9da568de4a64bbba40d848
+c193 138600 4270000000 4320000000 1869 e77541ac467567547613f44160fe1957cc14ae4187cd615e8fd3af380d6a1808
+c217 360360 4292000000 4297000000 197 25dd81897c0417d25ff2abe5a4ff17d428e8bce144b795156be57ef156a1ab1d
+'
+n_c172=$(sed -n 's/^n_c172=//p' tools/bench_box.sh)
+n_c193=$(sed -n 's/^n_c193=//p' tools/bench_box.sh)
+n_c217=$(sed -n 's/^n_c217=//p' tools/bench_box.sh)
+
+# One invocation, one file. sum.py keys rows by (window, round), so appending a second run
+# to the same file would overwrite some rounds, leave others from the first run, and
+# summarise the two as one measurement.
+if [ -s "$out" ] && grep -qv '^#' "$out" 2> /dev/null; then
+    echo "wall_ab: $out already has rows; move it aside or set OUT=<path>"
+    exit 1
+fi
+out=${OUT:-$out}
+echo "# round window arm wall_s polys sha256_12 load" > "$out"
+
+for r in $(seq 1 "$rounds"); do
+    for w in $windows; do
+        # shellcheck disable=SC2046
+        set -- $(echo "$table" | awk -v w="$w" '$1 == w')
+        ad=$2 qmin=$3 qmax=$4 want_polys=$5 want_sha=$6
+        eval "n=\$n_$w"
+        # reverse the order on even rounds
+        if [ $((r % 2)) -eq 0 ]; then arms="packed bloom"; else arms="bloom packed"; fi
+        for arm in $arms; do
+            case $arm in
+                bloom)  extra="" ;;
+                packed) extra="--packed-filter" ;;
+            esac
+            rd=$work/$w-$arm-$r
+            rm -rf "${rd:?}" "$rd.coeffs" "$rd.out"
+            echo "$ad" > "$rd.coeffs" || exit 1
+            # the gate must stop the run, not just report: wait for a free card
+            until sh tests/gpu_free.sh > /dev/null 2>&1; do sleep 30; done
+            load=$(cut -d' ' -f1 /proc/loadavg)
+            t0=$(date +%s.%N)
+            # shellcheck disable=SC2086
+            nice -n 19 "$bin" stage1 --run-dir "$rd" --dev 0 --n "$n" --coeff-list "$rd.coeffs" \
+                --qmin "$qmin" --qmax "$qmax" $extra > "$rd.out" 2>&1
+            status=$?
+            t1=$(date +%s.%N)
+            wall=$(echo "$t1 $t0" | awk '{printf "%.3f", $1 - $2}')
+            if [ "$status" != 0 ]; then
+                echo "$r $w $arm FAIL FAIL none $load" | tee -a "$out"
+                tail -3 "$rd.out"
+                continue
+            fi
+            hits=$rd/stage1/hits.ms
+            polys=$(grep -c '^n: ' "$hits")
+            sha=$(sha256sum "$hits" | cut -c1-64)
+            short=$(echo "$sha" | cut -c1-12)
+            if [ "$polys" != "$want_polys" ] || [ "$sha" != "$want_sha" ]; then
+                echo "$r $w $arm $wall $polys $short $load   MISMATCH want $want_polys ${want_sha}" | tee -a "$out"
+                # keep the run: a hit-set disagreement is the one thing this script exists to
+                # catch, and deleting its hits.ms would leave nothing to look at
+                echo "wall_ab: kept $rd for inspection"
+                continue
+            fi
+            echo "$r $w $arm $wall $polys $short $load" | tee -a "$out"
+            # the run directories are large; the numbers above are what the measurement keeps
+            rm -rf "${rd:?}" "$rd.coeffs"
+        done
+    done
+done
+echo "ALLDONE"

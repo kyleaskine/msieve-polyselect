@@ -7,7 +7,15 @@
 #              found array, candidates, buckets and filter hash, and fewer hash bits a
 #              slot, so every replay path runs and the emit sees unequal keys in a run;
 #              the hit set must not change, nor (against the golden step's run) msieve's
-#              dedup and matched counts
+#              dedup and matched counts.
+#
+#              Run twice, once an engine. The packed filter has five capacity paths (the
+#              bucket table, candidates, the found array, the hash-table word cap and the
+#              hash-bit cut) and all five must fire; the cooperative Bloom has no buckets
+#              and no per-slot hash budget, so only candidates and found exist there and
+#              those two must fire. Testing only the default would leave the packed
+#              engine's bucket replay -- still the fallback on a device that cannot launch
+#              cooperatively -- with no coverage at all.
 #   reference  the GPU against the exact CPU reference on small slices that cover the
 #              three transform kernels (pp32_r32, pp32_r64, pp64_r64) and several
 #              offsets per progression: hits.ms byte for byte
@@ -114,23 +122,63 @@ for step in $steps; do
             check_golden "$json" "$(basename "$json" .json)"
         done ;;
     caps)
-        check_golden fixtures/stage1/c157_420.json c157_420_caps --test-caps
+        # the packed engine: all five capacity paths
+        check_golden fixtures/stage1/c157_420.json c157_420_caps --test-caps --packed-filter
         r=$(replays "$work/c157_420_caps")
-        echo "gate_stage1: c157_420_caps: replays (bucket candidate found), hash caps, hash cuts: $r"
+        echo "gate_stage1: c157_420_caps: packed replays (bucket candidate found), hash caps, hash cuts: $r"
         for c in $r; do
-            [ "$c" -gt 0 ] || { echo "gate_stage1: c157_420_caps: a capacity path never ran"; fail=$((fail + 1)); break; }
+            [ "$c" -gt 0 ] || { echo "gate_stage1: c157_420_caps: a packed capacity path never ran"; fail=$((fail + 1)); break; }
         done
-        if [ -f "$work/c157_420/logs/stage1.log" ]; then
-            want=$(dedup_matched "$work/c157_420") have=$(dedup_matched "$work/c157_420_caps")
-            if [ "$have" = "$want" ]; then
-                echo "gate_stage1: c157_420_caps: dedup and matched as the golden step's run ($have)"
+        # the cooperative Bloom: candidates and found, the only two it has
+        check_golden fixtures/stage1/c157_420.json c157_420_caps_bloom --test-caps
+        rb=$(replays "$work/c157_420_caps_bloom")
+        echo "gate_stage1: c157_420_caps_bloom: bloom replays (bucket candidate found), hash caps, hash cuts: $rb"
+        # read into names rather than `set --`, which would overwrite the script's own
+        # positional parameters (steps=${*:-...} has already consumed them, but the next
+        # step to forward "$@" would silently get these five counts instead)
+        read -r b_bucket b_cand b_found b_caps b_cuts <<EOF
+$rb
+EOF
+        if [ "${b_cand:-0}" -gt 0 ] && [ "${b_found:-0}" -gt 0 ]; then
+            echo "gate_stage1: c157_420_caps_bloom: both of its capacity paths ran"
+        else
+            echo "gate_stage1: c157_420_caps_bloom: a capacity path never ran (candidates ${b_cand:-?}, found ${b_found:-?})"
+            fail=$((fail + 1))
+        fi
+        if [ "${b_bucket:-1}" -ne 0 ] || [ "${b_caps:-1}" -ne 0 ] || [ "${b_cuts:-1}" -ne 0 ]; then
+            echo "gate_stage1: c157_420_caps_bloom: the Bloom reported a bucket replay or a hash cap/cut, which it has none of: $rb"
+            fail=$((fail + 1))
+        fi
+        # A packed baseline at full capacities, for two things: the cross-engine parity
+        # check (both engines, same window, same hit set) and a like-for-like partner for
+        # the packed caps run's dedup and matched.
+        check_golden fixtures/stage1/c157_420.json c157_420_packed --packed-filter
+        # and the Bloom's own full-capacity partner, built here rather than borrowed from the
+        # golden step: pairing against c157_420 made this step depend on another one, so
+        # `STEPS=caps` on a clean tree skipped the comparison and still reported success,
+        # and on a dirty one it compared against whatever an older binary had left behind.
+        check_golden fixtures/stage1/c157_420.json c157_420_bloom
+        # dedup and matched count how the filter's own grouping landed, not a property of
+        # the hit set, and the two engines group differently: packed sorts by the slot's
+        # truncated hash, so a run can hold unequal keys (and --test-caps cuts its hash
+        # bits, widening runs further), while the Bloom sorts by the full 64-bit
+        # filter_hash(key, record). So each engine is compared only with itself.
+        for pair in "c157_420_caps:c157_420_packed:packed" "c157_420_caps_bloom:c157_420_bloom:bloom"; do
+            caps_run=${pair%%:*}; rest=${pair#*:}; base_run=${rest%%:*}; which=${rest##*:}
+            if [ -f "$work/$base_run/logs/stage1.log" ]; then
+                want=$(dedup_matched "$work/$base_run") have=$(dedup_matched "$work/$caps_run")
+                if [ "$have" = "$want" ]; then
+                    echo "gate_stage1: $caps_run: dedup and matched as the $which run at full capacities ($have)"
+                else
+                    echo "gate_stage1: $caps_run: dedup and matched $have, the $which run at full capacities $want"
+                    fail=$((fail + 1))
+                fi
             else
-                echo "gate_stage1: c157_420_caps: dedup and matched $have, the golden step's run $want"
+                # a failure, not a note: this is the comparison the step exists for
+                echo "gate_stage1: $caps_run: no $which run at full capacities to compare dedup and matched with"
                 fail=$((fail + 1))
             fi
-        else
-            echo "gate_stage1: c157_420_caps: no golden step run to compare dedup and matched with"
-        fi ;;
+        done ;;
     lanes)
         for spec in 1:block:blocking 3:poll:polling; do
             k=${spec%%:*} w=${spec#*:} w=${w%%:*} say=${spec##*:}

@@ -79,7 +79,8 @@ const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
     "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
     "  [--offset-alpha 0.50|0.25 (requires --aprog 1)]\n"
-    "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n";
+    "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n"
+    "  [--packed-filter (the pre-2026-12-22 selection pass: same hits, about 1.19-1.32x slower)]\n";
 
 namespace {
 
@@ -369,6 +370,8 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         a.cpu = true;
     else if (s == "--test-caps")
         a.test_caps = true; /* tiny engine capacities: every replay path runs */
+    else if (s == "--packed-filter")
+        a.packed_filter = true; /* the pre-Bloom selection pass; same hits, different speed */
     else if (s == "--test-reverse" && has)
         a.test_reverse = atoi(argv[++i]); /* the next K units, last first */
     else
@@ -595,6 +598,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 go.poll_waits = a_.gpu_wait == 1;
             go.max_entries32 = so_.max_entries32;
             go.max_entries64 = so_.max_entries64;
+            go.bloom_filter = !a_.packed_filter;
             if (a_.test_caps) {
                 go.caps.found = 4;
                 go.caps.candidates = 64;
@@ -613,6 +617,19 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             else
                 snprintf(lanes, sizeof lanes, "%u lane%s", opened.lanes, opened.lanes == 1 ? "" : "s");
             strncat(lanes, go.poll_waits ? ", polling waits" : ", blocking waits", sizeof lanes - strlen(lanes) - 1);
+            /* always, not only when --packed-filter asked for it: a run that fell back to
+               the packed path would otherwise produce a log byte-identical to one that did
+               not, while running 1.19-1.32x slower with different dedup and matched */
+            if (!opened.filter.empty()) {
+                strncat(lanes, ", ", sizeof lanes - strlen(lanes) - 1);
+                strncat(lanes, opened.filter.c_str(), sizeof lanes - strlen(lanes) - 1);
+                strncat(lanes, " filter", sizeof lanes - strlen(lanes) - 1);
+                if (a_.packed_filter && opened.filter == "packed")
+                    strncat(lanes, " (asked for)", sizeof lanes - strlen(lanes) - 1);
+                else if (!a_.packed_filter && opened.filter == "packed")
+                    strncat(lanes, " (the GPU cannot launch the filter cooperatively)",
+                            sizeof lanes - strlen(lanes) - 1);
+            }
             run_.say("stage 1 on %s, %s\n", opened.device.c_str(), lanes);
             fprintf(log_.get(), "GPU: %s, %s%s\n", opened.device.c_str(), lanes,
                     a_.test_caps ? " (test capacities)" : "");

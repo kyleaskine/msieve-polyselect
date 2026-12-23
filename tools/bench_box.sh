@@ -28,17 +28,26 @@ work=${WORK:-build/bench}
 workloads=${*:-c172 c193 c217}
 
 # The workloads: N, a_d, the q window, the 5070's polynomial count and hits.ms sha256,
-# and its median time in seconds: three runs of this script on the user's RTX 5070 under
-# WSL2, 2026-12-12, which agreed within 0.1 s and on every hit set
-# (measurements/20261212_bench_box/README.md).
+# and its median time in seconds.
+#
+# **The seconds are per selection pass, so they move when the engine does.** They were
+# 80.8 / 87.8 / 85.1 from three runs on 2026-12-12 (measurements/20261212_bench_box/), all
+# with the packed filter. The cooperative Bloom filter became the default on 2026-12-22
+# and the same card then ran these windows in 62.9 / 62.0 / 75.6 s, so the stale figures
+# made an identical 5070 score 1.28x / 1.42x / 1.13x against itself -- and because the
+# polynomial counts and hit hashes still matched, nothing failed loudly. Re-measured
+# 2026-12-22 on the user's RTX 5070 under WSL2 with the shipped default
+# (measurements/20261222_filter_port/). A box benchmarked before that date is not
+# comparable with one after it; the ratios recorded in STANDALONE_PLAN.md's box table are
+# against the old seconds.
 n_c172=2537426714411686034857566376715260197148388308710484867836978343883278755257886077688827636908016761579826326515714014093904668073600879861905822406269614186070505713945819
 n_c193=6009186363354565699728469342672086397522252975173488203657909766679106057309842686475104497052439094414871854092174456757789575014171964652384075755169411721123305869769330239718616591019504599
 n_c217=5866658799135980618061310759803276431172969413190288779761403593388741498817060866950693257520074762445520250936470979668122368240702396001452979011576462486092884104304353023901178745160505095911619854177556085916437
 # name a_d qmin qmax polys sha256 seconds
 table='
-c172 2520 150000000 172000000 5217 87566eaaae01fb5c4057a307632f64350ea03e651b9da568de4a64bbba40d848 80.8
-c193 138600 4270000000 4320000000 1869 e77541ac467567547613f44160fe1957cc14ae4187cd615e8fd3af380d6a1808 87.8
-c217 360360 4292000000 4297000000 197 25dd81897c0417d25ff2abe5a4ff17d428e8bce144b795156be57ef156a1ab1d 85.1
+c172 2520 150000000 172000000 5217 87566eaaae01fb5c4057a307632f64350ea03e651b9da568de4a64bbba40d848 62.9
+c193 138600 4270000000 4320000000 1869 e77541ac467567547613f44160fe1957cc14ae4187cd615e8fd3af380d6a1808 62.0
+c217 360360 4292000000 4297000000 197 25dd81897c0417d25ff2abe5a4ff17d428e8bce144b795156be57ef156a1ab1d 75.6
 '
 
 [ -x "$bin" ] || { echo "bench_box: no $bin; build first: make -j (CUDA=<cc> for a non-Blackwell card)"; exit 1; }

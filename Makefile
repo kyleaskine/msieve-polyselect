@@ -53,6 +53,14 @@ BUILD     ?= build
 
 CXXFLAGS  ?= -O2 -g
 NVCCFLAGS ?= -O2
+# A file-level assignment, so an exported RDC cannot reach every .cu compile: make imports
+# the environment as variables, and -rdc=true on stage1_gpu.cu is precisely the 7.3%
+# register regression that filter_bloom.cu was split off to avoid. The target-specific
+# assignment below still wins for that one file.
+RDC :=
+# and the flag is named literally in BUILD_ID, not through $(RDC), so the recorded build
+# identity does not depend on a variable that is meant to be empty everywhere else
+RDC_FILES := src/stage1/filter_bloom.cu
 REQ_CXXFLAGS  := -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra \
                  -Isrc -I$(BUILD) -MMD -MP
 REQ_NVCCFLAGS := -std=c++17 -arch=sm_$(CUDA) -ccbin $(CXX) --fmad=false --ftz=false \
@@ -89,6 +97,7 @@ all: $(BUILD)/polyselect
 
 TOOLCHAIN := $(shell $(CXX) --version 2>/dev/null | head -n 1) / $(shell $(NVCC) --version 2>/dev/null | tail -n 1)
 BUILD_ID  := CUDA=$(CUDA) NVCC=$(NVCC) CXX=$(CXX) CXXFLAGS=$(CXXFLAGS) NVCCFLAGS=$(NVCCFLAGS) \
+             RDC=-rdc=true:$(RDC_FILES) \
              REQ_CXXFLAGS=$(REQ_CXXFLAGS) REQ_NVCCFLAGS=$(REQ_NVCCFLAGS) LDLIBS=$(LDLIBS) \
              TOOLCHAIN=$(TOOLCHAIN)
 
@@ -115,7 +124,15 @@ $(BUILD)/%.o: %.cpp Makefile $(BUILD)/flags.stamp | $(BUILD)/source_hash.h
 
 $(BUILD)/%.cu.o: %.cu Makefile $(BUILD)/flags.stamp | $(BUILD)/source_hash.h
 	@mkdir -p $(dir $@)
-	$(NVCC) $(NVCCFLAGS) $(REQ_NVCCFLAGS) -c $< -o $@
+	$(NVCC) $(NVCCFLAGS) $(REQ_NVCCFLAGS) $(RDC) -c $< -o $@
+
+# The cooperative filter needs relocatable device code, for cg::this_grid().sync().
+# This file only, and deliberately: compiling stage1_gpu.cu with -rdc=true costs it 7.3%
+# more registers over its 31 kernels and drops seven of them an occupancy class, one from
+# 24 warps to 16, which would give back the transform tuning of 2026-12-19
+# (STANDALONE_PLAN.md). nvcc device-links the mixed objects at the final link with no
+# extra step, since it is the linker.
+$(RDC_FILES:%.cu=$(BUILD)/%.cu.o): RDC := -rdc=true
 
 # The working copy is the live defaults file. A deployment can copy the file
 # beside the executable or pass --defaults with its own path.

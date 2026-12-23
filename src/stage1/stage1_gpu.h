@@ -3,6 +3,11 @@
  * its filter and this project's packed slots after it, compiled into this binary with
  * the runtime API. Host code sees only this interface.
  *
+ * The selection pass is the cooperative Bloom filter (src/stage1/filter_bloom.cu) unless
+ * Stage1GpuOptions::bloom_filter is false or the device cannot launch it cooperatively,
+ * in which case the bucket scatter and per-bucket hash described below run instead.
+ * Stage1GpuOpen::filter names the one actually in use.
+ *
  * No capacity drops. The reference clamps its found array at 999 hits per batch and
  * exits on candidate or value-match overflow; here every fixed-size buffer detects
  * overflow (each counter keeps counting past it) and the batch is redone with room for
@@ -39,6 +44,12 @@ struct Stage1GpuOptions {
        blocking sync, which under WSL2 burns a core while it waits (the default polls:
        1% slower at two lanes, a quarter of the CPU) */
     bool poll_waits = true;
+    /* the selection pass: the cooperative Bloom filter (src/stage1/filter_bloom.cu), or
+       the packed-slot bucket scatter and per-bucket hash it replaces. Measured at 1.242x,
+       1.268x and 1.086x of stage 1 wall on C172, C194 and C217, 6 of 6 rounds each
+       (measurements/20261221_bloom_pass2/). Falls back to the packed path on a device
+       that cannot launch it cooperatively. */
+    bool bloom_filter = true;
 };
 
 struct Stage1GpuOpen {
@@ -47,6 +58,11 @@ struct Stage1GpuOpen {
     std::string device;                        /* name, compute capability, memory */
     unsigned lanes = 0;                        /* the backend's lanes */
     size_t lane_mb = 0;                        /* the memory estimated for each, MiB */
+    /* which selection pass the backend will actually use: "bloom" or "packed". Worth
+       reporting because the two differ in speed by about 1.19-1.32x and report different
+       per-coefficient counters -- the packed-only ones read as real zeros under the Bloom
+       -- so a run's log has to name the engine for its numbers to mean anything. */
+    std::string filter;
 };
 
 Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o);

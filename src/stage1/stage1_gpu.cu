@@ -3,8 +3,17 @@
  * its filter the engine is msieve-s's Gerbicz engine (cub/collision_engine.cu, written
  * for msieve-s by its owner), less its debug output, its sort-path remnants and its
  * statistics histogram. After the filter it is this project's packed slots (below): from
- * there on no kernel corresponds to the reference's. */
+ * there on no kernel corresponds to the reference's.
+ *
+ * Since 2026-12-22 the selection pass is by default the cooperative Bloom filter in
+ * src/stage1/filter_bloom.cu, not the bucket scatter and per-bucket hash here; those
+ * remain as --packed-filter and as the fallback where a cooperative launch is impossible.
+ * Both feed the same sort and emit_collisions_kernel. An entry's index decodes to its
+ * special-q and p in four places now, not three: entry_q_p here, begin_coefficient's
+ * table, run_batch's per-group base, and record_tid in filter_bloom.cu, which is the one
+ * on the default path. A change to trans.h's layout must change all four. */
 #include "stage1/stage1_gpu.h"
+#include "stage1/filter_bloom.h"
 #include "stage1/trans_short.h"
 
 #include <cuda_runtime.h>
@@ -511,6 +520,22 @@ struct Engine {
     cudaEvent_t ev_start = nullptr, ev_end = nullptr;
     bool poll_waits = true; /* Stage1GpuOptions::poll_waits */
 
+    /* The cooperative selection pass. seen/dup are its two tables; bloom_tids and
+       bloom_surv_h take pass 1's survivors, and pass 2 writes into candidate_keys and
+       candidate_tids, which is what the sort and emit below already read -- so only the
+       selection changes and the whole tail is shared.
+
+       Both pass-1 buffers are sized to the batch's entry count, not to a measured peak
+       (about 1.0M of 9.8M on C217). A batch cannot produce more survivors than it has
+       entries, so at that size overflow is impossible by construction and needs no
+       detect-and-replay path, which is what "no silent drops" asks for. The cost is
+       12 bytes an entry a lane, about 117 MiB at the C217 batch size. */
+    DevBuf<uint32> bloom_seen, bloom_dup, bloom_tids, bloom_count;
+    DevBuf<uint64> bloom_surv_h;
+    bool use_bloom = true;  /* Stage1GpuOptions::bloom_filter, and the device can do it */
+    /* why the filter was given up on at run time, for the log; empty if it was not */
+    const char *bloom_fell_back = nullptr;
+
     /* the host waits for the stream's work so far: by the context's blocking sync, or
        by polling with 20 us sleeps, which run_batch puts on a 1 us timer slack (with the
        default 50 us slack the sleeps were uneven and some runs 24% slower;
@@ -534,7 +559,10 @@ struct Engine {
 
     enum { F_BUCKET_OVERFLOW, F_CAND_CNT, F_CAND_OVERFLOW, F_DEDUP_CNT, F_MATCH_TOTAL, F_NUM };
 
-    Engine(const EngineCaps &c, bool poll) : caps(c), cand_cap(c.candidates), poll_waits(poll)
+    Engine(const EngineCaps &c, bool poll, bool bloom)
+        : caps(c), cand_cap(c.candidates), poll_waits(poll),
+          /* a device that cannot hold the cooperative grid keeps the packed path */
+          use_bloom(bloom && bloom_filter_blocks() != 0)
     {
         try {
             init();
@@ -608,6 +636,14 @@ struct Engine {
     /* the bucket arrays' bytes for n entries at that capacity */
     static size_t bucket_bytes(uint32 n) { return 2 * (size_t)kNumBuckets * bucket_estimate(n) * sizeof(uint64); }
 
+    /* what the cooperative filter allocates instead: its two tables, and pass 1's
+       survivor index and hash sized to the batch (see the note on bloom_tids) */
+    static size_t bloom_bytes(uint32 n)
+    {
+        return (bloom_filter_seen_words() + bloom_filter_dup_words()) * sizeof(uint32) +
+               (size_t)n * (sizeof(uint32) + sizeof(uint64));
+    }
+
     void ensure_buckets(uint32 n, uint32 min_per_bucket)
     {
         if (n <= max_n && min_per_bucket <= max_per_bucket)
@@ -640,6 +676,106 @@ struct Engine {
        read_back has run: stage[0].p1 is the hit count and stage[1..] the first
        min(count, stage_n) hits, and ev_end is complete. Three waits: the bucket maximum,
        the candidate count, the end. */
+    /* The cooperative selection pass in place of the bucket scatter and the per-bucket
+       hash. Everything after selection is the packed path's: pass 2 writes its survivors
+       straight into candidate_keys and candidate_tids, so the sort and
+       emit_collisions_kernel below run unchanged, and the emit still rejects a false pair
+       by exact key -- which is why a filter that returns a superset is safe.
+
+       Not reported here: bucket_max, hash_caps and hash_cuts have no counterpart, since
+       there are no buckets and no per-slot hash budget. candidates, dedup and matched
+       come from the shared tail exactly as before.
+
+       Two waits: the candidate count, then the end. */
+    EngineStatus run_bloom(const void *keys_in, uint32 n, uint32 key_bits, uint32 root_bytes,
+                           uint32 num_entries, uint32 plane, const uint32 *p_of_e,
+                           const SpecialQ *q_batch, const SpecialQHi *q_hi, Found *found,
+                           uint32 found_size, Found *stage, uint32 stage_n, cudaStream_t stream,
+                           BatchStats &st)
+    {
+        bloom_seen.reserve(bloom_filter_seen_words());
+        bloom_dup.reserve(bloom_filter_dup_words());
+        bloom_tids.reserve(n);
+        bloom_surv_h.reserve(n);
+        bloom_count.reserve(1);
+        uint32 *fl = flags.p;
+
+        for (;;) {
+            S1_CHECK(cudaMemsetAsync(fl, 0, F_NUM * sizeof(uint32), stream));
+            BloomFilterInput in;
+            in.keys = keys_in;
+            in.key_bytes = root_bytes;
+            in.entries = num_entries;
+            in.plane = plane;
+            in.size = n;
+            BloomFilterBuffers buf;
+            buf.seen = bloom_seen.p;
+            buf.dup = bloom_dup.p;
+            buf.tids = bloom_tids.p;
+            buf.surv_h = bloom_surv_h.p;
+            buf.count = bloom_count.p;         /* pass 1's survivors */
+            buf.tids2 = candidate_tids.p;
+            buf.groups2 = candidate_keys.p;
+            buf.count2 = fl + F_CAND_CNT;
+            buf.capacity2 = cand_cap;
+            buf.overflow2 = fl + F_CAND_OVERFLOW;
+            /* A refused cooperative launch falls back rather than killing the run.
+               bloom_filter_blocks() already rules out a device that cannot do it at all, so
+               this is the case that query did not foresee -- a driver or virtualisation
+               layer that refuses at launch. Nothing of the filter has run, so the packed
+               path starts from the same keys; the memsets above only zeroed counters it
+               zeroes again. use_bloom stays false for the rest of the lane's life. */
+            const cudaError_t launched = bloom_filter_launch(in, buf, stream);
+            if (launched == cudaErrorCooperativeLaunchTooLarge || launched == cudaErrorNotSupported ||
+                launched == cudaErrorInvalidDeviceFunction || launched == cudaErrorLaunchFailure) {
+                cudaGetLastError();   /* clear it, or the next S1_CHECK reports this one */
+                use_bloom = false;
+                bloom_fell_back = cudaGetErrorString(launched);
+                /* give the filter's buffers back: move-assigning an empty DevBuf swaps the
+                   pointers, and the temporary's destructor frees the old one. The packed
+                   path is about to want the bucket arrays this was holding memory from. */
+                bloom_seen = DevBuf<uint32>{};
+                bloom_dup = DevBuf<uint32>{};
+                bloom_tids = DevBuf<uint32>{};
+                bloom_count = DevBuf<uint32>{};
+                bloom_surv_h = DevBuf<uint64>{};
+                return run(keys_in, n, key_bits, root_bytes, num_entries, plane, p_of_e, q_batch,
+                           q_hi, found, found_size, stage, stage_n, stream, st);
+            }
+            S1_CHECK(launched);
+
+            S1_CHECK(cudaMemcpyAsync(h + 1, fl, F_NUM * sizeof(uint32), cudaMemcpyDeviceToHost, stream));
+            wait(stream);
+            const uint32 cand_cnt = h[1 + F_CAND_CNT];
+            st.candidates = cand_cnt;
+            if (h[1 + F_CAND_OVERFLOW] || cand_cnt > cand_cap) {
+                cand_cap = cand_cnt + cand_cnt / 4 + 1024;
+                alloc_candidates();
+                st.candidate_grows++;
+                /* retried here rather than returned: run_batch's retry would redo the
+                   flags round trip for nothing, since the keys have not changed and the
+                   grown candidate arrays are all this needs */
+                continue;
+            }
+            if (cand_cnt == 0) {
+                read_back(found, stage, stage_n, stream);
+                return EngineStatus::Ok;
+            }
+
+            S1_CHECK(cub::DeviceRadixSort::SortPairs(cub_sort.p, cub_sort_bytes, candidate_keys.p,
+                                                     sorted_keys.p, candidate_tids.p, sorted_tids.p,
+                                                     (int)cand_cnt, 0, 64, stream));
+            emit_collisions_kernel<<<(cand_cnt + 255u) / 256u, dim3(256), 0, stream>>>(
+                sorted_keys.p, sorted_tids.p, cand_cnt, keys_in, root_bytes, num_entries, plane,
+                p_of_e, q_batch, q_hi, found, found_size, fl + F_DEDUP_CNT, fl + F_MATCH_TOTAL);
+            S1_CHECK(cudaGetLastError());
+            read_back(found, stage, stage_n, stream);
+            st.dedup = h[1 + F_DEDUP_CNT];
+            st.matched = h[1 + F_MATCH_TOTAL];
+            return EngineStatus::Ok;
+        }
+    }
+
     EngineStatus run(const void *keys_in, uint32 n, uint32 key_bits, uint32 root_bytes, uint32 num_entries,
                      uint32 plane, const uint32 *p_of_e, const SpecialQ *q_batch, const SpecialQHi *q_hi,
                      Found *found, uint32 found_size,
@@ -648,6 +784,10 @@ struct Engine {
         const dim3 block256(256);
         const dim3 scatter_grid((n + 255u) / 256u);
         uint32 *fl = flags.p;
+
+        if (use_bloom)
+            return run_bloom(keys_in, n, key_bits, root_bytes, num_entries, plane, p_of_e,
+                             q_batch, q_hi, found, found_size, stage, stage_n, stream, st);
 
         /* the slot: h's low hash_bits bits, then the entry's index (keys are 64 bits at
            most, whatever key_bits says) */
@@ -780,7 +920,8 @@ struct Lane {
     uint32_t found_size;
     Found *stage = nullptr; /* pinned: the found array's counter slot and first kStageHits hits */
 
-    explicit Lane(const Stage1GpuOptions &o) : engine(o.caps, o.poll_waits), found_size(o.caps.found)
+    explicit Lane(const Stage1GpuOptions &o)
+        : engine(o.caps, o.poll_waits, o.bloom_filter), found_size(o.caps.found)
     {
         try {
             S1_CHECK(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
@@ -853,7 +994,15 @@ class GpuBackend : public CollisionBackend {
         S1_CHECK(cudaMemGetInfo(&free0, &total));
         lanes_.push_back(std::make_unique<Lane>(o));
         S1_CHECK(cudaMemGetInfo(&free1, &total));
-        const size_t buckets = Engine::bucket_bytes((uint32)lane_entries(o));
+        /* the selection pass decides which of the two large per-lane allocations happens:
+           the packed path's bucket arrays (ensure_buckets, which the Bloom branch returns
+           before reaching) or the Bloom's survivor buffers. Charging the wrong one was
+           conservative at every batch size checked -- the Bloom needs about 0.69x as much
+           -- but it reported a lane_mb that was never allocated, and nothing holds that
+           ratio in place. */
+        const bool lane_bloom = o.bloom_filter && bloom_filter_blocks() != 0;
+        const size_t buckets = lane_bloom ? Engine::bloom_bytes((uint32)lane_entries(o))
+                                          : Engine::bucket_bytes((uint32)lane_entries(o));
         const size_t fixed = std::max<size_t>(free0 > free1 ? free0 - free1 : 0, lane_root_bytes(o));
         const size_t per_lane = fixed + buckets;
         size_t avail = free1 > buckets + total / 16 ? free1 - buckets - total / 16 : 0;
@@ -872,6 +1021,8 @@ class GpuBackend : public CollisionBackend {
 
     unsigned lanes() const override { return (unsigned)lanes_.size(); }
     size_t lane_mb() const { return lane_mb_; }
+    /* the engine the lanes were actually built with, not the one asked for */
+    const char *filter() const { return lanes_.empty() || lanes_[0]->engine.use_bloom ? "bloom" : "packed"; }
 
     void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
     {
@@ -1102,6 +1253,7 @@ Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o)
         auto b = std::make_unique<GpuBackend>(o);
         r.lanes = b->lanes();
         r.lane_mb = b->lane_mb();
+        r.filter = b->filter();
         r.backend = std::move(b);
     } catch (const std::exception &e) {
         r.why = e.what();

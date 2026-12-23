@@ -637,3 +637,40 @@ The L1 residency probe really was on the wrong cache path - `const *__restrict__
 emit `LDG.E.CONSTANT`, which the filter may not use, while its own comment said otherwise.
 Dropping `__restrict__` gives plain `LDG.E` and the ratio does not move: 6.69x and 6.79x
 against the 6.71x first published. See `../20261219_l1_bloom_probe/README.md`.
+
+## Port prerequisite, 2026-12-22: the filter needs its own translation unit
+
+The cooperative filter needs `cg::this_grid().sync()`, which needs `-rdc=true`. The harness
+compiles its whole generated copy of `stage1_gpu.cu` that way, so the obvious port is to add
+the flag to the production file. **Measured, that is the wrong move**: compile
+`src/stage1/stage1_gpu.cu` both ways with `-Xptxas -v` and compare the 31 project kernels
+(cub's excluded; both builds succeed, so this is a cost question, not a feasibility one).
+
+| | no-rdc | -rdc=true |
+|---|---:|---:|
+| total registers over 31 kernels | 1746 | 1873 (**1.073x**) |
+| kernels at 48 warps/SM | 7 | 6 |
+| at 40 | 6 | 6 |
+| at 32 | 9 | 5 |
+| at 24 | 9 | 13 |
+| at 16 | 0 | **1** |
+
+**Seven of the 31 drop an occupancy class**, one from 24 warps to 16 (80 to 103 registers).
+That lands squarely on the work of 2026-12-19, which moved the hot transform instances to
+40-56 registers specifically to sit *above* HEAD's occupancy class; `-rdc` would give part of
+that back. Registers per kernel are what that tuning bought, and nothing about the filter
+requires the transform to pay for it.
+
+So the port splits the filter into its own `.cu`, built with `-rdc=true` and device-linked,
+leaving the transform's translation unit as it is. Nothing blocks that: the filter kernel is
+self-contained, and `stage1_gpu.cu` has **no `matched_log` user** (`ropt_gpu.cu` and
+`sopt_gpu.cu` are the only two), so the per-file log-variant rule that CLAUDE.md attaches to
+`-rdc`-free compilation does not apply here.
+
+**One consequence for the numbers.** The 1.516x of filter device time and the 1.242x / 1.268x /
+1.086x of wall are packed-against-bloom *within the same rdc build*, so they are clean as
+ratios and the comparison is unaffected. But production wall after the port, measured against
+today's HEAD, is a different quantity: under one shared rdc translation unit it would be the
+filter's gain minus whatever rdc costs the transform, which is now the larger share of stage-1
+wall. Splitting the translation unit avoids paying that at all, and is the reason to do it
+before the A/B against HEAD rather than after.

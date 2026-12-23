@@ -30,6 +30,12 @@ struct Stage1Args {
                             (Stage1GpuOptions::lanes), one for the CPU reference */
     int gpu_wait = -1;   /* --gpu-wait: 1 poll, 0 block, -1 the default (Stage1GpuOptions) */
     bool cpu = false, test_caps = false;
+    /* --packed-filter: the bucket scatter and per-bucket hash instead of the cooperative
+       Bloom (src/stage1/filter_bloom.cu). Both find the same collisions -- the emit checks
+       every pair by exact key -- so this changes speed and which capacity paths exist, not
+       results. It is how gate-stage1 exercises the packed engine's bucket and hash-budget
+       replays, which the Bloom has no counterpart for. */
+    bool packed_filter = false;
     bool no_q_bound = false; /* --no-q-bound: --qmax is absolute (SearchOptions::q_bound) */
     int test_reverse = 0;
     void require_explicit_qmax() const;

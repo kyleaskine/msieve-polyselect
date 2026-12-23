@@ -221,3 +221,20 @@ Against the reference rate (30,771 roots/s, three windows at load 2–3):
   remakes the window and the whole coefficient in `build/whole2520`.
 - The reference runs (`build/bench_ref1`–`3`, about 5 MB each) and the trial runs were
   deleted. `sh tools/bench_box.sh` remakes them in `build/bench`.
+
+## Superseded on 2026-12-22: the reference seconds are per selection pass
+
+The 80.8 / 62.0-era figures in this directory were all measured with the packed filter
+(the bucket scatter and per-bucket hash). The cooperative Bloom filter became stage 1's
+default selection pass on 2026-12-22, and the same RTX 5070 then ran these three windows
+in **62.9 / 62.0 / 75.6 s** against the 80.8 / 87.8 / 85.1 recorded here.
+
+Nothing failed loudly, which is why it is worth stating: the polynomial counts and hit
+sha256 are unchanged -- the two engines find exactly the same collisions -- so the only
+symptom was that an identical 5070 scored **1.28x / 1.42x / 1.13x against itself** on the
+"vs 5070" column. `tools/bench_box.sh`'s table now carries the new seconds.
+
+**A box benchmarked before 2026-12-22 is not comparable with one after it.** The box
+ratios in `STANDALONE_PLAN.md`'s table are against the old seconds and the old engine; to
+place a new box beside them, divide out the 5070's own change on the same window (1.28x on
+C172, 1.42x on C193, 1.13x on C217) or re-run the old boxes.
