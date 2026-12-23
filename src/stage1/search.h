@@ -62,6 +62,14 @@ struct BatchStats {
     uint32_t bucket_max = 0;
     uint32_t bucket_grows = 0, candidate_grows = 0, found_grows = 0;
     uint32_t hash_caps = 0, hash_cuts = 0; /* batches whose filter had a capped table, or fewer hash bits */
+    /* lanes that gave up the cooperative filter mid-run, once each: the device answered
+       the capability query but refused the launch, so that lane finished on the packed
+       path. Not a drop -- the hit set is the same, the lane is just slower -- but it is a
+       fallback, so it is logged. Deliberately absent from partial.cpp's replay_counters,
+       whose checkpoint format is positional: a resumed process re-decides the engine from
+       the device, so the count describes this invocation, as the resume line already says
+       of the non-replay counters. */
+    uint32_t filter_fallbacks = 0;
     /* the GPU's time from the engine's start to its end on the lane's stream; on several
        lanes the others' work runs in between, so summed over a coefficient's batches it
        is more than the GPU's busy time and can pass the wall time */

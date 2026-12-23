@@ -67,9 +67,11 @@ cooperative grid, and the slice cap and chunk target at their measured values. T
 ## Capacity handling
 
 Pass 1's `tids` and `surv_h` are sized to the batch's entry count rather than to the
-measured peak (about 1.0M of 9.8M on C217). A batch cannot produce more survivors than it
-has entries, so at that size overflow is impossible by construction and needs no
-detect-and-replay path. Pass 2 writes into the engine's candidate arrays, which *are*
+measured peak (on C217 the peak batch produced about 1.0M survivors from its ~34.7M
+entries, the 2e5 window's 9.78 G spread over 282 batches, so at 12 bytes an entry the
+buffers are about 400 MiB a lane against the peak's 12 MB). A batch cannot produce more
+survivors than it has entries, so at that size overflow is impossible by construction and
+needs no detect-and-replay path. Pass 2 writes into the engine's candidate arrays, which *are*
 smaller, so it bounds-checks its stores and sets an overflow flag while its counter keeps
 counting past the end -- the caller then sees the true number, grows and retries, exactly
 as the packed path's candidate overflow already did. No result is dropped silently.

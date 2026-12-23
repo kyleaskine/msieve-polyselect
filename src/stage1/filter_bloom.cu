@@ -17,6 +17,7 @@
 #include <cooperative_groups.h>
 
 #include <algorithm>
+#include <atomic>
 
 namespace cg = cooperative_groups;
 
@@ -300,17 +301,39 @@ uint32_t bloom_filter_blocks()
     int coop = 0;
     if (cudaDeviceGetAttribute(&coop, cudaDevAttrCooperativeLaunch, dev) != cudaSuccess || !coop)
         return 0;
+    /* Then L2, because cooperative launch is not the narrow capability: cards back to
+       Pascal report it, the 3 MiB-L2 RTX 3060 and the 5-6 MiB RTX 3080/3090 among them.
+       What this kernel's time actually rests on is a 16 MiB seen[] staying L2-resident
+       while the records stream past it, so a card that cannot hold the table loses much
+       more than the packed path it would be replacing. Measured on this 48 MiB card by
+       sweeping the table rather than the cache: 16 MiB, L2 three times the table, is the
+       design point, and 32 MiB, L2 1.5 times it, is 3.02x slower over five interleaved
+       rounds, 0 of 5 won -- and the extra clear accounts for only 40 ms of the 970 lost,
+       so it is residency (measurements/20261221_bloom_pass2/, "The seen table must stay
+       at 16 MiB"). The cut is two times the table, derived from kSeenBits so it tracks
+       the design: it refuses every small-L2 card the capability query waves through.
+       Between two and three times is extrapolated from one card, so such a device still
+       takes the filter -- and if the launch is then refused outright,
+       BatchStats::filter_fallbacks counts it in the coefficient's log line. */
+    int l2 = 0;
+    if (cudaDeviceGetAttribute(&l2, cudaDevAttrL2CacheSize, dev) != cudaSuccess ||
+        (std::size_t)l2 < 2 * kSeenWords * sizeof(uint32))
+        return 0;
+    /* Cached per device, and atomically: every lane's Engine asks, and although today
+       they are all built on the main thread before the lane threads start, a torn
+       publish would be a data race the moment that stops being true. The answer is a
+       pure function of the device, so a racing pair computes the same width and relaxed
+       ordering is enough. Static storage zero-initializes the array before any lane
+       runs, which is the "not yet asked" state. */
     constexpr int kMaxCachedDevices = 16;
-    static uint32_t cached[kMaxCachedDevices] = {0};
-    if (dev < 0 || dev >= kMaxCachedDevices) {
-        int sms = 0, bps = 0;
-        if (cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess)
-            return 0;
-        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&bps, k_filter_select, kThreads, 0) != cudaSuccess)
-            return 0;
-        return (uint32_t)(bps * sms);
+    static std::atomic<uint32_t> cached[kMaxCachedDevices];
+    const bool cacheable = dev >= 0 && dev < kMaxCachedDevices;
+    if (cacheable) {
+        const uint32_t hit = cached[dev].load(std::memory_order_relaxed);
+        if (hit)
+            return hit;
     }
-    if (!cached[dev]) {
+    {
         int sms = 0, bps = 0;
         if (cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess)
             return 0;
@@ -321,9 +344,11 @@ uint32_t bloom_filter_blocks()
            it halves the warps hiding latency over 9.8G entries, and ncu puts the kernel at
            23% compute and 54% memory -- latency-bound at full occupancy
            (measurements/20261219_cooperative_filter/). The full grid is right. */
-        cached[dev] = (uint32_t)(bps * sms);
+        const uint32_t width = (uint32_t)(bps * sms);
+        if (cacheable)
+            cached[dev].store(width, std::memory_order_relaxed);
+        return width;
     }
-    return cached[dev];
 }
 
 uint32_t bloom_filter_slice_bits(uint32_t record_size)

@@ -120,18 +120,28 @@ Read these first:
   `src/stage1` (GPU stage 1, ported from msieve and msieve-s: the
   prime sieve, root finder and progression factory, the a_d sequence, the
   per-coefficient search with its collision backend, the transform kernels
-  and collision engine in `stage1_gpu.cu`, the exact host reference, and `hitlog.h`).
+  and collision engine in `stage1_gpu.cu`, the cooperative selection pass in
+  `filter_bloom.cu`, the exact host reference, and `hitlog.h`).
   A coefficient's batches run on lanes (`--lanes`, default 2): each lane has its own
   stream, buffers and thread, so one lane's syncs leave the GPU to the other. Under
   WSL2 a blocking sync spins a core in system time and leaves the GPU idle about 60 µs
   (`measurements/20261114_stage1_gaps/`). The engine is msieve-s's Gerbicz engine
-  through its filter. After the filter it is this project's packed slots: each slot
-  holds hash bits and the entry's index, so the survivors give their collisions without
-  rescanning the batch (`measurements/20261115_option_b/`). An entry's special-q and p
-  come from its position in the transform's layout (`trans.h`). That layout is also
-  written into `entry_q_p`, `GpuBackend::begin_coefficient`'s table of each entry's p
-  (group, then root, then p) and `run_batch`'s per-group base, so a change to it must
-  change all three. The CPU-reference step of `make gate-stage1` catches a mismatch.
+  through its filter. The selection pass after it is, since 2026-12-22, the cooperative
+  Bloom filter in `src/stage1/filter_bloom.cu` (its own `-rdc=true` translation unit, so
+  that `cg::this_grid().sync()` costs `stage1_gpu.cu` no registers; the header says why).
+  It is the default, and is used when the device supports cooperative launch and has the
+  L2 to hold its 16 MiB `seen[]`; otherwise, and under `--packed-filter`, the pass is this
+  project's packed slots, where each slot holds hash bits and the entry's index so the
+  survivors give their collisions without rescanning the batch
+  (`measurements/20261115_option_b/`, `measurements/20261222_filter_port/`). Both engines
+  find the same collisions; `caps` in `make gate-stage1` checks that, and a lane that gives
+  up the filter mid-run is counted as `filter fallbacks` in the coefficient's log line. An
+  entry's special-q and p come from its position in the transform's layout (`trans.h`).
+  That layout is also written into `entry_q_p`, `GpuBackend::begin_coefficient`'s table of
+  each entry's p (group, then root, then p), `run_batch`'s per-group base, and
+  `record_tid` in `filter_bloom.cu`, so a change to it must change all four -- and the
+  last of those is the one on the default path. The CPU-reference step of `make
+  gate-stage1` catches a mismatch.
   Special-q may pass msieve's 2^32 − 1 (only when `--qmax` asks:
   `measurements/20261115_wide_q/`). Below about C198 msieve's size formula stops q
   long before that (q_max = 2·norm^(10/3)/m0^(7/3), about 7e7 on a C148);
@@ -151,9 +161,10 @@ Read these first:
   (`measurements/20261115_sopt_descent/`).
 - Code that runs on the device lives in `ps::dev` or is `PS_HD`, and calls
   `matched_log::log`, which is the host's own log on the host and the verified glibc
-  port on the device. The port's variant is set per .cu file (no `-rdc`): every .cu
-  file whose kernels take a log (norms, sopt, ropt) must run `matched_log::check_device`
-  itself, or those kernels trap. One deliberate exception: ropt's MurphyE kernel uses
+  port on the device. The port's variant is set per .cu file, since device code is not
+  linked across them (`filter_bloom.cu` is the one `-rdc=true` file, and its kernel takes
+  no log): every .cu file whose kernels take a log (norms, sopt, ropt) must run
+  `matched_log::check_device` itself, or those kernels trap. One deliberate exception: ropt's MurphyE kernel uses
   CUDA's `log`, as the reference's does. It sums with a tree reduction anyway, so GPU
   MurphyE agrees with the host's to the audit's 2e-10, not bitwise.
 - The user makes all git commits. Don't run git commands that change the repository.

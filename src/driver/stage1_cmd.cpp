@@ -750,7 +750,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
                 "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s%s, "
                 "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
-                "candidate, %u found; hash caps %u, hash cuts %u\n",
+                "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u\n",
                 ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
                 (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
                 (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
@@ -760,7 +760,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 (unsigned long long)res.engine.candidates, (unsigned long long)res.engine.dedup,
                 (unsigned long long)res.engine.matched, res.engine.bucket_max, res.engine.bucket_grows,
                 res.engine.candidate_grows, res.engine.found_grows, res.engine.hash_caps,
-                res.engine.hash_cuts);
+                res.engine.hash_cuts, res.engine.filter_fallbacks);
         fflush(log_.get());
         decide_stop();
         if (on_publish)

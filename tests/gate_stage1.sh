@@ -84,6 +84,11 @@ replays() {
     sed -n 's/.*replays: \([0-9]*\) bucket, \([0-9]*\) candidate, \([0-9]*\) found; hash caps \([0-9]*\), hash cuts \([0-9]*\).*/\1 \2 \3 \4 \5/p' \
         "$1/logs/stage1.log" | awk '{ for (i = 1; i <= 5; i++) s[i] += $i } END { print s[1]+0, s[2]+0, s[3]+0, s[4]+0, s[5]+0 }'
 }
+# lanes that gave up the cooperative filter, summed over a run's log
+fallbacks() {
+    sed -n 's/.*filter fallbacks \([0-9]*\).*/\1/p' "$1/logs/stage1.log" |
+        awk '{ s += $1 } END { print s+0 }'
+}
 # msieve's dedup and matched counts summed over a run's log
 dedup_matched() {
     sed -n 's/.* dedup \([0-9]*\) matched \([0-9]*\),.*/\1 \2/p' "$1/logs/stage1.log" |
@@ -147,6 +152,15 @@ EOF
         fi
         if [ "${b_bucket:-1}" -ne 0 ] || [ "${b_caps:-1}" -ne 0 ] || [ "${b_cuts:-1}" -ne 0 ]; then
             echo "gate_stage1: c157_420_caps_bloom: the Bloom reported a bucket replay or a hash cap/cut, which it has none of: $rb"
+            fail=$((fail + 1))
+        fi
+        # Without this the Bloom arms prove nothing on a box that refuses the cooperative
+        # launch: they would quietly run the packed engine and still match the golden.
+        fb=$(fallbacks "$work/c157_420_caps_bloom")
+        if [ "$fb" -eq 0 ]; then
+            echo "gate_stage1: c157_420_caps_bloom: the cooperative filter ran every batch"
+        else
+            echo "gate_stage1: c157_420_caps_bloom: $fb lane(s) gave up the filter, so this arm measured the packed engine"
             fail=$((fail + 1))
         fi
         # A packed baseline at full capacities, for two things: the cross-engine parity

@@ -67,7 +67,9 @@ std::size_t bloom_filter_dup_words();
 
 /* The cooperative grid: every block must be co-resident, so the width is capped by warps.
    Queried once a device and cached. Returns 0 if the device does not support cooperative
-   launch or cannot hold the kernel, which is how the caller knows to use the packed path. */
+   launch, has too little L2 to keep seen[] resident (see the .cu: the capability query
+   alone admits cards the filter would run several times slower on), or cannot hold the
+   kernel -- which is how the caller knows to use the packed path. */
 uint32_t bloom_filter_blocks();
 
 /* log2(P), the hash-range slices one record is split into: the kernel uses it as a shift,

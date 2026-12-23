@@ -572,6 +572,7 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         out.engine.bucket_max = std::max(out.engine.bucket_max, bs.bucket_max);
         out.engine.bucket_grows += bs.bucket_grows;
         out.engine.candidate_grows += bs.candidate_grows;
+        out.engine.filter_fallbacks += bs.filter_fallbacks;
         out.engine.found_grows += bs.found_grows;
         out.engine.hash_caps += bs.hash_caps;
         out.engine.hash_cuts += bs.hash_cuts;

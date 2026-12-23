@@ -526,15 +526,15 @@ struct Engine {
        selection changes and the whole tail is shared.
 
        Both pass-1 buffers are sized to the batch's entry count, not to a measured peak
-       (about 1.0M of 9.8M on C217). A batch cannot produce more survivors than it has
-       entries, so at that size overflow is impossible by construction and needs no
+       (on C217 the peak batch produced about 1.0M survivors from its ~34.7M entries: the
+       window's 9.78 G over 282 batches). A batch cannot produce more survivors than it
+       has entries, so at that size overflow is impossible by construction and needs no
        detect-and-replay path, which is what "no silent drops" asks for. The cost is
-       12 bytes an entry a lane, about 117 MiB at the C217 batch size. */
+       12 bytes an entry a lane, so about 400 MiB at that batch size -- still 0.69x the
+       packed path's arrays, as the per-lane estimate below works out. */
     DevBuf<uint32> bloom_seen, bloom_dup, bloom_tids, bloom_count;
     DevBuf<uint64> bloom_surv_h;
     bool use_bloom = true;  /* Stage1GpuOptions::bloom_filter, and the device can do it */
-    /* why the filter was given up on at run time, for the log; empty if it was not */
-    const char *bloom_fell_back = nullptr;
 
     /* the host waits for the stream's work so far: by the context's blocking sync, or
        by polling with 20 us sleeps, which run_batch puts on a 1 us timer slack (with the
@@ -724,13 +724,20 @@ struct Engine {
                this is the case that query did not foresee -- a driver or virtualisation
                layer that refuses at launch. Nothing of the filter has run, so the packed
                path starts from the same keys; the memsets above only zeroed counters it
-               zeroes again. use_bloom stays false for the rest of the lane's life. */
+               zeroes again. use_bloom stays false for the rest of the lane's life, and
+               each Engine is its own lane's, so no other thread reads this write.
+
+               These three errors mean the launch itself was refused and nothing ran.
+               cudaErrorLaunchFailure is deliberately not among them: it is sticky, so the
+               context is already finished and the packed path could not run either --
+               catching it would turn a device fault into an engine switch that then dies
+               downstream reporting the same error from somewhere misleading. */
             const cudaError_t launched = bloom_filter_launch(in, buf, stream);
             if (launched == cudaErrorCooperativeLaunchTooLarge || launched == cudaErrorNotSupported ||
-                launched == cudaErrorInvalidDeviceFunction || launched == cudaErrorLaunchFailure) {
+                launched == cudaErrorInvalidDeviceFunction) {
                 cudaGetLastError();   /* clear it, or the next S1_CHECK reports this one */
                 use_bloom = false;
-                bloom_fell_back = cudaGetErrorString(launched);
+                st.filter_fallbacks++;
                 /* give the filter's buffers back: move-assigning an empty DevBuf swaps the
                    pointers, and the temporary's destructor frees the old one. The packed
                    path is about to want the bucket arrays this was holding memory from. */
