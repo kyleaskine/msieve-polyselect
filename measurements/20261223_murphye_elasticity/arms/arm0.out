@@ -1,0 +1,55 @@
+[testsieve] factor-base cache valid: fbase.m13
+
+[testsieve] arm0.job  band [2000000, 6000000)  5 points x 50000-wide q intervals
+            yields normalized to WIDTH/ln(q0) expected (q, rho) pairs
+            sieve side: algebraic
+
+  --- logI 13, J 4096  (area 2^25) ---
+    band 2000000..6000000, sq side 1, logI 13, J 4096
+    sampled 396489 (q,rho) of ~2.64e+05 in the band (1.01 roots/prime)
+    exact norm bits: median 179.0  99% 184.1  99.9% 184.7  sample max 184.91
+    per side: max side1 (deg 5) 184.91  max side0 (deg 1) 99.49  -- side 0 larger on 0 of 396489
+    per side quantiles: side1 med 179.0 p99 184.1 p999 184.7 ; side0 med 98.5 p99 99.5 p999 99.5
+    0 of 396489 sampled exceed 384 bits (an unseen rate up to 7.6e-06, i.e. ~2 of the band, is still consistent with that)
+    projected band maximum 186.7 bits (exponential tail, scale 0.33 bits, 3965 points above 184.1)
+  
+    OK: 197.3 bits of margin under the 384-bit limit.
+
+  q0           pairs    exp-pairs n-yield    exp-rel      rel/pair  ms/pair  rel/s    board_W 
+  2000000      3396     3446.2    388015.1                112.59    2.14     52613    199.5   
+  2987500      3364     3353.5    331150.8   7101763      98.75     2.08     47475    204.7   
+  3975000      3165     3290.4    296120.9   6194308      89.99     2.08     43266    204.7   
+  4962500      3399     3243.1    271488.8   5605146      83.71     2.18     38401    198.9   
+  5950000      3135     3205.4    254832.3   5197421      79.50     2.08     38222    201.0   
+  memory: 1.62 GB in use of 11.91 GB, 10.29 free   <- size from this
+          setup 0.45 GB = bucket array 0.06, factor bases + bitmaps 0.05, trial division context 0.02, cofactor queue 0.15, q-pipeline transform set 0.02, fill-ahead bucket array 0.08, side-0 record index 0.07
+          (+1.17 GB of per-q buffers and CUDA context after these marks; do not size from the setup figure)
+
+  === projection over [2000000, 6000000) ===
+  geometry     n-relations    GPU days     energy kWh   rel/kJ     target reached at q
+  13,4096      2.44e+07       0.01         0.0          216358.2   5166151  (0.01 d)
+
+--- arm0.job (source job plus selected sieve side) ---
+# test-sieve arm: s0001 murphy rank 0 declared
+# window 3.360200e+08 MurphyE 3.520186e-06
+# u -7 v -239576 t -207145 MurphyE 3.5201271387233301e-06 lognorm 38.621177 lognorm_at_murphy_skew 38.895348 alpha_s -5.523325 control 3.510626876933559e-06 proposal 3.5201271387233301e-06 accepted 1 calls 140 limited 0 alpha -5.980513
+n: 1641519485376848955224536875467250544995451825138802287473986962394709208268745750842042795531824492029697119396963782159603095859
+skew: 604372.3465502913
+Y0: -18128509524502025435956835
+Y1: 263416475163128647
+c0: -24066289327567475091773311290768
+c1: 112183521960173928048611116
+c2: 274098055220233948104
+c3: -690792228870989
+c4: -102222638
+c5: 840
+rlim: 13000000
+alim: 19000000
+lpbr: 27
+lpba: 28
+mfbr: 52
+mfba: 55
+lss: 0
+lss: 0
+# test-sieve extra flags: --region 13
+

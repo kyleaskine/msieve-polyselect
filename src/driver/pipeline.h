@@ -18,6 +18,14 @@ struct PipelineSettings {
     std::string params, lattice, qband;
     long long extract = 1000, resopt_effort = 50, seeds = 300, depth_seeds = 16, murphy_seeds = 4, rerank = 4096,
               keep = 200, score_top = 32, finalists = 32, maxlines = 1000, umax = 20000;
+    /* The Murphy phase's own cell count, which replaces `rerank` in that phase alone: it
+       refines the best max(keep, murphy_rerank) cells of the pool it replays. 0 (the
+       reference's behaviour) means follow `rerank`, and then it is left out of
+       settings.json, so a run that does not set it keeps the signature it had before this
+       setting existed. measurements/20261223_small_n_floor: at the 30,000-hit tier the
+       best candidate was in the first 16 cells of every pool measured, so 4096 of them
+       cost 25.7-27.5 s a family for nothing. */
+    long long murphy_rerank = 0;
     double budget = 3, maxcells = 2e11, depth_maxcells = 6e12;
 };
 

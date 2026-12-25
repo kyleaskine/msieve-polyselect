@@ -200,9 +200,13 @@ void print_number_settings(FILE *out, const std::string &dir, const Json &settin
     fprintf(out, "Stage 1: a_d %s, q %s..%s (%s), %s\n",
             coeffs.c_str(), q.at("qmin").number_text().c_str(), top.c_str(),
             absolute ? "absolute" : "also bounded per coefficient", stop.c_str());
-    fprintf(out, "Funnel: %lld effort-%lld inputs, %lld parents, %lld depth families, %lld Murphy families\n",
+    /* the Murphy phase's cell count only when it has one of its own (murphy_rerank) */
+    std::string cells;
+    if (const Json *n = pipeline.find("murphy_rerank"))
+        cells = " of " + n->number_text() + " cells";
+    fprintf(out, "Funnel: %lld effort-%lld inputs, %lld parents, %lld depth families, %lld Murphy families%s\n",
             pipeline.at("extract").as_int(), pipeline.at("resopt_effort").as_int(), pipeline.at("seeds").as_int(),
-            pipeline.at("depth_seeds").as_int(), pipeline.at("murphy_seeds").as_int());
+            pipeline.at("depth_seeds").as_int(), pipeline.at("murphy_seeds").as_int(), cells.c_str());
     fprintf(out, "Sieve scoring: --params %s", pipeline.at("params").as_string().c_str());
     if (!pipeline.at("lattice").as_string().empty())
         fprintf(out, "  --lattice %s  --qband %s",

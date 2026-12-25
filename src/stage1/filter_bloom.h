@@ -69,8 +69,11 @@ std::size_t bloom_filter_dup_words();
    Queried once a device and cached. Returns 0 if the device does not support cooperative
    launch, has too little L2 to keep seen[] resident (see the .cu: the capability query
    alone admits cards the filter would run several times slower on), or cannot hold the
-   kernel -- which is how the caller knows to use the packed path. */
-uint32_t bloom_filter_blocks();
+   kernel -- which is how the caller knows to use the packed path. On a 0, `why` (when
+   given) is set to a static phrase naming which of the three it was, for the log: the
+   three are not interchangeable to someone wondering why their box is slow, and every
+   consumer card since Pascal passes the first. */
+uint32_t bloom_filter_blocks(const char **why = nullptr);
 
 /* log2(P), the hash-range slices one record is split into: the kernel uses it as a shift,
    so 3 means eight slices, not three. And R, the whole records grouped into one table

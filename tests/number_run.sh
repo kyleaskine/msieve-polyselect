@@ -81,6 +81,24 @@ refused 1 'stage1_qmax 4294967295 (2^32 - 1); supply --qmax' "$n" --defaults msi
 sed 's/"extract":6/"rerank":4, "keep":6, "score_top":3, "extract":6/' defaults.json > bad-rank.json
 refused 1 'bad-rank.json (search tier through C220): --rerank must be at least --keep' "$n" --defaults bad-rank.json
 "$bin" "$n" --cpu --show-settings --defaults bad-rank.json --rerank 6 > preview
+sed 's/"extract":6/"murphy_rerank":2, "extract":6/' defaults.json > bad-murphy.json
+refused 1 'bad-murphy.json (search tier through C220): --murphy-rerank must be at least 3, or 0 to follow --rerank' \
+    "$n" --defaults bad-murphy.json
+refused 2 'polyselect: --murphy-rerank must be at least 3, or 0 to follow --rerank' \
+    "$n" --defaults defaults.json --murphy-rerank 2
+refused 2 'polyselect: --murphy-rerank must be at least --keep' "$n" --defaults defaults.json --murphy-rerank 199
+refused 2 'polyselect: --murphy-rerank must be at most --rerank' "$n" --defaults defaults.json --murphy-rerank 4097
+refused 2 'polyselect: --rerank must be at most 16777216' "$n" --defaults defaults.json --rerank 16777217
+refused 2 'polyselect: --murphy-rerank must be at most 16777216' "$n" --defaults defaults.json --murphy-rerank 16777217
+sed 's/"extract":6/"murphy_rerank":4097, "extract":6/' defaults.json > bad-murphy-hi.json
+refused 1 'bad-murphy-hi.json (search tier through C220): --murphy-rerank must be at most --rerank' \
+    "$n" --defaults bad-murphy-hi.json
+"$bin" "$n" --cpu --show-settings --defaults bad-murphy-hi.json --rerank 4097 > preview
+sed 's/"extract":6/"murphy_rerank":256, "extract":6/' defaults.json > murphy-cells.json
+"$bin" "$n" --cpu --show-settings --defaults murphy-cells.json > preview
+grep -q 'Murphy families of 256 cells' preview
+preview "$n"
+grep -q 'depth families, 1 Murphy families$' preview
 sed 's/"depth_maxcells":3e7/"depth_maxcells":1e7/' defaults.json > bad-depth.json
 refused 1 'bad-depth.json (search tier through C220): --depth-maxcells must exceed --maxcells' "$n" --defaults bad-depth.json
 refused 1 'polyselect: missing.json: ' "$n" --defaults missing.json
@@ -117,12 +135,27 @@ cpu_run() {
 }
 small_run() {
     cpu_run "$@" --max-coeff 400 --aprog 1 --resopt-effort 5 --budget 0.5 --maxlines 100 \
-        --maxcells 1e7 --rerank 4 --keep 4 --score-top 3 --finalists 3
+        --maxcells 1e7 --rerank 8 --keep 4 --score-top 3 --finalists 3
 }
 small_run "$n" --run-dir murphy-only --defaults defaults.json --params job:27,27,13,1000000 --lattice "" \
     > murphy.poly 2> murphy.log
 cmp murphy.poly murphy-only/results/best.poly
 grep -q '"qband": ""' murphy-only/settings.json
+# A run that leaves --murphy-rerank alone keeps the settings it had before it existed.
+# Not `! grep -q ...`: a negated pipeline is exempt from set -e, so that form passes
+# whether the key is there or not.
+if grep -q murphy_rerank murphy-only/settings.json; then
+    echo "number_run: settings.json gained murphy_rerank without --murphy-rerank" >&2
+    exit 1
+fi
+# With it, the Murphy phase refines its own cells and the other phases keep --rerank.
+small_run "$n" --run-dir murphy-cells --defaults defaults.json --murphy-rerank 6 > cells.poly 2> cells.log
+test -s cells.poly
+grep -q '"murphy_rerank": 6' murphy-cells/settings.json
+grep -A1 '"-rerank"' murphy-cells/checkpoints/murphy/*.json | grep -q '"6"'
+grep -A1 '"-rerank"' murphy-cells/checkpoints/breadth/*.json | grep -q '"8"'
+grep -A1 '"-rerank"' murphy-cells/checkpoints/depth/*.json | grep -q '"8"'
+refused 1 'settings differ from this run' "$n" --run-dir murphy-cells --defaults defaults.json --murphy-rerank 7
 # Kill after the pipeline settings commit, before stage1/settings.json exists.
 if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint small_run "000$n" --defaults defaults.json \
     > first.out 2> first.log; then

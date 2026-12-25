@@ -154,6 +154,11 @@ for w in $workloads; do
         continue
     fi
     log=$rd/logs/stage1.log
+    # which selection pass this box got: below 32 MiB of L2 the filter is refused and the
+    # box runs the packed engine, which is 1.19-1.32x slower than these reference seconds
+    # were measured at -- with the hit hashes still matching, so nothing else would say so
+    engine=$(sed -n 's/^GPU: .*, \([a-z]*\) filter.*/\1/p' "$log" | head -n 1)
+    [ -n "$engine" ] || engine="?"
     width=$(sed -n 's/.* other \([0-9]*\) - \([0-9]*\)$/\1 \2/p' "$log" | awk '{ print $2 - $1 }')
     # shellcheck disable=SC2046 # the line's four numbers
     set -- $(sed -n 's/^coeff [0-9]*: \([0-9]*\) polys in \([0-9.]*\) s; [0-9]* batches, \([0-9]*\) q roots of \([0-9]*\),.*/\1 \2 \3 \4/p' "$log")
@@ -171,7 +176,7 @@ for w in $workloads; do
         fail=1
     fi
     row=$(awk -v w="$w" -v ad="$ad" -v width="$width" -v roots="$roots" -v secs="$secs" -v ref="$ref_secs" -v hits="$hits" \
-        -v smi="$rd.smi" 'BEGIN {
+        -v eng="$engine" -v smi="$rd.smi" 'BEGIN {
         rate = roots / secs
         vs = ref + 0 > 0 ? sprintf("%.2fx", ref / secs) : "-"
         # medians of the samples taken while the GPU was working (utilization over 50%)
@@ -184,7 +189,7 @@ for w in $workloads; do
             gpu = sprintf("SM %d, mem %d MHz, %d W, %d C, %d%%", med(clk, n), med(mc, n), med(pw, n), med(tc, n), med(ut, n))
         } else
             gpu = "no samples"
-        printf "%-5s %7s %6.1fM %9d %7.1f %8.0f %8.2e %7s  %-38s %s\n", w, ad, width / 1e6, roots, secs, rate, rate * width, vs, gpu, hits
+        printf "%-5s %7s %6.1fM %9d %7.1f %8.0f %8.2e %7s %-6s  %-38s %s\n", w, ad, width / 1e6, roots, secs, rate, rate * width, vs, eng, gpu, hits
     }
     function med(a, n,    i, j, t) {
         for (i = 2; i <= n; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] > t; j--) a[j + 1] = a[j]; a[j + 1] = t }
@@ -196,8 +201,8 @@ for w in $workloads; do
 done
 
 say ""
-printf "%-5s %7s %7s %9s %7s %8s %8s %7s  %-38s %s\n" work a_d "p width" roots secs roots/s K "vs 5070" \
-    "GPU median" "hits (polys)" | tee -a "$out"
+printf "%-5s %7s %7s %9s %7s %8s %8s %7s %-6s  %-38s %s\n" work a_d "p width" roots secs roots/s K "vs 5070" \
+    filter "GPU median" "hits (polys)" | tee -a "$out"
 printf '%s' "$rows" | tee -a "$out"
 [ "$fail" = 0 ] || say "bench_box: FAILED (see above)"
 echo "(also in $out)"

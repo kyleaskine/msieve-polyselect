@@ -156,12 +156,19 @@ EOF
         fi
         # Without this the Bloom arms prove nothing on a box that refuses the cooperative
         # launch: they would quietly run the packed engine and still match the golden.
+        # Two signals, because a device refused at open never reaches a launch and so
+        # reports no fallback: the GPU line names the engine the run actually opened, and
+        # the counter catches a lane that gave the filter up part way through.
         fb=$(fallbacks "$work/c157_420_caps_bloom")
-        if [ "$fb" -eq 0 ]; then
-            echo "gate_stage1: c157_420_caps_bloom: the cooperative filter ran every batch"
-        else
-            echo "gate_stage1: c157_420_caps_bloom: $fb lane(s) gave up the filter, so this arm measured the packed engine"
+        if ! grep -q "GPU: .*bloom filter" "$work/c157_420_caps_bloom/logs/stage1.log"; then
+            echo "gate_stage1: c157_420_caps_bloom: the run opened the packed engine, so this arm measured nothing:"
+            sed -n 's/^\(GPU: .*\)$/    \1/p' "$work/c157_420_caps_bloom/logs/stage1.log"
             fail=$((fail + 1))
+        elif [ "$fb" -ne 0 ]; then
+            echo "gate_stage1: c157_420_caps_bloom: $fb lane(s) gave up the filter part way, so this arm is mixed"
+            fail=$((fail + 1))
+        else
+            echo "gate_stage1: c157_420_caps_bloom: the cooperative filter opened and ran every batch"
         fi
         # A packed baseline at full capacities, for two things: the cross-engine parity
         # check (both engines, same window, same hit set) and a like-for-like partner for

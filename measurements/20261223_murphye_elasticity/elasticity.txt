@@ -1,0 +1,20 @@
+# yield: d(log mean_rel_q) / d(log MurphyE), 7 arms
+slope	1.154
+stderr	0.063
+r2	0.9852
+per_10pct	+11.6%	# what 10% more MurphyE predicts for mean_rel_q
+# slope +1 is 'relations per special-q move with MurphyE one for one'
+
+# cost per q: d(log mean_ms_q) / d(log MurphyE), 7 arms
+slope	0.154
+stderr	0.042
+r2	0.7323
+per_10pct	+1.5%	# what 10% more MurphyE predicts for mean_ms_q
+# slope 0 is 'time per special-q does not depend on the polynomial'
+
+# sieve time: d(log target_s) / d(log MurphyE), 5 arms
+slope	-1.077
+stderr	0.219
+r2	0.8901
+per_10pct	-9.8%	# what 10% more MurphyE predicts for target_s
+# slope -1 is '10% more MurphyE buys 10% less sieve time'

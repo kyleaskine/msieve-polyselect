@@ -1,0 +1,17 @@
+# arms judged by band score; shortfall is against arm A under the same parameters
+job	digits	params	A_band	A_from	B'_band	B'_short%	B_band	B_short%	A_murphyE	B_murphyE
+c104-2a1585753b4fe7f5	104	ranked-with	6.8025e+07	murphy s0001	6.8025e+07	0.00	6.7993e+07	0.05	1.0354e-05	1.0344e-05
+c104-2a1585753b4fe7f5	104	sieved-with	6.4957e+06	murphy s0001	6.4957e+06	0.00	6.4938e+06	0.03	3.1409e-06	3.1373e-06
+# c104-2a1585753b4fe7f5: 2 Murphy families ['s0001', 's0007'], depth order ['s0001', 's0007', 's0023', 's0014']
+c125-56a35c5a586dc019	125	ranked-with	6.5940e+07	murphy s0016	6.5940e+07	0.00	6.5816e+07	0.19	6.6821e-06	6.6655e-06
+c125-56a35c5a586dc019	125	sieved-with	1.3279e+07	murphy s0016	1.3279e+07	0.00	1.3254e+07	0.19	3.9869e-07	3.9755e-07
+# c125-56a35c5a586dc019: 2 Murphy families ['s0016', 's0001'], depth order ['s0016', 's0001', 's0013', 's0035']
+c126-df518dd36e9280cf	126	ranked-with	5.8179e+07	breadth s0001	5.8179e+07	0.00	5.8179e+07	0.00	5.9367e-06	5.9367e-06
+c126-df518dd36e9280cf	126	sieved-with	2.8582e+07	breadth s0001	2.8582e+07	0.00	2.8582e+07	0.00	7.8861e-07	7.8861e-07
+# c126-df518dd36e9280cf: 2 Murphy families ['s0001', 's0021'], depth order ['s0001', 's0021', 's0037', 's0011']
+c130-9d63420c8e296763	130	ranked-with	3.3459e+08	murphy s0001	3.3459e+08	0.00	3.3331e+08	0.38	3.5209e-06	3.5100e-06
+c130-9d63420c8e296763	130	sieved-with	3.0594e+07	murphy s0019	3.0555e+07	0.13	3.0519e+07	0.25	4.9043e-07	4.8876e-07
+# c130-9d63420c8e296763: 2 Murphy families ['s0001', 's0019'], depth order ['s0001', 's0019', 's0014', 's0003']
+c136-fcacac1c3a5a0fe2	136	ranked-with	2.3929e+08	breadth s0013	2.3929e+08	0.00	2.3929e+08	0.00	1.7651e-06	1.7651e-06
+c136-fcacac1c3a5a0fe2	136	sieved-with	6.4077e+07	breadth s0013	6.4077e+07	0.00	6.4077e+07	0.00	5.0586e-07	5.0586e-07
+# c136-fcacac1c3a5a0fe2: 2 Murphy families ['s0013', 's0012'], depth order ['s0013', 's0012', 's0001', 's0004']

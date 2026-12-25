@@ -283,24 +283,32 @@ __global__ void k_filter_select(Args a)
 std::size_t bloom_filter_seen_words() { return kSeenWords; }
 std::size_t bloom_filter_dup_words() { return 2 * kDupWords; }
 
-uint32_t bloom_filter_blocks()
+uint32_t bloom_filter_blocks(const char **why)
 {
+    const char *unused = nullptr;
+    if (!why)
+        why = &unused;
+    *why = nullptr;
     /* The current device, not device 0, and cached per device: open_stage1_gpu calls
        cudaSetDevice(o.dev) before the backend is built, so --dev 1 on a box whose cards
        differ would otherwise have sized the cooperative grid from card 0 -- too wide and
        the launch fails outright, too narrow and it silently runs on part of the GPU. The
        occupancy query is per device too, so one cache slot could not serve both. */
     int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess)
+    if (cudaGetDevice(&dev) != cudaSuccess) {
+        *why = "no CUDA device";
         return 0;
+    }
     /* Support first, and separately: the occupancy query answers "how many blocks fit",
        which a device that cannot launch cooperatively at all still answers with a positive
        number. Sizing the grid from that alone returned a usable width on such a device, so
        the caller kept use_bloom set and the first launch threw -- the opposite of the
        fallback this function's contract promises. */
     int coop = 0;
-    if (cudaDeviceGetAttribute(&coop, cudaDevAttrCooperativeLaunch, dev) != cudaSuccess || !coop)
+    if (cudaDeviceGetAttribute(&coop, cudaDevAttrCooperativeLaunch, dev) != cudaSuccess || !coop) {
+        *why = "this GPU cannot launch the filter cooperatively";
         return 0;
+    }
     /* Then L2, because cooperative launch is not the narrow capability: cards back to
        Pascal report it, the 3 MiB-L2 RTX 3060 and the 5-6 MiB RTX 3080/3090 among them.
        What this kernel's time actually rests on is a 16 MiB seen[] staying L2-resident
@@ -317,8 +325,10 @@ uint32_t bloom_filter_blocks()
        BatchStats::filter_fallbacks counts it in the coefficient's log line. */
     int l2 = 0;
     if (cudaDeviceGetAttribute(&l2, cudaDevAttrL2CacheSize, dev) != cudaSuccess ||
-        (std::size_t)l2 < 2 * kSeenWords * sizeof(uint32))
+        (std::size_t)l2 < 2 * kSeenWords * sizeof(uint32)) {
+        *why = "this GPU's L2 is too small to hold the filter's 16 MiB table";
         return 0;
+    }
     /* Cached per device, and atomically: every lane's Engine asks, and although today
        they are all built on the main thread before the lane threads start, a torn
        publish would be a data race the moment that stops being true. The answer is a
@@ -335,10 +345,11 @@ uint32_t bloom_filter_blocks()
     }
     {
         int sms = 0, bps = 0;
-        if (cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess)
+        if (cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess ||
+            cudaOccupancyMaxActiveBlocksPerMultiprocessor(&bps, k_filter_select, kThreads, 0) != cudaSuccess) {
+            *why = "this GPU cannot hold the filter's blocks";
             return 0;
-        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&bps, k_filter_select, kThreads, 0) != cudaSuccess)
-            return 0;
+        }
         /* The whole GPU, so with two lanes the second launch waits for the first to drain.
            Measured: a half grid lost all six rounds at a median of 0.738, because halving
            it halves the warps hiding latency over 9.8G entries, and ncu puts the kernel at

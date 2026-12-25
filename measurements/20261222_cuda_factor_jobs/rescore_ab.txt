@@ -1,0 +1,65 @@
+== c104-2a1585753b4fe7f5
+  scored: lpb 27/27  logI 12,2048  q 0.47-2.40M
+  actual: lpb 25/26  logI 12,2048  q 0.60-1.00M
+  finalists (190 records)
+    picked under scored params : #  2 murphy s0001 rank 0 configuration standard_skew_proposal band 6.8025e+07
+    best under actual params   : #  2 murphy s0001 rank 0 configuration standard_skew_proposal band 6.4957e+06
+    the picked one, rescored   : band 6.4957e+06  shortfall 0.00%   MurphyE 3.1409e-06 vs best 3.1409e-06
+    records within 0.5% of the actual-param best: 5
+  breadth screen (1376 rows, 43 seeds, 4 promoted)
+    recorded screen top4      : ['s0001', 's0007', 's0023', 's0014']
+    rescored, scored params top4: ['s0001', 's0007', 's0023', 's0014']
+    rescored, actual params top4: ['s0001', 's0007', 's0023', 's0014']
+    same seeds promoted: 4/4; best promoted seed under actual params 6.4938e+06 vs overall 6.4938e+06 (shortfall 0.00%)
+== c125-56a35c5a586dc019
+  scored: lpb 29/29  logI 12,2048  q 0.80-4.00M
+  actual: lpb 26/27  logI 13,2048  q 1.40-3.70M
+  finalists (201 records)
+    picked under scored params : #  0 murphy s0016 rank 0 configuration job_skew_proposal sour band 6.5940e+07
+    best under actual params   : #  0 murphy s0016 rank 0 configuration job_skew_proposal sour band 1.3279e+07
+    the picked one, rescored   : band 1.3279e+07  shortfall 0.00%   MurphyE 3.9869e-07 vs best 3.9959e-07
+    records within 0.5% of the actual-param best: 4
+  breadth screen (1408 rows, 44 seeds, 4 promoted)
+    recorded screen top4      : ['s0016', 's0001', 's0013', 's0035']
+    rescored, scored params top4: ['s0016', 's0001', 's0013', 's0035']
+    rescored, actual params top4: ['s0016', 's0001', 's0013', 's0035']
+    same seeds promoted: 4/4; best promoted seed under actual params 1.3254e+07 vs overall 1.3254e+07 (shortfall 0.00%)
+== c126-df518dd36e9280cf
+  scored: lpb 29/29  logI 12,2048  q 0.80-4.00M
+  actual: lpb 27/28  logI 13,4096  q 1.80-3.70M
+  finalists (200 records)
+    picked under scored params : #  0 breadth s0001 rank 1 configuration declared source_conte band 5.8179e+07
+    best under actual params   : #  0 breadth s0001 rank 1 configuration declared source_conte band 2.8582e+07
+    the picked one, rescored   : band 2.8582e+07  shortfall 0.00%   MurphyE 7.8861e-07 vs best 7.9291e-07
+    records within 0.5% of the actual-param best: 4
+  breadth screen (1280 rows, 40 seeds, 4 promoted)
+    recorded screen top4      : ['s0001', 's0021', 's0037', 's0011']
+    rescored, scored params top4: ['s0001', 's0021', 's0037', 's0011']
+    rescored, actual params top4: ['s0001', 's0021', 's0037', 's0011']
+    same seeds promoted: 4/4; best promoted seed under actual params 2.8582e+07 vs overall 2.8582e+07 (shortfall 0.00%)
+== c130-9d63420c8e296763
+  scored: lpb 30/30  logI 13,4096  q 1.90-9.50M
+  actual: lpb 27/28  logI 13,4096  q 2.00-5.20M
+  finalists (193 records)
+    picked under scored params : #  2 murphy s0001 rank 0 configuration job_skew_proposal sour band 3.3459e+08
+    best under actual params   : #  6 murphy s0019 rank 0 configuration declared source_conten band 3.0594e+07
+    the picked one, rescored   : band 3.0555e+07  shortfall 0.13%   MurphyE 4.9874e-07 vs best 4.9874e-07
+    records within 0.5% of the actual-param best: 9
+  breadth screen (1376 rows, 43 seeds, 4 promoted)
+    recorded screen top4      : ['s0001', 's0019', 's0014', 's0003']
+    rescored, scored params top4: ['s0001', 's0019', 's0014', 's0003']
+    rescored, actual params top4: ['s0019', 's0001', 's0014', 's0003']
+    same seeds promoted: 4/4; best promoted seed under actual params 3.0519e+07 vs overall 3.0519e+07 (shortfall 0.00%)
+== c136-fcacac1c3a5a0fe2
+  scored: lpb 30/30  logI 13,4096  q 2.50-12.50M
+  actual: lpb 28/29  logI 13,2048  q 3.50-14.80M
+  finalists (204 records)
+    picked under scored params : #  0 breadth s0013 rank 0 configuration standard_skew_proposa band 2.3929e+08
+    best under actual params   : #  2 breadth s0013 rank 0 configuration declared source_conte band 6.4077e+07
+    the picked one, rescored   : band 6.4075e+07  shortfall 0.00%   MurphyE 5.0555e-07 vs best 5.1025e-07
+    records within 0.5% of the actual-param best: 5
+  breadth screen (1280 rows, 40 seeds, 4 promoted)
+    recorded screen top4      : ['s0013', 's0012', 's0001', 's0004']
+    rescored, scored params top4: ['s0013', 's0012', 's0001', 's0004']
+    rescored, actual params top4: ['s0013', 's0001', 's0012', 's0004']
+    same seeds promoted: 4/4; best promoted seed under actual params 6.4077e+07 vs overall 6.4077e+07 (shortfall 0.00%)

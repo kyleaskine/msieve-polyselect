@@ -63,6 +63,8 @@ struct Stage1GpuOpen {
        per-coefficient counters -- the packed-only ones read as real zeros under the Bloom
        -- so a run's log has to name the engine for its numbers to mean anything. */
     std::string filter;
+    /* which capability the device lacked, when `filter` is "packed" and it was not asked for */
+    std::string filter_why;
 };
 
 Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o);

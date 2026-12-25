@@ -1008,11 +1008,18 @@ class GpuBackend : public CollisionBackend {
            -- but it reported a lane_mb that was never allocated, and nothing holds that
            ratio in place. */
         const bool lane_bloom = o.bloom_filter && bloom_filter_blocks() != 0;
-        const size_t buckets = lane_bloom ? Engine::bloom_bytes((uint32)lane_entries(o))
-                                          : Engine::bucket_bytes((uint32)lane_entries(o));
+        const uint32 lane_n = (uint32)lane_entries(o);
+        const size_t engine_bytes = lane_bloom ? Engine::bloom_bytes(lane_n) : Engine::bucket_bytes(lane_n);
+        /* Admitted against the larger of the two, because a lane that gives the filter up
+           at run time calls ensure_buckets for the packed arrays -- about 1.45x the
+           Bloom's -- and a reserve that fails there throws, killing the run the fallback
+           exists to keep alive. Reported as what the lane actually holds, which is what
+           charging the wrong one got wrong before. On any box where lanes are not
+           memory-bound the two agree on the lane count. */
+        const size_t worst = std::max(Engine::bloom_bytes(lane_n), Engine::bucket_bytes(lane_n));
         const size_t fixed = std::max<size_t>(free0 > free1 ? free0 - free1 : 0, lane_root_bytes(o));
-        const size_t per_lane = fixed + buckets;
-        size_t avail = free1 > buckets + total / 16 ? free1 - buckets - total / 16 : 0;
+        const size_t per_lane = fixed + worst;
+        size_t avail = free1 > worst + total / 16 ? free1 - worst - total / 16 : 0;
         while (lanes_.size() < (o.lanes ? o.lanes : 1) && avail >= per_lane) {
             try {
                 lanes_.push_back(std::make_unique<Lane>(o));
@@ -1022,7 +1029,7 @@ class GpuBackend : public CollisionBackend {
             }
             avail -= per_lane;
         }
-        lane_mb_ = per_lane >> 20;
+        lane_mb_ = (fixed + engine_bytes) >> 20;
     }
     ~GpuBackend() override = default;
 
@@ -1030,6 +1037,15 @@ class GpuBackend : public CollisionBackend {
     size_t lane_mb() const { return lane_mb_; }
     /* the engine the lanes were actually built with, not the one asked for */
     const char *filter() const { return lanes_.empty() || lanes_[0]->engine.use_bloom ? "bloom" : "packed"; }
+    /* why the packed path is running, when the filter was wanted and the device refused
+       it; "" when it was asked for, or when the filter is running */
+    const char *filter_why() const
+    {
+        if (lanes_.empty() || lanes_[0]->engine.use_bloom)
+            return "";
+        const char *why = nullptr;
+        return bloom_filter_blocks(&why) == 0 && why ? why : "";
+    }
 
     void begin_coefficient(const std::vector<const PGroup *> &groups, bool pp_is_64, uint32_t num_entries) override
     {
@@ -1159,6 +1175,10 @@ class GpuBackend : public CollisionBackend {
                                               L.found_size, L.stage, stage_n, stream, pass);
             st.bucket_grows += pass.bucket_grows;
             st.candidate_grows += pass.candidate_grows;
+            /* += and not =, because `pass` is fresh on every turn of this loop: a lane
+               gives the filter up once, and the turn that did it must not be overwritten
+               by the turns that follow it on the packed path. */
+            st.filter_fallbacks += pass.filter_fallbacks;
             st.hash_caps = pass.hash_caps;
             st.hash_cuts = pass.hash_cuts;
             st.candidates = pass.candidates;
@@ -1261,6 +1281,7 @@ Stage1GpuOpen open_stage1_gpu(const Stage1GpuOptions &o)
         r.lanes = b->lanes();
         r.lane_mb = b->lane_mb();
         r.filter = b->filter();
+        r.filter_why = b->filter_why();
         r.backend = std::move(b);
     } catch (const std::exception &e) {
         r.why = e.what();

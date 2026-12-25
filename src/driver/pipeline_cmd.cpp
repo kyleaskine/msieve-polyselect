@@ -15,6 +15,9 @@
  * --maxlines 1000, --umax 20000. They are saved in settings.json: a resumed run takes
  * them from there, and giving different ones stops it (use a new run directory). The
  * rest only say where and how fast things run, and may change between resumes.
+ * --murphy-rerank is this project's own: the Murphy phase's cell count in place of
+ * --rerank, 0 to follow it (then it is left out of settings.json, so older runs resume
+ * unchanged).
  *
  * Steps, each checkpointed (src/driver/rundir.h), with the reference's files:
  *   select_inputs  the best --extract polynomials by e0 exp_E: pipeline/top_input.ms
@@ -86,11 +89,15 @@ namespace {
 using Settings = PipelineSettings;
 using Exec = PipelineExec;
 
-/* the search settings, by name: their option, their JSON key, how to read them */
+/* the search settings, by name: their option, their JSON key, how to read them.
+   `optional` fields are written to settings.json only when they are set (nonzero), and a
+   saved file that lacks one keeps its default, so adding one leaves every older run's
+   settings and signature unchanged. */
 struct SettingField {
     const char *name;
     enum { Str, Int, Real } kind;
     void *ptr;
+    bool optional = false;
 };
 
 std::vector<SettingField> setting_fields(Settings &s)
@@ -113,6 +120,7 @@ std::vector<SettingField> setting_fields(Settings &s)
         {"finalists", SettingField::Int, &s.finalists},
         {"maxlines", SettingField::Int, &s.maxlines},
         {"umax", SettingField::Int, &s.umax},
+        {"murphy_rerank", SettingField::Int, &s.murphy_rerank, true},
     };
 }
 
@@ -123,6 +131,8 @@ Json pipeline_settings_json(Settings s, const std::string &policy)
     Json j = Json::object();
     j.set("policy", Json::string(policy));
     for (const SettingField &f : setting_fields(s)) {
+        if (f.optional && f.kind == SettingField::Int && !*static_cast<long long *>(f.ptr))
+            continue;
         if (f.kind == SettingField::Str)
             j.set(f.name, Json::string(*static_cast<std::string *>(f.ptr)));
         else if (f.kind == SettingField::Int)
@@ -182,8 +192,18 @@ std::string check_funnel_settings(const Settings &s, const std::set<std::string>
         return error("--score-top must be at most --keep", {"score_top", "keep"});
     if (s.rerank < 3)
         return error("--rerank must be at least 3", {"rerank"});
+    if (s.rerank > (1LL << 24))
+        return error("--rerank must be at most 16777216", {"rerank"});
     if (s.rerank < s.keep)
         return error("--rerank must be at least --keep", {"rerank", "keep"});
+    if (s.murphy_rerank && s.murphy_rerank < 3)
+        return error("--murphy-rerank must be at least 3, or 0 to follow --rerank", {"murphy_rerank"});
+    if (s.murphy_rerank > (1LL << 24))
+        return error("--murphy-rerank must be at most 16777216", {"murphy_rerank"});
+    if (s.murphy_rerank && s.murphy_rerank < s.keep)
+        return error("--murphy-rerank must be at least --keep", {"murphy_rerank", "keep"});
+    if (s.murphy_rerank && s.murphy_rerank > s.rerank)
+        return error("--murphy-rerank must be at most --rerank", {"murphy_rerank", "rerank"});
     if (s.depth_seeds && s.depth_maxcells <= s.maxcells)
         return error("--depth-maxcells must exceed --maxcells when depth is enabled",
                      {"depth_maxcells", "maxcells", "depth_seeds"});
@@ -590,7 +610,8 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
         add("-budget", py_str(S.budget), false, false);
         add("-maxcells", py_str(cap), false, false);
         add("-aw", "1.3", false, false);
-        add("-rerank", str(S.rerank), false, false);
+        /* the Murphy phase refines its own number of the replayed pool's cells */
+        add("-rerank", str(accurate && S.murphy_rerank ? S.murphy_rerank : S.rerank), false, false);
         add("-top", "3", false, false);
         add("-refine", str(S.keep), false, false);
         add("-t", str(X.ropt_threads), false, true);
@@ -1145,8 +1166,8 @@ void usage(FILE *f)
 
 const char *const kPipelineUsage =
     "  [--lattice LOGI,J --qband QMIN,QMAX,NQ] [--extract N] [--resopt-effort E] [--seeds N] [--budget B]\n"
-    "  [--maxcells C] [--depth-maxcells C] [--depth-seeds N] [--murphy-seeds N] [--rerank N] [--keep N]\n"
-    "  [--score-top N] [--finalists N] [--maxlines N] [--umax U]\n"
+    "  [--maxcells C] [--depth-maxcells C] [--depth-seeds N] [--murphy-seeds N] [--rerank N]\n"
+    "  [--murphy-rerank N] [--keep N] [--score-top N] [--finalists N] [--maxlines N] [--umax U]\n"
     "  [--workers 1|2] [--ropt-threads N] [--sopt-threads N] [--score-threads N] [--dev N] [--launch L]\n"
     "  [--slice S] [--cpu] [--murphy-check] [--allow-other-build]\n";
 
@@ -1232,7 +1253,8 @@ void inherit_pipeline_settings(const Json &saved, Settings &s, const std::set<st
                               bool numeric_defaults)
 {
     for (const SettingField &f : setting_fields(s)) {
-        if (given.count(f.name) || (numeric_defaults && (f.kind == SettingField::Str || !saved.has(f.name))))
+        if (given.count(f.name) || (f.optional && !saved.has(f.name)) ||
+            (numeric_defaults && (f.kind == SettingField::Str || !saved.has(f.name))))
             continue;
         const Json &v = saved.at(f.name);
         if (f.kind == SettingField::Str)

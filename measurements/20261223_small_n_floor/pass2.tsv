@@ -1,0 +1,21 @@
+job	seed	rerank	wall_s	prog_s	refine_s	best_murphyE	optimized	accepted	out
+c104-2a1585753b4fe7f5	s0001	64	0.8		0.42	1.0353125251663562e-05	64	58	/home/kylea/msieve-polyselect/build/floor_arms/c104-2a1585753b4fe7f5_s0001_r64.poly
+c104-2a1585753b4fe7f5	s0001	16	0.5		0.13	1.0353125251663562e-05	16	16	/home/kylea/msieve-polyselect/build/floor_arms/c104-2a1585753b4fe7f5_s0001_r16.poly
+c104-2a1585753b4fe7f5	s0007	64	0.8		0.43	1.0042334961088805e-05	64	64	/home/kylea/msieve-polyselect/build/floor_arms/c104-2a1585753b4fe7f5_s0007_r64.poly
+c104-2a1585753b4fe7f5	s0007	16	0.5		0.12	1.0042334961088805e-05	16	16	/home/kylea/msieve-polyselect/build/floor_arms/c104-2a1585753b4fe7f5_s0007_r16.poly
+c125-56a35c5a586dc019	s0001	64	0.8		0.43	5.8270160821733114e-06	64	47	/home/kylea/msieve-polyselect/build/floor_arms/c125-56a35c5a586dc019_s0001_r64.poly
+c125-56a35c5a586dc019	s0001	16	0.5		0.12	5.8270160821733114e-06	16	9	/home/kylea/msieve-polyselect/build/floor_arms/c125-56a35c5a586dc019_s0001_r16.poly
+c125-56a35c5a586dc019	s0016	64	0.8		0.45	6.6843073229294694e-06	64	48	/home/kylea/msieve-polyselect/build/floor_arms/c125-56a35c5a586dc019_s0016_r64.poly
+c125-56a35c5a586dc019	s0016	16	0.5		0.12	6.6843073229294694e-06	16	11	/home/kylea/msieve-polyselect/build/floor_arms/c125-56a35c5a586dc019_s0016_r16.poly
+c126-df518dd36e9280cf	s0001	64	0.8		0.44	5.9671616255036706e-06	64	54	/home/kylea/msieve-polyselect/build/floor_arms/c126-df518dd36e9280cf_s0001_r64.poly
+c126-df518dd36e9280cf	s0001	16	0.5		0.14	5.9671616255036706e-06	16	12	/home/kylea/msieve-polyselect/build/floor_arms/c126-df518dd36e9280cf_s0001_r16.poly
+c126-df518dd36e9280cf	s0021	64	0.8		0.44	5.8478450784641423e-06	64	47	/home/kylea/msieve-polyselect/build/floor_arms/c126-df518dd36e9280cf_s0021_r64.poly
+c126-df518dd36e9280cf	s0021	16	0.5		0.14	5.8478450784641423e-06	16	12	/home/kylea/msieve-polyselect/build/floor_arms/c126-df518dd36e9280cf_s0021_r16.poly
+c130-9d63420c8e296763	s0001	64	0.8		0.44	3.5201271387233301e-06	64	42	/home/kylea/msieve-polyselect/build/floor_arms/c130-9d63420c8e296763_s0001_r64.poly
+c130-9d63420c8e296763	s0001	16	0.5		0.12	3.5201271387233301e-06	16	13	/home/kylea/msieve-polyselect/build/floor_arms/c130-9d63420c8e296763_s0001_r16.poly
+c130-9d63420c8e296763	s0019	64	0.8		0.42	3.463613069956379e-06	64	46	/home/kylea/msieve-polyselect/build/floor_arms/c130-9d63420c8e296763_s0019_r64.poly
+c130-9d63420c8e296763	s0019	16	0.5		0.12	3.463613069956379e-06	16	14	/home/kylea/msieve-polyselect/build/floor_arms/c130-9d63420c8e296763_s0019_r16.poly
+c136-fcacac1c3a5a0fe2	s0012	64	0.8		0.43	1.7633578255544728e-06	64	45	/home/kylea/msieve-polyselect/build/floor_arms/c136-fcacac1c3a5a0fe2_s0012_r64.poly
+c136-fcacac1c3a5a0fe2	s0012	16	0.5		0.12	1.7633578255544728e-06	16	13	/home/kylea/msieve-polyselect/build/floor_arms/c136-fcacac1c3a5a0fe2_s0012_r16.poly
+c136-fcacac1c3a5a0fe2	s0013	64	0.8		0.44	1.7663594268137457e-06	64	36	/home/kylea/msieve-polyselect/build/floor_arms/c136-fcacac1c3a5a0fe2_s0013_r64.poly
+c136-fcacac1c3a5a0fe2	s0013	16	0.5		0.12	1.7663594268137457e-06	16	8	/home/kylea/msieve-polyselect/build/floor_arms/c136-fcacac1c3a5a0fe2_s0013_r16.poly

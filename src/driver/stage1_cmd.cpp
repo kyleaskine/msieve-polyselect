@@ -626,9 +626,15 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 strncat(lanes, " filter", sizeof lanes - strlen(lanes) - 1);
                 if (a_.packed_filter && opened.filter == "packed")
                     strncat(lanes, " (asked for)", sizeof lanes - strlen(lanes) - 1);
-                else if (!a_.packed_filter && opened.filter == "packed")
-                    strncat(lanes, " (the GPU cannot launch the filter cooperatively)",
+                else if (!a_.packed_filter && opened.filter == "packed") {
+                    /* the device's actual reason, not a guess: cooperative launch is only
+                       one of the three, and the one every card since Pascal passes */
+                    strncat(lanes, " (", sizeof lanes - strlen(lanes) - 1);
+                    strncat(lanes, opened.filter_why.empty() ? "this GPU cannot run the filter"
+                                                             : opened.filter_why.c_str(),
                             sizeof lanes - strlen(lanes) - 1);
+                    strncat(lanes, ")", sizeof lanes - strlen(lanes) - 1);
+                }
             }
             run_.say("stage 1 on %s, %s\n", opened.device.c_str(), lanes);
             fprintf(log_.get(), "GPU: %s, %s%s\n", opened.device.c_str(), lanes,
