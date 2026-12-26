@@ -129,7 +129,11 @@ PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t 
 
     // The prefix of k valid factors is scaled by R^(1-k). Scaling the
     // inverse by R and removing factors backward gives R/q² for each group.
+#if PS_TRANS_HENSEL
+    uint64_t inverse = product ? modinv_pp_mont(product, p, pp, w, montmul64_r(pp, w)) : 0;
+#else
     uint64_t inverse = product ? montmul64(modinv64(product, pp), montmul64_r(pp, w), pp, w) : 0;
+#endif
     uint64_t inv_c = 0, inv_b = 0;
     if constexpr (Groups == 3) {
         if (qc) {

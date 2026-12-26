@@ -1,0 +1,19 @@
+=== c217 r1 ===
+     14087.5 ->    7642.8 ms  x 1.843   17396 launches  short<(unsigned int)2, (bool)1, (bool)1, (unsigned int)0>
+      7078.9 ->    3411.1 ms  x 2.075    9998 launches  short<(unsigned int)2, (bool)0, (bool)1, (unsigned int)0>
+      3309.1 ->    1472.3 ms  x 2.248    5184 launches  short<(unsigned int)1, (bool)0, (bool)1, (unsigned int)0>
+      2640.8 ->    1362.0 ms  x 1.939    3642 launches  short<(unsigned int)1, (bool)1, (bool)1, (unsigned int)0>
+      1453.4 ->    1420.0 ms  x 1.024    8698 launches  short<(unsigned int)2, (bool)1, (bool)1, (unsigned int)5>
+       819.3 ->     796.9 ms  x 1.028    4999 launches  short<(unsigned int)2, (bool)0, (bool)1, (unsigned int)5>
+       427.7 ->     414.3 ms  x 1.032    2592 launches  short<(unsigned int)1, (bool)0, (bool)1, (unsigned int)5>
+       304.7 ->     296.4 ms  x 1.028    1821 launches  short<(unsigned int)1, (bool)1, (bool)1, (unsigned int)5>
+=== c172 r1 ===
+     23465.2 ->   21765.9 ms  x 1.078   40628 launches  r64<(bool)0, (bool)1, (unsigned int)0>
+      5326.1 ->    5283.2 ms  x 1.008   20314 launches  r64<(bool)0, (bool)1, (unsigned int)5>
+       281.2 ->     261.5 ms  x 1.075    1004 launches  short<(unsigned int)2, (bool)0, (bool)1, (unsigned int)0>
+       191.1 ->     178.4 ms  x 1.072     666 launches  short<(unsigned int)3, (bool)0, (bool)1, (unsigned int)0>
+       128.8 ->     120.9 ms  x 1.065     502 launches  short<(unsigned int)2, (bool)0, (bool)1, (unsigned int)5>
+        83.0 ->      78.5 ms  x 1.058     333 launches  short<(unsigned int)3, (bool)0, (bool)1, (unsigned int)5>
+        53.6 ->      56.9 ms  x 0.942     202 launches  short<(unsigned int)1, (bool)0, (bool)1, (unsigned int)0>
+        24.9 ->      24.4 ms  x 1.019     101 launches  short<(unsigned int)1, (bool)0, (bool)1, (unsigned int)5>
+         0.7 ->       0.7 ms  x 0.988       3 launches  short<(unsigned int)3, (bool)0, (bool)0, (unsigned int)0>

@@ -1,0 +1,14 @@
+c172-hensel0-r1 polys=5217 sha=87566eaaae01 load=9.75
+c172-hensel1-r1 polys=5217 sha=87566eaaae01 load=9.73
+c217-hensel0-r1 polys=197 sha=25dd81897c04 load=8.06
+c217-hensel1-r1 polys=197 sha=25dd81897c04 load=9.13
+c172-hensel1-r2 polys=5217 sha=87566eaaae01 load=10.56
+c172-hensel0-r2 polys=5217 sha=87566eaaae01 load=11.25
+c217-hensel1-r2 polys=197 sha=25dd81897c04 load=17.77
+c217-hensel0-r2 polys=197 sha=25dd81897c04 load=14.42
+c172-hensel0-r3 polys=5217 sha=87566eaaae01 load=12.49
+c172-hensel1-r3 polys=5217 sha=87566eaaae01 load=16.71
+c217-hensel0-r3 polys=197 sha=25dd81897c04 load=15.19
+hensel_ab: GPU busy; stopping
+
+[exited with code 0]

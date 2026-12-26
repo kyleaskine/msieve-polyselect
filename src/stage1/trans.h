@@ -390,6 +390,60 @@ PS_HD uint64_t montmul64_r(uint64_t n, uint32_t w)
     return montmul64(res, res, n, w);
 }
 
+/* Item 4, step 1: the Hensel lift below in place of modinv64, at both call sites. On since
+   2026-12-25, when it measured 1.24x of wall time on the C217 window, 1.05x on C193 and
+   1.02x on C172, with hit sets identical to the goldens throughout
+   (measurements/20261225_transform_item4/). The win tracks how little the inversion is
+   amortized, so it grows with N: C217 runs the short-q path, which inverts once per q
+   group of at most three, where C172 runs trans_pp64_r64, which inverts once per special-q
+   tile. Building with -DPS_TRANS_HENSEL=0 restores the pre-12-25 arithmetic; that arm is
+   kept only so the A/B can be rerun, and the define has to reach both compilers --
+   CXXFLAGS *and* NVCCFLAGS -- because the host reference in search.cpp runs this same code,
+   so a define passed to one alone builds a tree whose host and device transforms disagree.
+   trans_short.h includes this header, so one definition serves both call sites. */
+#ifndef PS_TRANS_HENSEL
+#define PS_TRANS_HENSEL 1
+#endif
+
+/* (a^-1 mod pp) * R mod pp for pp = p*p, by a Hensel lift from the 32-bit inverse, in
+   place of modinv64 followed by a conversion to Montgomery form. Item 4, step 1.
+
+   Why it should pay: modinv64 mod p^2 at p about 2^27 takes 30.5 Euclid steps and 72.4
+   subtracts, modinv32 mod p takes 15.0 and 34.3 (measurements/20261219_stage1_record_step/
+   euclid.cpp). The Euclid's trip count is data-dependent, so a warp pays its slowest lane;
+   the multiplies that replace the other half are branch-free and uniform. pp_r is needed
+   by the sequence this replaces as well, so it is not an added cost.
+
+   The seed reduces a mod p without dividing: montmul32(a_lo, 1) is a_lo * R32^-1 mod p,
+   and a / 2^32 = a_hi + a_lo / 2^32, so adding a_hi completes a * R32^-1 mod p; modinv32
+   then inverts that and a second montmul32 removes the R32. a_hi < p holds for every
+   a < pp. Verified exact on 324,332 pairs in that directory's hensel_seed.cpp, and the
+   whole function against the sequence it replaces on 468,974 cases spanning p in
+   2^16..2^27 plus edges (measurements/20261225_transform_item4/hensel_pp.cpp).
+
+   One Newton step lifts an inverse mod p to one mod p^2: V = v(2 - a*v). Arranged so the
+   result is already V * R, which is the form the callers wanted, so their second line goes. */
+PS_HD uint64_t modinv_pp_mont(uint64_t a, uint32_t p, uint64_t pp, uint32_t pp_w, uint64_t pp_r)
+{
+    /* p's own word inverse is derived here rather than taken as an argument: next to pp_w
+       it would be a second uint32_t Montgomery word differing only in modulus, and a caller
+       that transposed the two would compile silently and return a wrong inverse. */
+    const uint32_t p_w = montmul32_w(p);
+    const uint32_t lo_inv = montmul32((uint32_t)a, 1u, p, p_w);
+    const uint32_t a_hi = (uint32_t)(a >> 32);
+    uint32_t seed = lo_inv + a_hi;
+    /* the carry test also removes the p < 2^31 precondition the bare compare would need */
+    if (seed < lo_inv || seed >= p)
+        seed -= p;
+    const uint64_t v = montmul32(modinv32(seed, p), 1u, p, p_w);
+
+    const uint64_t vm = montmul64(v, pp_r, pp, pp_w);          /* v * R */
+    const uint64_t av = montmul64(a, vm, pp, pp_w);            /* a * v, plain */
+    const uint64_t t = modsub64(2, av, pp);                    /* 2 - a*v */
+    const uint64_t V = montmul64(vm, t, pp, pp_w);             /* a^-1 mod pp, plain */
+    return montmul64(V, pp_r, pp, pp_w);                       /* a^-1 * R */
+}
+
 /* ---- the pp64 record step ---------------------------------------------------------
    The transform's inner step is montmul64(start - (q's root mod p^2), inv) for each of
    p's roots. montmul64 distributes over the subtraction, so
@@ -897,8 +951,12 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         curr_q++;
     }
 
+#if PS_TRANS_HENSEL
+    inv = modinv_pp_mont(qq_prod, p, pp, pp_w, montmul64_r(pp, pp_w));
+#else
     inv = modinv64(qq_prod, pp);
     inv = montmul64(inv, montmul64_r(pp, pp_w), pp, pp_w);
+#endif
     qq_prod_offset -= num_entries;
 
     for (i--; i > start_i; i--) {

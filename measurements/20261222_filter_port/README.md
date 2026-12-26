@@ -132,3 +132,60 @@ covering all three transform kernels, one and three lanes, special-q above 2^32,
 `--no-q-bound` past the size formula's bound. The `caps` step gained a cross-engine parity
 check -- the same window under `--packed-filter` must give the same hit set -- which it
 does (`ef7d7676615235c41caa228698940511`). Host suite 11 of 11.
+
+## Cross-architecture verification (2026-12-25): RTX 4070 (`sm_89`) and RTX 3060 (`sm_86`)
+
+Two non-Blackwell rented boxes tested the two boundaries the RTX 5070 (48 MiB L2) cannot
+reach: an **RTX 4070** (`sm_89`, **36 MiB L2**, native Linux, power-capped at 150 W of a
+stock 200 W, i5-14400F -- the same hardware spec benchmarked on 2026-12-12) and an
+**RTX 3060** (`sm_86`, **3 MiB L2**, Ryzen 9 5900X).
+
+### RTX 4070 (`sm_89`, 36 MiB L2): Bloom wins bigger than on the 5070
+
+On a 36 MiB L2 card, C217's 16 MiB `seen[]` plus a 25.3 MB record is 41.3 MiB, just above
+L2 -- the exact boundary test for the 32 MiB L2 gate. Three counterbalanced rounds of
+`wall_ab.sh` on native Linux (all 18 runs matching bench_box's hit hashes and counts):
+
+| window | packed (3 rounds) | Bloom (3 rounds) | paired median packed/Bloom | rounds won |
+|---|---|---|---:|---|
+| C172 | 122.86, 122.98, 122.80 s | **79.52, 79.83, 79.57 s** | **1.544x** | 3 of 3 |
+| C193 | 127.02, 127.21, 127.56 s | **81.56, 81.73, 81.66 s** | **1.559x** | 3 of 3 |
+| C217 | 115.97, 116.14, 115.97 s | **84.50, 84.31, 84.40 s** | **1.375x** | 3 of 3 |
+
+- **36 MiB L2 does not fall off the cliff on C217:** `seen[]` stays hot in L2 while keys
+  stream through, so the 32 MiB L2 gate is validated on Ada.
+- **Bigger gain on Ada than on the 5070** (1.375-1.559x against 1.186-1.322x): lower DRAM
+  bandwidth (504 GB/s GDDR6X vs 672 GB/s GDDR7) makes eliminating packed's random bucket
+  DRAM traffic worth more, and native Linux avoids WSL2's host-sync overhead.
+- **Against the 2026-12-12 baseline on the same 150 W 4070 spec**
+  (`../20261212_bench_box/boxes.txt`: 126.1 / 136.0 / 124.5 s): the packed arm here
+  (122.86 / 127.21 / 115.97 s) isolates the 12-19 record-step and narrow-q short transform
+  at 1.026x / 1.069x / 1.074x, and the shipped Bloom build reaches 79.0 / 81.4 / 84.4 s on
+  `bench_box.sh` (**1.60x / 1.67x / 1.48x** total, 0.76-0.90x of the uncapped 5070 while
+  capped at 150 W).
+- **`make CUDA=89 gate-stage1`:** all 21 steps, **0 failures** (identical goldens, both
+  engines' capacity paths, cross-engine parity, CPU reference, lanes, wide q, nobound).
+
+### Registers across architectures (`cuobjdump -res-usage`)
+
+All 24 `k_trans_pp64` instances compile with `STACK:0 LOCAL:0` (zero spills) on all three
+architectures: `35-64` regs on `sm_89` and `35-66` on `sm_86`, vs `40-80` on `sm_120`.
+
+**One real Ada finding on `k_filter_select`:** it compiles to **REG:48** on `sm_89`
+(against `REG:35` on `sm_120` and `REG:39` on `sm_86`). At 256 threads/block, 48 registers
+silently narrows Ada's cooperative grid from 6 blocks/SM (48 warps, 100%) to **5 blocks/SM**
+(40 warps, 83.3% -- 230 blocks on the 4070 instead of 276). That directly reinforces
+`../20261225_bloom_ilp/`'s recommendation to add `__launch_bounds__(kThreads, 6)` to
+`k_filter_select`: it is not just a guard against future regressions on Blackwell, it
+already matters on Ada today.
+
+### RTX 3060 (`sm_86`, 3 MiB L2): small-L2 fallback verified end to end
+
+First real-hardware test of the 32 MiB L2 gate on an Ampere card that supports cooperative
+launch but has only 3 MiB L2:
+
+- `sh tools/bench_box.sh` automatically fell back to **`packed`**, printed `packed` in its
+  filter column, and matched all three hit hashes (`253.2 / 275.5 / 248.2 s`, 0.23-0.30x of
+  the 5070; 5217, 1869, 197 polynomials).
+- `make CUDA=86 gate-stage1 STEPS="golden reference lanes wide nobound"`: **0 failures**
+  across all 15 steps.

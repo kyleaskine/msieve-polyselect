@@ -1,0 +1,133 @@
+--- /tmp/claude-1000/s/835451334036/scratchpad/ilp/filter_bloom.cu.pristine	2026-12-25 09:36:49.086457925 -0500
++++ src/stage1/filter_bloom.cu	2026-12-25 11:03:16.554782387 -0500
+@@ -36,6 +36,26 @@
+ constexpr uint32 kDupWords = (1u << kDupBits) / 32;
+ constexpr uint32 kThreads = 256;
+ 
++/* Entries a thread keeps in flight in the two full-record scans. The chain per entry is
++   load key (global) -> hash (ALU) -> atomicOr (global), so issuing K loads before any
++   hashing overlaps K load latencies; ncu puts the kernel at 53.8% memory and 23.3%
++   compute, which is latency, not either ceiling. The budget is registers, not ILP: the
++   cooperative grid needs 6 blocks of 256 an SM (48 warps), and with 8-register
++   allocation granularity that is 40 registers a thread. Over it the occupancy query
++   returns 5, the grid narrows from 288 blocks to 240, and 12-19 measured a narrower grid
++   losing more than this can win. K = 1 must compile to what the scalar loops did. */
++#ifndef PS_BLOOM_ILP
++#define PS_BLOOM_ILP 1
++#endif
++/* The two scans separately, because they are not the same shape: mark is load -> hash ->
++   atomicOr, select is load -> hash -> L1 probe -> ballot, and the ballot needs a warp in
++   step so its batch carries tid, survived and h an entry rather than just the key. */
++#ifndef PS_BLOOM_ILP_SEL
++#define PS_BLOOM_ILP_SEL PS_BLOOM_ILP
++#endif
++constexpr uint32 kIlp = PS_BLOOM_ILP;
++constexpr uint32 kIlpSel = PS_BLOOM_ILP_SEL;
++
+ /* A fill stays under the fill-squared cliff: survivors go 2.4% at 2.9M entries, 5.5% at 4M
+    and 58% at 10M. Measured, not derived -- at 3,000,000 C217's 3,160,247-entry records ran
+    at P = 2, which was 1.265x slower than P = 1 over 8 of 8 rounds. */
+@@ -187,7 +207,18 @@
+     uint32 num_records, record_size, slice_bits, chunk_records;
+ };
+ 
+-__global__ void k_filter_select(Args a)
++/* __launch_bounds__(kThreads, 6) makes the cooperative grid's requirement explicit: 6
++   blocks of 256 an SM is 48 warps, which at 8-register granularity is 40 registers a
++   thread. Without it a kernel that creeps over 40 just gets a narrower grid -- the
++   occupancy query returns 5, bloom_filter_blocks() returns 240 instead of 288, and
++   nothing says so. It is not free: at K = 1 registers are 35 either way but the
++   instruction mix differs (1696 against 1704 SASS lines), so it is measured, not assumed. */
++#ifdef PS_BLOOM_LAUNCH_BOUNDS
++#define PS_BLOOM_LB __launch_bounds__(kThreads, 6)
++#else
++#define PS_BLOOM_LB
++#endif
++__global__ void PS_BLOOM_LB k_filter_select(Args a)
+ {
+     cg::grid_group grid = cg::this_grid();
+     const uint32 stride = gridDim.x * blockDim.x;
+@@ -209,13 +240,26 @@
+             grid.sync();
+ 
+             for (uint32 record = r0; record < rend; record++)
+-            for (uint32 i = id; i < a.record_size; i += stride) {
+-                const uint32 tid = record_tid(i, record, a.in.entries, a.in.plane);
+-                const uint64 key = load_key(a.in.keys, a.in.key_bytes, tid);
+-                if (!key) continue;
+-                const uint64 h = filter_hash(key, record);
+-                if (slice_of(h, a.slice_bits) != s) continue;
+-                mark(seen, dup, h);
++            for (uint32 i = id; i < a.record_size; i += kIlp * stride) {
++                /* tid is not carried: only the key is needed past the load, so the batch
++                   costs 2 registers an entry rather than 3 */
++                uint64 key[kIlp];
++                #pragma unroll
++                for (uint32 k = 0; k < kIlp; k++) {
++                    const uint32 ii = i + k * stride;
++                    key[k] = ii < a.record_size
++                        ? load_key(a.in.keys, a.in.key_bytes,
++                                   record_tid(ii, record, a.in.entries, a.in.plane))
++                        : 0ull;
++                }
++                #pragma unroll
++                for (uint32 k = 0; k < kIlp; k++) {
++                    if (!key[k]) continue;
++                    const uint64 h = filter_hash(key[k], record);
++                    if (slice_of(h, a.slice_bits) != s) continue;
++                    /* in program order, so the marks land exactly as the scalar loop's did */
++                    mark(seen, dup, h);
++                }
+             }
+             grid.sync();
+ 
+@@ -225,23 +269,35 @@
+                __ballot_sync; the grid stride is a multiple of 32, so a warp stays in step. */
+             const uint32 rounded = (a.record_size + 31u) & ~31u;
+             for (uint32 record = r0; record < rend; record++)
+-            for (uint32 i = id; i < rounded; i += stride) {
+-                uint32 tid = 0;
+-                bool survived = false;
+-                uint64 hh = 0;
+-                if (i < a.record_size) {
+-                    tid = record_tid(i, record, a.in.entries, a.in.plane);
+-                    const uint64 key = load_key(a.in.keys, a.in.key_bytes, tid);
+-                    if (key) {
+-                        const uint64 h = filter_hash(key, record);
+-                        if (slice_of(h, a.slice_bits) == s) {
+-                            survived = probe(dup, h);
+-                            hh = h;
++            for (uint32 i = id; i < rounded; i += kIlpSel * stride) {
++                uint32 tid[kIlpSel];
++                bool survived[kIlpSel];
++                uint64 hh[kIlpSel];
++                #pragma unroll
++                for (uint32 k = 0; k < kIlpSel; k++) {
++                    const uint32 ii = i + k * stride;
++                    tid[k] = 0; survived[k] = false; hh[k] = 0;
++                    if (ii < a.record_size) {
++                        tid[k] = record_tid(ii, record, a.in.entries, a.in.plane);
++                        const uint64 key = load_key(a.in.keys, a.in.key_bytes, tid[k]);
++                        if (key) {
++                            const uint64 h = filter_hash(key, record);
++                            if (slice_of(h, a.slice_bits) == s) {
++                                survived[k] = probe(dup, h);
++                                hh[k] = h;
++                            }
+                         }
+                     }
+                 }
+-                /* carrying h is what lets pass 2 skip a random gather into root_array */
+-                append(a.buf.tids, a.buf.count, tid, survived, a.buf.surv_h, hh);
++                #pragma unroll
++                for (uint32 k = 0; k < kIlpSel; k++) {
++                    /* rounded and stride are both multiples of 32 and a warp's ii are 32
++                       consecutive values, so every lane of a warp agrees on this test and
++                       reaches each append's __ballot_sync together. */
++                    if (i + k * stride >= rounded) continue;
++                    /* carrying h is what lets pass 2 skip a random gather into root_array */
++                    append(a.buf.tids, a.buf.count, tid[k], survived[k], a.buf.surv_h, hh[k]);
++                }
+             }
+             grid.sync();   /* before the next fill clears the tables */
+         }

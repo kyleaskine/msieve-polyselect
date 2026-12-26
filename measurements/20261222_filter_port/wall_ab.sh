@@ -11,7 +11,7 @@
 # The arm order reverses on alternate rounds, so a drift in machine load over the run
 # cannot favour whichever arm goes first. Wall clock by `date`, because steady_clock runs
 # 3-5% fast under WSL2 (CLAUDE.md). Every run is gated with tests/gpu_free.sh.
-cd /home/kylea/msieve-polyselect || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 rounds=${1:-6}
 windows=${2:-"c172 c193 c217"}
 bin=build/polyselect

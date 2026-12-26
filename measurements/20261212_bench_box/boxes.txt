@@ -108,3 +108,31 @@ work      a_d p width     roots    secs  roots/s        K vs 5070  GPU median   
 c172     2520    3.5M   2486261    59.4    41856 1.46e+11   1.36x  SM 2707, mem 14801 MHz, 249 W, 63 C, 99% ok (5217)
 c193   138600    8.5M   1245275    63.6    19580 1.67e+11   1.38x  SM 2602, mem 14801 MHz, 250 W, 67 C, 99% ok (1869)
 c217   360360   53.4M    181095    64.7     2799 1.49e+11   1.32x  SM 2685, mem 14801 MHz, 250 W, 67 C, 100% ok (197)
+
+## Post-2026-12-22 runs (against the Bloom-default 5070 reference: 62.9 / 62.0 / 75.6 s)
+
+## RTX 3060 (vast.ai C.45277269), 2026-12-25 16:06 UTC, built with make CUDA=86.
+## 3 MiB L2 falls below the 32 MiB Bloom gate, so it cleanly selects packed.
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-25 16:06 UTC
+build 43b00c8cc574, CUDA=86; 0: NVIDIA GeForce RTX 3060, sm_86, 11.6 GiB
+GPU NVIDIA GeForce RTX 3060, driver 610.57.04, 12288 MiB, power limit 170.00 W (default 170.00, max 212.00), clock max SM 2100, memory 7501 MHz, PCIe gen 3 x16
+CPU AMD Ryzen 9 5900X 12-Core Processor, 24 threads, load 0.00 0.08 0.15
+
+work      a_d p width     roots    secs  roots/s        K vs 5070 filter  GPU median                             hits (polys)
+c172     2520    3.5M   2486261   253.2     9819 3.43e+10   0.25x packed  SM 1942, mem 7301 MHz, 152 W, 59 C, 100% ok (5217)
+c193   138600    8.5M   1245275   275.5     4520 3.86e+10   0.23x packed  SM 1935, mem 7301 MHz, 162 W, 62 C, 100% ok (1869)
+c217   360360   53.4M    181095   248.2      730 3.89e+10   0.30x packed  SM 1935, mem 7301 MHz, 153 W, 61 C, 100% ok (197)
+
+## RTX 4070, power-capped at 150 W of 210 W (vast.ai C.67952572), 2026-12-25 16:49 UTC,
+## built with make CUDA=89. 36 MiB L2 passes the 32 MiB Bloom gate; paired wall_ab.sh
+## gave 1.544x / 1.559x / 1.375x over packed (measurements/20261222_filter_port/).
+polyselect stage 1 benchmark (tools/bench_box.sh), 2026-12-25 16:49 UTC
+build fadcc8558ece, CUDA=89; 0: NVIDIA GeForce RTX 4070, sm_89, 11.6 GiB
+GPU NVIDIA GeForce RTX 4070, driver 580.196.07, 12282 MiB, power limit 150.00 W (default 210.00, max 210.00), clock max SM 3105, memory 10001 MHz, PCIe gen 4 x16
+note: the power limit is 71% of the default: the host has capped it, which slows stage 1 if the card reaches it (the power medians below)
+CPU Intel(R) Core(TM) i5-14400F, 16 threads, load 3.06 2.48 1.68
+
+work      a_d p width     roots    secs  roots/s        K vs 5070 filter  GPU median                             hits (polys)
+c172     2520    3.5M   2486261    79.0    31472 1.10e+11   0.80x bloom   SM 2730, mem 9801 MHz, 149 W, 48 C, 100% ok (5217)
+c193   138600    8.5M   1245275    81.4    15298 1.31e+11   0.76x bloom   SM 2587, mem 9801 MHz, 149 W, 52 C, 100% ok (1869)
+c217   360360   53.4M    181095    84.4     2146 1.14e+11   0.90x bloom   SM 2625, mem 9801 MHz, 149 W, 52 C, 100% ok (197)

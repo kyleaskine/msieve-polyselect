@@ -1,0 +1,19 @@
+Transform device ms (k_trans*, nsys/CUPTI), each arm against hensel0.
+hensel0 is modinv64 + a Montgomery conversion; hensel1 is modinv_pp_mont.
+Ratio > 1 means the arm is faster than the baseline.
+
+  c172
+    arm    round  trans ms   base ms trans x    all ms   all x
+    hensel1     1   27770.4   29554.6  1.0642   65173.6  1.0313
+    hensel1     2   28388.7   29428.8  1.0366   66176.1  1.0246
+    hensel1     3   29179.6   29830.4  1.0223   68016.2  0.9994
+    hensel1   med                      1.0366            1.0246   <- 3 paired rounds
+    hensel0 spread   29428.8 to   29830.4 ms (1.36% across rounds)
+
+  c217
+    arm    round  trans ms   base ms trans x    all ms   all x
+    hensel1     1   16815.9   30121.4  1.7913   46891.2  1.2809
+    hensel1     2   16790.1   30118.4  1.7938   46619.8  1.2872
+    hensel1   med                      1.7925            1.2840   <- 2 paired rounds
+    hensel0 spread   30118.4 to   34938.7 ms (16.00% across rounds)
+

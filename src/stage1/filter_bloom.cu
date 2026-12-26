@@ -187,7 +187,34 @@ struct Args {
     uint32 num_records, record_size, slice_bits, chunk_records;
 };
 
-__global__ void k_filter_select(Args a)
+/* The cooperative grid's requirement, stated to the compiler. Without it a kernel that
+   wants more registers just gets a narrower grid: the occupancy query returns fewer blocks,
+   bloom_filter_blocks() hands back that many times the SM count, and nothing reports it.
+   That is not hypothetical off sm_120 -- measured registers, with the attribute and
+   without, and the blocks of 256 threads an SM that follow:
+
+       sm_75    47 (ignored, see below) / 50      sm_86, sm_89   40 / 48   ->  6 / 5
+       sm_80    40 / 50   ->  6 / 5               sm_90          36 / 35   ->  7 / 7
+                                                  sm_120         35 / 35   ->  6 / 6
+
+   So every Ada and Ampere box was running a grid a sixth narrower than it could, and on
+   sm_80 the attribute gains a block too. It never costs one: 8 blocks would need 32
+   registers or fewer, which this kernel does not reach either way. No arch spills for it
+   (STACK:0 LOCAL:0 throughout).
+
+   The minimum is per-arch because it is bounded by the SM's thread capacity, not by
+   anything universal: 1536 threads an SM (Turing 1024, and sm_86/89/120) against 2048 on
+   sm_80 and sm_90. 6 x 256 exceeds Turing's 1024, where ptxas warns "Value of threads per
+   SM ... is out of range" and ignores the attribute, so Turing asks for 4 -- it cannot run
+   this kernel anyway, its L2 being far below the 16 MiB table, but the build should be
+   clean. Measured neutral on sm_120 (measurements/20261225_bloom_ilp/); the register
+   results above, not that timing, are what justify the attribute. */
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#define PS_FILTER_MIN_BLOCKS 4
+#else
+#define PS_FILTER_MIN_BLOCKS 6
+#endif
+__global__ void __launch_bounds__(kThreads, PS_FILTER_MIN_BLOCKS) k_filter_select(Args a)
 {
     cg::grid_group grid = cg::this_grid();
     const uint32 stride = gridDim.x * blockDim.x;
