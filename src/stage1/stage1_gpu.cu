@@ -77,13 +77,13 @@ __global__ void k_trans_pp32_r64(const uint32_t *p_array, uint32_t num_p, const 
    the registers, so this is the instance the hot path wants; the kOnePlane = false one
    runs the tail batches and small jobs. */
 template <bool kWide, bool kOnePlane, unsigned kNR>
-__global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
+__global__ void k_trans_pp64_r64(const uint32_t *p_array, uint32_t num_p, PpInfo pp_info, const uint64_t *start_roots,
                                  uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                  const SpecialQHi *q_hi, uint32_t num_specialq, uint32_t specialq_block,
                                  uint32_t num_entries, uint32_t num_aprog_vals, bool quarter_offset)
 {
     trans_pp64_r64<false, kWide, kOnePlane, kNR>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array, num_p,
-                                                 start_roots, num_roots, nullptr, roots_out, q_batch, q_hi,
+                                                 pp_info, start_roots, num_roots, nullptr, roots_out, q_batch, q_hi,
                                                  num_specialq, specialq_block, num_entries, 0, num_aprog_vals,
                                                  quarter_offset);
 }
@@ -113,16 +113,17 @@ inline auto pp64_kernel(bool wide, bool one_plane, uint32_t num_roots = 0)
    q_hi; the batch shapes a short transform fits are as common there
    (measurements/20261209_stage1_short_transform/, the 1e8 and 1e9 C217 windows). */
 template <unsigned Groups, bool Wide, bool OnePlane, unsigned NR>
-__global__ void k_trans_pp64_short(const uint32_t *p_array, uint32_t num_p, const uint64_t *start_roots,
+__global__ void k_trans_pp64_short(const uint32_t *p_array, uint32_t num_p, PpInfo pp_info,
+                                   const uint64_t *start_roots,
                                    uint32_t num_roots, int64_t *roots_out, const SpecialQ *q_batch,
                                    const SpecialQHi *q_hi, ShortQGroups groups, uint32_t num_specialq,
                                    uint32_t specialq_block, uint32_t num_entries, uint32_t num_aprog_vals,
                                    bool quarter_offset)
 {
     trans_pp64_r64_short<Groups, Wide, OnePlane, NR>(blockIdx.x * blockDim.x + threadIdx.x, blockIdx.y, p_array,
-                                                     num_p, start_roots, num_roots, roots_out, q_batch, q_hi, groups,
-                                                     num_specialq, specialq_block, num_entries, num_aprog_vals,
-                                                     quarter_offset);
+                                                     num_p, pp_info, start_roots, num_roots, roots_out, q_batch, q_hi,
+                                                     groups, num_specialq, specialq_block, num_entries,
+                                                     num_aprog_vals, quarter_offset);
 }
 
 template <bool Wide, bool OnePlane, unsigned NR>
@@ -1058,8 +1059,29 @@ class GpuBackend : public CollisionBackend {
             DevGroup &d = dev_groups_[i];
             d.num_p = (uint32_t)g.p.size();
             d.num_roots = g.num_roots;
+            d.coprime_from = g.coprime_from; /* search.cpp proved it; trans.h's PpInfo */
             d.p.reserve(d.num_p);
             S1_CHECK(cudaMemcpyAsync(d.p.p, g.p.data(), d.num_p * sizeof(uint32_t), cudaMemcpyHostToDevice, stream));
+            /* R^2 mod p^2 per p, so the transforms load it instead of running
+               montmul64_r's 21-35 iteration loop once a tile (trans.h's PS_TRANS_R2).
+               Only the pp64 transforms read it; a pp32 coefficient leaves it unused, and
+               p^2 there is 32-bit, where montmul64's word inverse would not apply. */
+            if (pp_is_64) {
+                d.host_r2.resize(d.num_p);
+                /* `if` because the 25-root group is a few hundred p and the 5-root group
+                   an order under the single-root one, and spawning a team for those costs
+                   more than the loop. The team is left unbounded: this box is often busy
+                   with the user's sievers, but a bound has nothing in scope to come from
+                   and the loop runs once a coefficient, so that trade is unmeasured. */
+#pragma omp parallel for schedule(static) if (d.num_p >= 10000)
+                for (int64_t k = 0; k < (int64_t)d.num_p; k++) {
+                    const uint64_t pp = (uint64_t)g.p[k] * g.p[k];
+                    d.host_r2[k] = montmul64_r(pp, montmul32_w((uint32_t)pp));
+                }
+                d.pp_r2.reserve(d.num_p);
+                S1_CHECK(cudaMemcpyAsync(d.pp_r2.p, d.host_r2.data(), d.num_p * sizeof(uint64_t),
+                                         cudaMemcpyHostToDevice, stream));
+            }
             const size_t nr = g.start_roots.size();
             if (pp_is_64) {
                 d.roots.reserve(nr * 8);
@@ -1146,11 +1168,13 @@ class GpuBackend : public CollisionBackend {
             /* the wide instances only for a batch with high words */
             if (short_kernel)
                 short_kernel<<<grid, block, 0, stream>>>(
-                    g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
+                    g.p.p, g.num_p, PpInfo{g.pp_r2.p, g.coprime_from}, (const uint64_t *)g.roots.p, g.num_roots,
+                    (int64_t *)L.root_array.p + j, L.q.p,
                     qh, short_bounds, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 2)
                 pp64_kernel(wide, one_plane, g.num_roots)<<<grid, block, 0, stream>>>(
-                    g.p.p, g.num_p, (const uint64_t *)g.roots.p, g.num_roots, (int64_t *)L.root_array.p + j, L.q.p,
+                    g.p.p, g.num_p, PpInfo{g.pp_r2.p, g.coprime_from}, (const uint64_t *)g.roots.p, g.num_roots,
+                    (int64_t *)L.root_array.p + j, L.q.p,
                     qh, b.num_specialq, size_y, num_entries_, b.num_aprog_vals, b.quarter_offset);
             else if (variant == 1)
                 (wide ? k_trans_pp32_r64<true> : k_trans_pp32_r64<false>)<<<grid, block, 0, stream>>>(
@@ -1218,9 +1242,14 @@ class GpuBackend : public CollisionBackend {
   private:
     struct DevGroup {
         uint32_t num_p = 0, num_roots = 0;
+        /* 0xffffffff, not 0, for the reason PGroup::coprime_from gives: 0 would mean
+           "skip every gcd", so this mirror must fail safe the same way (search.h). */
+        uint32_t coprime_from = 0xffffffffu;
         DevBuf<uint32_t> p;
+        DevBuf<uint64_t> pp_r2; /* R^2 mod p^2, one per p, in p's order (trans.h's PpInfo) */
         DevBuf<unsigned char> roots;
         std::vector<uint32_t> host32;
+        std::vector<uint64_t> host_r2;
     };
     const int dev_;
     uint32_t warp_size_ = 32, tpb_[2][2] = {{256, 256}, {256, 256}}; /* [pp32 variant][wide] */

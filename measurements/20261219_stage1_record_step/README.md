@@ -49,6 +49,15 @@ beside the working tree's on the same inputs. Build and run:
     sh make_old_headers.sh           # writes trans_old.h, trans_short_old.h from f186ec0
     g++ -O2 -std=c++17 -Wall -Wextra -I../../src -I. trans_ab.cpp -o /tmp/ab && /tmp/ab 400
 
+**This no longer compiles as written, since 2026-12-26.** Transform item 4's step 2 added a
+`PpInfo` argument to `trans_pp64_r64` and `trans_pp64_r64_short`, and this tool's
+`ps::s1::` calls predate it (lines 95, 99, 103, 115, 119, 160, 163, 167); the `oldv::s1::`
+calls are unaffected, using the vendored headers. It is left as it was rather than updated,
+because adding the argument would not restore this measurement: the working-tree side has
+since changed twice more (the 12-25 Hensel lift and 12-26's R2 precomputation), so the tool
+would be comparing f186ec0 against today's code, not against what was measured here. To
+reproduce the result below, check the tree out at the commit this row was written against.
+
 Result:
 
     trans A/B: 108000 configurations, 19602754 slots (11380091 nonzero),

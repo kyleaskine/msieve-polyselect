@@ -41,6 +41,13 @@ struct PGroup {
     uint32_t num_roots = 0;
     std::vector<uint32_t> p;
     std::vector<uint64_t> start_roots;
+    /* the first index of p whose coprimality to every special-q is proven, so the pp64
+       transforms can skip gcd(p, q) from there on; p.size() means none is, which is what
+       a group gets whenever the proof does not apply. See trans.h's PpInfo.
+       The default is deliberately not 0: 0 would mean "skip every gcd", so a group that
+       reached a backend without search.cpp having proved anything would silently drop
+       every check. UINT32_MAX exceeds any index, so an unset group takes the gcd path. */
+    uint32_t coprime_from = 0xffffffffu;
 };
 
 /* one batch of special-q: everything the backend needs. q_hi: the high words of q^2

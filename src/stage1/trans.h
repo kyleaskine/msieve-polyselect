@@ -44,6 +44,29 @@ struct SpecialQHi {
     uint64_t pp_hi, root_hi;
 };
 
+/* What begin_coefficient works out once a coefficient about a progression group's p, for
+   the pp64 transforms to read. A struct rather than loose arguments: `r2` would otherwise
+   be a second `const uint64_t *` beside start_roots, and `coprime_from` a third uint32_t
+   beside num_p and num_roots -- either transposition would compile silently and give
+   wrong answers rather than an error.
+
+   r2: R^2 mod p^2 for each p, in p_array's order.
+
+   coprime_from: the first index whose p is coprime to every special-q of any batch, so
+   the transform can skip gcd(p, q) from there on. Only a large prime qualifies: the p
+   factory builds each p as either a product of small prime powers, every factor in
+   [100, 5000], or a large prime (factory.h), and a composite p shares a factor with any q
+   divisible by one of its own however large p is. The large primes are a contiguous
+   suffix because AprogFactory drains kAlgoEnum before it starts kAlgoPrime; search.cpp
+   checks that holds for the group it is describing rather than assuming it, and sets this
+   to num_p -- disabling the skip entirely -- if it does not, or if p_min is not above the
+   special-q factor base's ceiling. Measured coverage, 2026-12-26: 84-94% of the
+   single-root group, growing with N (measurements/20261226_coprime_split/). */
+struct PpInfo {
+    const uint64_t *r2;
+    uint32_t coprime_from;
+};
+
 /* msieve's found_t, with q 64-bit and the root's high word (40 bytes, msieve's 32) */
 struct Found {
     uint32_t p1, p2; /* p1 of found[0] is the device's hit counter */
@@ -405,6 +428,31 @@ PS_HD uint64_t montmul64_r(uint64_t n, uint32_t w)
 #define PS_TRANS_HENSEL 1
 #endif
 
+/* R2: the pp64 transforms take R^2 mod p^2 per p from begin_coefficient instead of
+   calling montmul64_r, and reduce a 64-bit q^2 with one montmul64 instead of a division.
+   montmul64_r is a loop of 8 + clzll(p^2) iterations -- 21 to 35 over the p ranges stage
+   1 actually runs -- plus three montmul64s, and it runs once per special-q tile per p in
+   trans_pp64_r64 but once per q *group* per p in the short kernel, where a group holds at
+   most three q. So, like the 12-25 Hensel lift, the saving is set by how little the
+   per-p setup is amortized, and is largest on the short path that the biggest jobs run
+   exclusively. The precomputation covers 100% of p, composites included, unlike
+   kAlwaysCoprime (measurements/20261226_coprime_split/). Building with -DPS_TRANS_R2=0
+   restores the division and montmul64_r; the define must reach both CXXFLAGS and
+   NVCCFLAGS, since search.cpp's host reference runs the same code. */
+#ifndef PS_TRANS_R2
+#define PS_TRANS_R2 1
+#endif
+
+/* COPRIME: the pp64 transforms skip gcd(p, q) for the p that search.cpp has proved
+   coprime to every special-q (PpInfo above). The switch is on that proof, in search.cpp,
+   not on the kernels: with -DPS_TRANS_COPRIME=0 every group reports coprime_from =
+   num_p, so both arms of an A/B run identical device code and differ only in the host
+   value, and the measurement is of the skip itself rather than of any codegen it caused.
+   Being host-side, this one needs to reach CXXFLAGS; it does nothing in NVCCFLAGS. */
+#ifndef PS_TRANS_COPRIME
+#define PS_TRANS_COPRIME 1
+#endif
+
 /* (a^-1 mod pp) * R mod pp for pp = p*p, by a Hensel lift from the 32-bit inverse, in
    place of modinv64 followed by a conversion to Montgomery form. Item 4, step 1.
 
@@ -457,6 +505,41 @@ PS_HD uint64_t modinv_pp_mont(uint64_t a, uint32_t p, uint64_t pp, uint32_t pp_w
    root_hi * inv, with no 2^-64 of its own. Every value is the same residue the unscaled
    form produced, so the output is unchanged.
    This is not msieve's arithmetic; the pp32 transforms below still are. */
+
+/* q^2 of special-q i mod p^2, without a division: with r1 = 2^64 mod p^2, derived from
+   the coefficient's precomputed R2, montmul64(pp_lo, r1) is pp_lo * 2^64 * 2^-64, which
+   is pp_lo mod p^2 for any 64-bit pp_lo -- REDC's result is below 2*p^2 whenever the
+   second factor is below p^2, and montmul64's one conditional subtraction removes that.
+   The same property lets s1_q_root_scaled below take an unreduced root_lo. The high word
+   adds pp_hi * 2^64, so it costs one to three additions of r1 for every q below 2^33
+   (q^2 < 2^66), and the doubling ladder above that, exactly as s1_q_root_scaled does
+   with inv. What this replaces, s1_q_pp's `pp_lo % p^2`, is a 64-bit division that
+   nvcc's inline fast path cannot take, since that needs both operands in 32 bits: it
+   compiles to a 54-instruction subroutine call, once per distinct q in the short kernel
+   and twice in trans_pp64_r64 (building the prefix product, then peeling it off). */
+template <bool kWide>
+PS_HD uint64_t s1_q_pp_mont(const SpecialQ &q, const SpecialQHi *qh, uint32_t i, uint64_t pp, uint32_t w,
+                            uint64_t r1)
+{
+    const uint64_t t = montmul64(q.pp_lo, r1, pp, w);
+    if constexpr (kWide) {
+        const uint64_t hi = qh[i].pp_hi;
+        if (hi == 0)
+            return t;
+        if (hi > 3)
+            return s1_mod_wide_hi(t, hi, pp, r1);
+        uint64_t acc = s1_addmod64(t, r1, pp);
+        if (hi >= 2)
+            acc = s1_addmod64(acc, r1, pp);
+        if (hi == 3)
+            acc = s1_addmod64(acc, r1, pp);
+        return acc;
+    } else {
+        (void)qh;
+        (void)i;
+        return t;
+    }
+}
 
 /* montmul64(the root of special-q i mod p^2, inv): s1_q_root's value, scaled. The high
    word is at most 3 for every q below 2^33 (q^2 < 2^66), so it costs one to three
@@ -879,7 +962,7 @@ PS_HD void trans_pp32_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
    kNR = 0 means num_roots is whatever the argument says. **The caller must pass
    num_roots == kNR when kNR is nonzero**: the hoisted loop writes kNR slots. */
 template <bool kValues = true, bool kWide = false, bool kOnePlane = false, unsigned kNR = 0>
-PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p,
+PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_array, uint32_t num_p, PpInfo pp_info,
                           const uint64_t *start_roots, uint32_t num_roots, uint32_t *p_out, int64_t *roots_out,
                           const SpecialQ *q_batch, const SpecialQHi *q_hi, uint32_t num_specialq,
                           uint32_t specialq_block,
@@ -890,13 +973,15 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     uint64_t pp, qq_prod = 0, qscaled, write_val;
     uint32_t specialq_start, specialq_end;
     uint32_t q, qq_prod_offset, curr_offset, q_count;
-    uint32_t i, j, k, m, start_i, gcd;
+    uint32_t i, j, k, m, start_i;
     uint64_t inv, curr_inv;
     uint64_t ss[kNR ? kNR : 1] = {0}; /* the group's scaled starts; ss[0] alone when kNR == 0 */
     uint32_t val = 0; /* (q index << shift) | p, kValues only */
     const SpecialQ *curr_q;
     uint64_t qv; /* the special-q value, as q is reused as an index below */
+#if !PS_TRANS_R2
     uint64_t two64 = ~0ull; /* 2^64 mod p^2, once a wide q needs it (kWide only) */
+#endif
     uint32_t aprog_stride;
 
     if (p_offset_ >= num_p)
@@ -904,6 +989,23 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     p = p_array[p_offset_];
     pp = (uint64_t)p * p;
     pp_w = montmul32_w((uint32_t)pp);
+#if PS_TRANS_R2
+    /* R^2 mod p^2, and from it 2^64 mod p^2: the inversion below needs the first and
+       every q^2 reduction the second, so neither is an added cost */
+    const uint64_t r1 = montmul64(pp_info.r2[p_offset_], 1u, pp, pp_w);
+#endif
+    /* this p is coprime to every special-q, so gcd(p, q) is a known 1 and the s1_gcd_q
+       calls below are skipped (PpInfo). Only those: the zero-product bookkeeping around
+       them stays compiled in and is simply never taken, this being a runtime flag rather
+       than a template parameter. One launch per group was kept deliberately -- splitting
+       each into a composite and a prime launch would about double the launch count, some
+       54,330 to 109,000 on a C217 window, an estimated 0.3 s against the 1.12 s the skip
+       itself turned out to be worth there (measurements/20261226_transform_coprime/).
+       Holding the flag costs no registers: all 24 pp64 instances have the same counts
+       with it as without (measured 2026-12-26). One warp a group straddles the boundary
+       and diverges; the rest take one side of it, consecutive threads holding
+       consecutive p. */
+    const bool coprime = p_offset_ >= pp_info.coprime_from;
     const uint64_t positive_end = quarter_offset ? pp - pp / 4 : pp / 2 + 1;
 
     specialq_start = tile * specialq_block;
@@ -918,9 +1020,12 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     for (i = specialq_start; write_val == 0 && i < specialq_end; i++) {
         if (qv != curr_q->p) {
             qv = curr_q->p;
-            gcd = s1_gcd_q<kWide>(p, qv);
-            if (gcd == 1)
+            if (coprime || s1_gcd_q<kWide>(p, qv) == 1)
+#if PS_TRANS_R2
+                write_val = qq_prod = s1_q_pp_mont<kWide>(*curr_q, q_hi, i, pp, pp_w, r1);
+#else
                 write_val = qq_prod = s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64);
+#endif
         }
         roots_out[qq_prod_offset] = (int64_t)write_val;
         if (write_val == 0 && num_aprog_vals == 1) {
@@ -936,9 +1041,13 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
     for (start_i = i - 1; i < specialq_end; i++) {
         if (qv != curr_q->p) {
             qv = curr_q->p;
-            gcd = s1_gcd_q<kWide>(p, qv);
-            if (gcd == 1)
+            if (coprime || s1_gcd_q<kWide>(p, qv) == 1)
+#if PS_TRANS_R2
+                write_val = qq_prod =
+                    montmul64(qq_prod, s1_q_pp_mont<kWide>(*curr_q, q_hi, i, pp, pp_w, r1), pp, pp_w);
+#else
                 write_val = qq_prod = montmul64(qq_prod, s1_q_pp<kWide>(*curr_q, q_hi, i, pp, two64), pp, pp_w);
+#endif
             else
                 write_val = 0;
         }
@@ -951,11 +1060,27 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
         curr_q++;
     }
 
+#if PS_TRANS_R2
+    /* Read again rather than kept live from the top. This is NOT free, and an earlier
+       comment here wrongly said ptxas folds the two reads together: the loops above store
+       through roots_out, an int64_t * that may legally alias this const uint64_t * (signed
+       and unsigned variants of one type are allowed to alias), so CSE of this load is
+       illegal and it is a real second global load. Equal register counts, which is what
+       that claim rested on, cannot tell a folded load from a reloaded one. Measured
+       2026-12-26 by building both ways: hoisting one named value to the top removes 6 LDG
+       from the translation unit, one per r64 instance, and arm 0 is untouched either way.
+       Left as is so the shipped code is the code the A/B measured, and because C217 runs
+       the short path exclusively; worth taking with the next gate run.
+       trans_short.h has no intervening store, so only there is the pair foldable. */
+    const uint64_t pp_r = pp_info.r2[p_offset_];
+#else
+    const uint64_t pp_r = montmul64_r(pp, pp_w);
+#endif
 #if PS_TRANS_HENSEL
-    inv = modinv_pp_mont(qq_prod, p, pp, pp_w, montmul64_r(pp, pp_w));
+    inv = modinv_pp_mont(qq_prod, p, pp, pp_w, pp_r);
 #else
     inv = modinv64(qq_prod, pp);
-    inv = montmul64(inv, montmul64_r(pp, pp_w), pp, pp_w);
+    inv = montmul64(inv, pp_r, pp, pp_w);
 #endif
     qq_prod_offset -= num_entries;
 
@@ -980,7 +1105,11 @@ PS_HD void trans_pp64_r64(uint32_t p_offset, uint32_t tile, const uint32_t *p_ar
             continue;
         }
         curr_inv = montmul64(curr_qq_prod, inv, pp, pp_w);
+#if PS_TRANS_R2
+        inv = montmul64(inv, s1_q_pp_mont<kWide>(q_batch[q], q_hi, q, pp, pp_w, r1), pp, pp_w);
+#else
         inv = montmul64(inv, s1_q_pp<kWide>(q_batch[q], q_hi, q, pp, two64), pp, pp_w);
+#endif
         /* the group's scaled starts: curr_inv is fixed here, so they are the record loop's */
         s1_hoist_starts<kNR>(ss, start_roots, p_offset_, num_p, num_roots, curr_inv, pp, pp_w);
         do {

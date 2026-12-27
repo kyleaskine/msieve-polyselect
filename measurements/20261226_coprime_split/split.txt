@@ -1,0 +1,12 @@
+split: q_fb_max 200000 p_range 2497440 - 5993856
+split: roots  1 p   204668 composite    32433 ( 15.8%) prime   172235 ( 84.2%) boundary    32433 suffix_min    2497447 composite_after_boundary 0
+split: roots  5 p    16905 composite     5277 ( 31.2%) prime    11628 ( 68.8%) boundary     5277 suffix_min    2497511 composite_after_boundary 0
+split: roots 25 p      306 composite      306 (100.0%) prime        0 (  0.0%) boundary      306 suffix_min          0 composite_after_boundary 0
+split: q_fb_max 200000 p_range 6094400 - 14626560
+split: roots  1 p   441152 composite    44190 ( 10.0%) prime   396962 ( 90.0%) boundary    44190 suffix_min    6094489 composite_after_boundary 0
+split: roots  5 p    32029 composite     5810 ( 18.1%) prime    26219 ( 81.9%) boundary     5810 suffix_min    6095021 composite_after_boundary 0
+split: roots 25 p      185 composite      185 (100.0%) prime        0 (  0.0%) boundary      185 suffix_min          0 composite_after_boundary 0
+split: q_fb_max 200000 p_range 38113520 - 91472448
+split: roots  1 p  2375384 composite   146433 (  6.2%) prime  2228951 ( 93.8%) boundary   146433 suffix_min   38113529 composite_after_boundary 0
+split: roots  5 p   165087 composite    16798 ( 10.2%) prime   148289 ( 89.8%) boundary    16798 suffix_min   38113741 composite_after_boundary 0
+split: roots 25 p      459 composite      459 (100.0%) prime        0 (  0.0%) boundary      459 suffix_min          0 composite_after_boundary 0

@@ -39,6 +39,19 @@ using namespace ps::s1;
 
 namespace {
 
+/* R^2 mod p^2 for each p, the table begin_coefficient precomputes for the pp64
+   transforms (trans.h's PpInfo). The tests build it the same way, so a transform here runs
+   exactly the arithmetic the device runs. */
+std::vector<uint64_t> pp_r2_of(const uint32_t *p, uint32_t num_p)
+{
+    std::vector<uint64_t> r(num_p);
+    for (uint32_t i = 0; i < num_p; i++) {
+        const uint64_t pp = (uint64_t)p[i] * p[i];
+        r[i] = montmul64_r(pp, montmul32_w((uint32_t)pp));
+    }
+    return r;
+}
+
 std::string OUT = ".";
 
 /* the C157 test number of the stage 1 golden (fixtures/stage1/c157_420.json) */
@@ -571,7 +584,9 @@ void check_equal_prefix_transforms()
                              {wide_q, (uint64_t)square, start64 + 2 * step}};
     const SpecialQHi hi[] = {{}, {}, {(uint64_t)(square >> 64), 0}, {(uint64_t)(square >> 64), 0}};
     int64_t roots64[4] = {};
-    trans_pp64_r64<false, true>(0, 0, &p64, 1, &start64, 1, nullptr, roots64, wide, hi, 4, 4, 1, 0, 1);
+    const std::vector<uint64_t> r2_p64 = pp_r2_of(&p64, 1);
+    trans_pp64_r64<false, true>(0, 0, &p64, 1, PpInfo{r2_p64.data(), 1}, &start64, 1, nullptr, roots64, wide, hi, 4, 4, 1,
+                                0, 1);
     CHECK(roots64[0] == 2 && roots64[1] == 0 && roots64[2] == -1 && roots64[3] == -2);
 
     /* Two *distinct* wide special-q with equal stored running-product prefixes, for
@@ -594,7 +609,8 @@ void check_equal_prefix_transforms()
     const SpecialQ two[] = {{qa, (uint64_t)sa, 123456789}, {qb, (uint64_t)sb, 987654321}};
     const SpecialQHi twohi[] = {{(uint64_t)(sa >> 64), 0}, {(uint64_t)(sb >> 64), 0}};
     int64_t out[2] = {};
-    trans_pp64_r64<false, true>(0, 0, &p64, 1, &start64, 1, nullptr, out, two, twohi, 2, 2, 1, 0, 1);
+    trans_pp64_r64<false, true>(0, 0, &p64, 1, PpInfo{r2_p64.data(), 1}, &start64, 1, nullptr, out, two, twohi, 2, 2, 1, 0,
+                                1);
     for (unsigned i = 0; i < 2; i++) {
         const uint64_t square = (uint64_t)(((u128)two[i].p * two[i].p) % pp), root = two[i].root_lo % pp;
         const int64_t reduced = out[i] % (int64_t)pp;
@@ -615,6 +631,7 @@ void check_short_wide_transform(uint32_t num_roots)
     constexpr uint64_t start[] = {7,       25,      123,     1234,    2345,    3456,    4567,   5678,
                                   678901,  789012,  890123,  901234,  1012345, 1123456, 1234567};
     CHECK(num_roots >= 1 && num_p * num_roots <= entries);
+    const std::vector<uint64_t> r2 = pp_r2_of(p, num_p);
     const uint64_t wide_q = (1ull << 32) + (uint64_t)p[0] * p[0];
     uint64_t qs[] = {3, p[0], 65521};
     if constexpr (Wide)
@@ -660,31 +677,33 @@ void check_short_wide_transform(uint32_t num_roots)
                 for (uint32_t tile = 0; tile <= tiles; tile++)
                     for (uint32_t pi = 0; pi < num_p; pi++) {
                         if (tile < tiles) {
-                            trans_pp64_r64<false, Wide>(pi, tile, p, num_p, start, num_roots, nullptr, general.data(),
-                                                       q.data(), hi.data(), records, tile_size, entries, 0, planes,
-                                                       quarter);
+                            trans_pp64_r64<false, Wide>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start, num_roots,
+                                                        nullptr, general.data(), q.data(), hi.data(), records,
+                                                        tile_size, entries, 0, planes, quarter);
                             if (one_plane)
-                                trans_pp64_r64<false, Wide, true>(pi, tile, p, num_p, start, num_roots, nullptr,
-                                                                  flat_general.data(), q.data(), hi.data(), records,
-                                                                  tile_size, entries, 0, planes, quarter);
+                                trans_pp64_r64<false, Wide, true>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start,
+                                                                  num_roots, nullptr, flat_general.data(), q.data(),
+                                                                  hi.data(), records, tile_size, entries, 0, planes,
+                                                                  quarter);
                             if (hoist)
-                                trans_pp64_r64<false, Wide, true, 5>(pi, tile, p, num_p, start, num_roots, nullptr,
-                                                                     hoisted_general.data(), q.data(), hi.data(),
-                                                                     records, tile_size, entries, 0, planes,
-                                                                     quarter);
+                                trans_pp64_r64<false, Wide, true, 5>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start,
+                                                                     num_roots, nullptr, hoisted_general.data(),
+                                                                     q.data(), hi.data(), records, tile_size,
+                                                                     entries, 0, planes, quarter);
                         }
-                        trans_pp64_r64_short<Groups, Wide>(pi, tile, p, num_p, start, num_roots, output.data(),
-                                                          q.data(), hi.data(), groups, records, tile_size, entries,
-                                                          planes, quarter);
+                        trans_pp64_r64_short<Groups, Wide>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start, num_roots,
+                                                           output.data(), q.data(), hi.data(), groups, records,
+                                                           tile_size, entries, planes, quarter);
                         if (one_plane)
-                            trans_pp64_r64_short<Groups, Wide, true>(pi, tile, p, num_p, start, num_roots,
-                                                                     flat.data(), q.data(), hi.data(), groups,
-                                                                     records, tile_size, entries, planes, quarter);
+                            trans_pp64_r64_short<Groups, Wide, true>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start,
+                                                                     num_roots, flat.data(), q.data(), hi.data(),
+                                                                     groups, records, tile_size, entries, planes,
+                                                                     quarter);
                         if (hoist)
-                            trans_pp64_r64_short<Groups, Wide, true, 5>(pi, tile, p, num_p, start, num_roots,
-                                                                        hoisted.data(), q.data(), hi.data(), groups,
-                                                                        records, tile_size, entries, planes,
-                                                                        quarter);
+                            trans_pp64_r64_short<Groups, Wide, true, 5>(pi, tile, p, num_p, PpInfo{r2.data(), num_p}, start,
+                                                                        num_roots, hoisted.data(), q.data(),
+                                                                        hi.data(), groups, records, tile_size,
+                                                                        entries, planes, quarter);
                     }
                 CHECK(output == general);
                 if (one_plane) {
@@ -720,6 +739,119 @@ void check_short_wide_transform(uint32_t num_roots)
         }
 }
 
+/* The gcd skip (trans.h's PpInfo, coprime_from): with every p coprime to every special-q
+   the transform must produce exactly what the gcd path produces, and with a p that shares
+   a factor the two must differ -- otherwise the equality check would pass for the trivial
+   reason that the flag changes nothing.
+
+   The sharing case needs a **composite** p, which is the whole reason coprime_from is
+   restricted to the large-prime suffix. A prime p dividing q is not such a case: there
+   p^2 divides q^2, so the skip computes q^2 mod p^2 == 0 and lands on the same zero the
+   gcd path writes. Only a p with a factor in common with q but not dividing it makes the
+   skip visibly wrong, and every composite p the factory builds has factors in [100, 5000]
+   that a special-q may well carry. Both pp64 transforms, narrow and wide q. */
+void check_coprime_skip()
+{
+    constexpr uint32_t num_p = 3, num_roots = 1, entries = num_p * num_roots;
+    constexpr uint64_t start[] = {7, 25, 123};
+    /* 196611 = 3 * 65537: composite, with a small factor a special-q can carry */
+    const uint32_t p_coprime[] = {65537, 65539, 65543};
+    const uint32_t p_shares[] = {196611, 65539, 65543};
+
+    for (int wide_case = 0; wide_case < 2; wide_case++) {
+        for (int shares = 0; shares < 2; shares++) {
+            const uint32_t *p = shares ? p_shares : p_coprime;
+            const std::vector<uint64_t> r2 = pp_r2_of(p, num_p);
+            std::vector<uint64_t> qv = {3, 7, 1001 /* 7 * 11 * 13 */};
+            if (wide_case)
+                for (uint64_t &v : qv)
+                    v = (1ull << 32) + (v == 3 ? 2 : v); /* 2^32 == 1 mod 3, so +2 keeps 3 | q */
+
+            /* state the precondition rather than trust the arithmetic above */
+            bool any_shared = false, any_divides = false;
+            for (uint32_t i = 0; i < num_p; i++)
+                for (uint64_t v : qv) {
+                    const uint32_t g = (uint32_t)std::gcd((uint64_t)p[i], v);
+                    if (g != 1)
+                        any_shared = true;
+                    if (v % p[i] == 0)
+                        any_divides = true;
+                }
+            CHECK(any_shared == (shares != 0));
+            CHECK(!any_divides); /* see the comment: that case cannot tell the arms apart */
+
+            std::vector<SpecialQ> q;
+            std::vector<SpecialQHi> hi;
+            for (uint64_t v : qv) {
+                const u128 sq = (u128)v * v;
+                q.push_back(SpecialQ{v, (uint64_t)sq, 5});
+                hi.push_back(SpecialQHi{(uint64_t)(sq >> 64), 0});
+            }
+            const uint32_t records = (uint32_t)q.size();
+            const ShortQGroups groups = {{1, 2, 3}};
+            const SpecialQHi *hp = wide_case ? hi.data() : nullptr;
+
+            std::vector<int64_t> gcd_path(records * entries, 0), skip_path(records * entries, 0);
+            std::vector<int64_t> gcd_short(records * entries, 0), skip_short(records * entries, 0);
+            for (uint32_t pi = 0; pi < num_p; pi++)
+                for (int skip = 0; skip < 2; skip++) {
+                    const PpInfo info{r2.data(), skip ? 0u : num_p};
+                    int64_t *gen = skip ? skip_path.data() : gcd_path.data();
+                    int64_t *sh = skip ? skip_short.data() : gcd_short.data();
+                    if (wide_case) {
+                        trans_pp64_r64<false, true, true, 0>(pi, 0, p, num_p, info, start, num_roots, nullptr, gen,
+                                                            q.data(), hp, records, records, entries, 0, 1, false);
+                        trans_pp64_r64_short<3, true, true, 0>(pi, 0, p, num_p, info, start, num_roots, sh, q.data(),
+                                                              hp, groups, records, records, entries, 1, false);
+                    } else {
+                        trans_pp64_r64<false, false, true, 0>(pi, 0, p, num_p, info, start, num_roots, nullptr, gen,
+                                                             q.data(), hp, records, records, entries, 0, 1, false);
+                        trans_pp64_r64_short<3, false, true, 0>(pi, 0, p, num_p, info, start, num_roots, sh, q.data(),
+                                                               hp, groups, records, records, entries, 1, false);
+                    }
+                }
+            /* the two transforms must agree with each other whatever the flag says */
+            CHECK(gcd_path == gcd_short);
+            CHECK(skip_path == skip_short);
+            if (!shares) {
+                CHECK(gcd_path == skip_path);
+            } else {
+                CHECK(gcd_path != skip_path);
+                CHECK(gcd_short != skip_short);
+                /* The boundary itself: coprime_from = 1 leaves the composite p[0] on the
+                   gcd path and lets only the two primes skip, which is the real shape of
+                   a group. It must match the gcd path exactly. An off-by-one the safe way
+                   (`>` for `>=`) is invisible here, since taking the gcd path is always
+                   correct; one the unsafe way lets p[0] skip and shows up as a
+                   difference, which is the direction worth catching. */
+                std::vector<int64_t> edge(records * entries, 0), edge_short(records * entries, 0);
+                for (uint32_t pi = 0; pi < num_p; pi++) {
+                    const PpInfo info{r2.data(), 1};
+                    if (wide_case) {
+                        trans_pp64_r64<false, true, true, 0>(pi, 0, p, num_p, info, start, num_roots, nullptr,
+                                                            edge.data(), q.data(), hp, records, records, entries, 0,
+                                                            1, false);
+                        trans_pp64_r64_short<3, true, true, 0>(pi, 0, p, num_p, info, start, num_roots,
+                                                              edge_short.data(), q.data(), hp, groups, records,
+                                                              records, entries, 1, false);
+                    } else {
+                        trans_pp64_r64<false, false, true, 0>(pi, 0, p, num_p, info, start, num_roots, nullptr,
+                                                             edge.data(), q.data(), hp, records, records, entries, 0,
+                                                             1, false);
+                        trans_pp64_r64_short<3, false, true, 0>(pi, 0, p, num_p, info, start, num_roots,
+                                                               edge_short.data(), q.data(), hp, groups, records,
+                                                               records, entries, 1, false);
+                    }
+                }
+                CHECK(edge == gcd_path);
+                CHECK(edge_short == gcd_short);
+            }
+        }
+    }
+    printf("coprime skip: both pp64 transforms equal the gcd path when every p is coprime, and differ when a "
+           "composite p shares a factor with a special-q, for narrow and wide q\n");
+}
+
 void check_quarter_offset_transforms()
 {
     for (unsigned variant = 0; variant < 3; variant++) {
@@ -737,6 +869,7 @@ void check_quarter_offset_transforms()
             uint32_t narrow[4] = {};
             uint64_t wide[4] = {};
             int64_t wide_modulus[4] = {};
+            const std::vector<uint64_t> r2_one = pp_r2_of(&p, 1);
             if (variant == 0)
                 trans_pp32_r32<false>(0, 0, &p, 1, &start32, 1, nullptr, narrow, batch, nullptr,
                                       4, 4, 1, 0, 1, true);
@@ -744,8 +877,8 @@ void check_quarter_offset_transforms()
                 trans_pp32_r64<false>(0, 0, &p, 1, &start32, 1, nullptr, wide, batch, nullptr,
                                       4, 4, 1, 0, 1, true);
             else
-                trans_pp64_r64<false, true>(0, 0, &p, 1, &start, 1, nullptr, wide_modulus, batch, hi,
-                                            4, 4, 1, 0, 1, true);
+                trans_pp64_r64<false, true>(0, 0, &p, 1, PpInfo{r2_one.data(), 1}, &start, 1, nullptr, wide_modulus,
+                                            batch, hi, 4, 4, 1, 0, 1, true);
             for (unsigned i = 0; i < 4; i++) {
                 const int64_t offset = variant == 0 ? (int32_t)narrow[i] :
                     variant == 1 ? (int64_t)wide[i] : wide_modulus[i];
@@ -818,6 +951,7 @@ void check_wide_transforms()
                 }
             }
             const uint32_t nq = (uint32_t)wide.size(), num_entries = num_roots;
+            const std::vector<uint64_t> r2_one = pp_r2_of(&p, 1);
             std::vector<uint32_t> start32(num_roots);
             std::vector<uint64_t> start64(num_roots);
             for (uint32_t m = 0; m < num_roots; m++)
@@ -856,13 +990,13 @@ void check_wide_transforms()
                                                        qh, nq, block, num_entries, shift, aprog);
                     } else {
                         if (side == 1)
-                            trans_pp64_r64<true, false>(0, tile, &p, 1, start64.data(), num_roots, pv,
-                                                        (int64_t *)o.r64.data(), qb, nullptr, nq, block, num_entries,
-                                                        shift, aprog);
+                            trans_pp64_r64<true, false>(0, tile, &p, 1, PpInfo{r2_one.data(), 1}, start64.data(),
+                                                        num_roots, pv, (int64_t *)o.r64.data(), qb, nullptr, nq,
+                                                        block, num_entries, shift, aprog);
                         else
-                            trans_pp64_r64<true, true>(0, tile, &p, 1, start64.data(), num_roots, pv,
-                                                       (int64_t *)o.r64.data(), qb, qh, nq, block, num_entries, shift,
-                                                       aprog);
+                            trans_pp64_r64<true, true>(0, tile, &p, 1, PpInfo{r2_one.data(), 1}, start64.data(),
+                                                       num_roots, pv, (int64_t *)o.r64.data(), qb, qh, nq, block,
+                                                       num_entries, shift, aprog);
                     }
                 }
                 return o;
@@ -1227,6 +1361,7 @@ int main(int, char **argv)
     printf("short transform: 1-3 q groups, narrow and wide q, 1/2/5 roots a p, 1/2/5 offset planes, the quarter "
            "window, 4 tile sizes, and the one-plane and hoisted-start instances: every slot equal to the general "
            "transform and exact mod p^2\n");
+    check_coprime_skip();
     check_quarter_offset_transforms();
     check_wide_transforms();
     check_ad_sequence();

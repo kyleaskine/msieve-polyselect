@@ -1,0 +1,71 @@
+diff --git a/src/stage1/search.cpp b/src/stage1/search.cpp
+index 6ce6007..a69adf5 100644
+--- a/src/stage1/search.cpp
++++ b/src/stage1/search.cpp
+@@ -378,6 +378,66 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
+         }
+     }) != kSearchDone) {
+     }
++#if PS_SPLIT_PROBE
++    /* TEMPORARY, measurements/20261226_coprime_split: how each p group splits between
++       kAlgoEnum composites (products of prime powers with every factor in [100, 5000])
++       and kAlgoPrime large primes, which are the only p whose coprimality to every
++       special-q can be proven. Also checks that the composites really are a contiguous
++       prefix, since factory.cpp:279 drains kAlgoEnum before it starts kAlgoPrime, and
++       that claim is what makes the split one index per group. */
++    {
++        uint32_t small_primes[700];
++        uint32_t num_small = 0;
++        {
++            bool composite[5001] = {false};
++            for (uint32_t i = 2; i <= 5000; i++) {
++                if (composite[i])
++                    continue;
++                for (uint32_t j = i * i; j <= 5000; j += i)
++                    composite[j] = true;
++                if (i >= 100)
++                    small_primes[num_small++] = i;
++            }
++        }
++        /* a kAlgoEnum p has a prime factor in [100, 5000]; a kAlgoPrime p has none */
++        const auto from_prime_algo = [&](uint32_t v) {
++            for (uint32_t i = 0; i < num_small; i++) {
++                const uint64_t d = small_primes[i];
++                if (d * d > (uint64_t)v)
++                    break;
++                if (v % small_primes[i] == 0)
++                    return false;
++            }
++            return true;
++        };
++        fprintf(stderr, "split: q_fb_max %u p_range %u - %u\n", special_q_fb_max, p_min, p_max);
++        for (const PGroup &g : groups) {
++            const uint32_t n = (uint32_t)g.p.size();
++            if (n == 0)
++                continue;
++            uint32_t boundary = n, composites = 0, primes = 0, late_composites = 0, suffix_min = 0;
++            for (uint32_t k = 0; k < n; k++) {
++                if (from_prime_algo(g.p[k])) {
++                    if (boundary == n) {
++                        boundary = k;
++                        suffix_min = g.p[k];
++                    }
++                    primes++;
++                } else {
++                    composites++;
++                    if (boundary != n)
++                        late_composites++;
++                }
++            }
++            fprintf(stderr,
++                    "split: roots %2u p %8u composite %8u (%5.1f%%) prime %8u (%5.1f%%)"
++                    " boundary %8u suffix_min %10u composite_after_boundary %u\n",
++                    g.num_roots, n, composites, 100.0 * composites / n, primes,
++                    100.0 * primes / n, boundary, suffix_min, late_composites);
++        }
++        fflush(stderr);
++    }
++#endif
+     std::vector<const PGroup *> active;
+     uint32_t num_entries = 0;
+     for (PGroup &g : groups) {

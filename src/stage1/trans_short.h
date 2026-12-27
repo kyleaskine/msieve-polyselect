@@ -44,11 +44,18 @@ PS_HD ShortQRange short_q_range(uint32_t first, uint32_t end, uint32_t tile_firs
 
 template <bool Wide>
 PS_HD uint64_t short_q_factor(ShortQRange range, uint32_t p, uint64_t pp, const SpecialQ *q,
-                              const SpecialQHi *hi, uint64_t &two64)
+                              const SpecialQHi *hi, uint32_t w, uint64_t r1, bool coprime, uint64_t &two64)
 {
-    if (range.first >= range.end || s1_gcd_q<Wide>(p, q[range.first].p) != 1)
+    if (range.first >= range.end || (!coprime && s1_gcd_q<Wide>(p, q[range.first].p) != 1))
         return 0;
+#if PS_TRANS_R2
+    (void)two64;
+    return s1_q_pp_mont<Wide>(q[range.first], hi, range.first, pp, w, r1);
+#else
+    (void)w;
+    (void)r1;
     return s1_q_pp<Wide>(q[range.first], hi, range.first, pp, two64);
+#endif
 }
 
 /* One q group's records. The group's inverse is fixed, so the record step is trans.h's
@@ -93,7 +100,7 @@ PS_HD void short_q_write(ShortQRange range, uint64_t inverse, uint32_t p_index, 
 }
 
 template <unsigned Groups, bool Wide, bool OnePlane = false, unsigned NR = 0>
-PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t *p_list, uint32_t num_p,
+PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t *p_list, uint32_t num_p, PpInfo pp_info,
                                 const uint64_t *starts, uint32_t num_roots, int64_t *out, const SpecialQ *q,
                                 const SpecialQHi *hi, ShortQGroups groups, uint32_t records, uint32_t tile_size,
                                 uint32_t entries, uint32_t planes, bool quarter)
@@ -108,31 +115,62 @@ PS_HD void trans_pp64_r64_short(uint32_t p_index, uint32_t tile, const uint32_t 
     const uint32_t p = p_list[p_index];
     const uint64_t pp = (uint64_t)p * p;
     const uint32_t w = montmul32_w((uint32_t)pp);
+    /* dead under PS_TRANS_R2, where short_q_factor does (void)two64: unlike trans.h's,
+       this declaration stays unguarded because it is passed by reference to three call
+       sites, so guarding it means changing the signature and all of them -- device code,
+       for a local __forceinline__ already removes. Arm 1 has no lazy 2^64 cache. */
     uint64_t two64 = ~0ull;
+#if PS_TRANS_R2
+    /* R^2 mod p^2 for the inversion, and 2^64 mod p^2 for each group's q^2: with at most
+       three groups a tile, this per-p setup is what the kernel spends its time on, which
+       is why loading R2 rather than computing it matters more here than in trans.h.
+       R^2 is read again at the inversion rather than kept in a named local. That was
+       tried to save a register and does not: ptxas common-subexpressions the two reads
+       back into one live value, and the instances' register counts are identical either
+       way (measured 2026-12-26). It is written this way because r1 is the only value the
+       q loops need, not because the second read is free. The +8 registers the Wide
+       instances pay for this change come from r1 itself, which the first group factor
+       needs and so cannot be computed lazily the way arm 0's two64 was. */
+    const uint64_t r1 = montmul64(pp_info.r2[p_index], 1u, pp, w);
+#else
+    const uint64_t r1 = 0;
+#endif
+    /* see PpInfo: from this index on, p is coprime to every special-q by construction */
+    const bool coprime = p_index >= pp_info.coprime_from;
 
     const ShortQRange a = short_q_range(0, groups.end[0], first, end);
     const ShortQRange b = short_q_range(groups.end[0], groups.end[1], first, end);
     const ShortQRange c = short_q_range(groups.end[1], groups.end[2], first, end);
-    const uint64_t qa = short_q_factor<Wide>(a, p, pp, q, hi, two64);
+    const uint64_t qa = short_q_factor<Wide>(a, p, pp, q, hi, w, r1, coprime, two64);
     uint64_t qb = 0, qc = 0, ab = qa, product;
     if constexpr (Groups >= 2) {
-        qb = short_q_factor<Wide>(b, p, pp, q, hi, two64);
+        qb = short_q_factor<Wide>(b, p, pp, q, hi, w, r1, coprime, two64);
         if (qb)
             ab = qa ? montmul64(qa, qb, pp, w) : qb;
     }
     product = ab;
     if constexpr (Groups == 3) {
-        qc = short_q_factor<Wide>(c, p, pp, q, hi, two64);
+        qc = short_q_factor<Wide>(c, p, pp, q, hi, w, r1, coprime, two64);
         if (qc)
             product = ab ? montmul64(ab, qc, pp, w) : qc;
     }
 
     // The prefix of k valid factors is scaled by R^(1-k). Scaling the
     // inverse by R and removing factors backward gives R/q² for each group.
+/* nested, so that arm 0 keeps montmul64_r inside the ternary exactly as it was: hoisting
+   it would make the arm this change is measured against do work it never did */
 #if PS_TRANS_HENSEL
+#if PS_TRANS_R2
+    uint64_t inverse = product ? modinv_pp_mont(product, p, pp, w, pp_info.r2[p_index]) : 0;
+#else
     uint64_t inverse = product ? modinv_pp_mont(product, p, pp, w, montmul64_r(pp, w)) : 0;
+#endif
+#else
+#if PS_TRANS_R2
+    uint64_t inverse = product ? montmul64(modinv64(product, pp), pp_info.r2[p_index], pp, w) : 0;
 #else
     uint64_t inverse = product ? montmul64(modinv64(product, pp), montmul64_r(pp, w), pp, w) : 0;
+#endif
 #endif
     uint64_t inv_c = 0, inv_b = 0;
     if constexpr (Groups == 3) {

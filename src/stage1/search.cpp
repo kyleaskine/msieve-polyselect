@@ -51,6 +51,18 @@ class HostBackend : public CollisionBackend {
         if (!pp_is_64)
             for (size_t i = 0; i < groups.size(); i++)
                 roots32_[i].assign(groups[i]->start_roots.begin(), groups[i]->start_roots.end());
+        /* the same per-p R^2 mod p^2 table the GPU backend builds, so the reference runs
+           the transform exactly as the device does (trans.h's PS_TRANS_R2) */
+        pp_r2_.assign(groups.size(), {});
+        if (pp_is_64)
+            for (size_t i = 0; i < groups.size(); i++) {
+                const std::vector<uint32_t> &ps = groups[i]->p;
+                pp_r2_[i].resize(ps.size());
+                for (size_t k = 0; k < ps.size(); k++) {
+                    const uint64_t pp = (uint64_t)ps[k] * ps[k];
+                    pp_r2_[i][k] = montmul64_r(pp, montmul32_w((uint32_t)pp));
+                }
+            }
     }
 
     unsigned lanes() const override { return lanes_; }
@@ -121,7 +133,11 @@ class HostBackend : public CollisionBackend {
             const uint32_t num_p = (uint32_t)g->p.size();
             for (uint32_t x = 0; x < num_p; x++) {
                 if (pp_is_64_) {
-                    trans_pp64_r64<true, kWide>(x, 0, g->p.data(), num_p, g->start_roots.data(), g->num_roots,
+                    /* coprime_from = num_p on purpose: the reference always takes the gcd
+                       path, so gate-stage1's GPU-against-reference steps compare the
+                       device's skipped gcds with gcds actually computed */
+                    trans_pp64_r64<true, kWide>(x, 0, g->p.data(), num_p, PpInfo{pp_r2_[gi].data(), num_p},
+                                                g->start_roots.data(), g->num_roots,
                                                 p_arr.data() + base, (int64_t *)roots64.data() + base, b.q, b.q_hi,
                                                 b.num_specialq, b.num_specialq, num_entries_, b.shift,
                                                 b.num_aprog_vals, b.quarter_offset);
@@ -144,6 +160,7 @@ class HostBackend : public CollisionBackend {
     const unsigned lanes_;
     std::vector<const PGroup *> groups_;
     std::vector<std::vector<uint32_t>> roots32_; /* per group, this coefficient's */
+    std::vector<std::vector<uint64_t>> pp_r2_;   /* per group, R^2 mod p^2 for each p */
     bool pp_is_64_ = false;
     uint32_t num_entries_ = 0;
 };
@@ -366,17 +383,56 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     groups[1].num_roots = 5;
     groups[2].num_roots = 25;
     p_fb.reset(p_min, p_max, 1, groups[2].num_roots);
+    /* Where each group's large-prime suffix starts, for the pp64 transforms' gcd skip
+       (trans.h's PpInfo). Counted as the group is filled: a p from the small-factor
+       enumeration extends the composite prefix, and `mixed` records a group that got a
+       composite after a large prime, which would make the suffix unsound. The factory
+       drains kAlgoEnum before kAlgoPrime so that should never happen, and it was checked
+       on nine groups across three windows on 2026-12-26, but a future change to the
+       factory's order would otherwise turn into wrong polynomials rather than a failure.
+       What the guard covers is exactly interleaving, and no more. It reads the same
+       on_prime_algo() signal whose correctness is the assumption, so it cannot catch that
+       signal being wrong: were kAlgoEnum ever cleared one p early, the last composite
+       would be counted a prime, composites[] would stop one short, and the suffix would
+       begin on a composite with `mixed` still false. Since on_prime_algo() is monotone in
+       today's factory the guard is also dead code today. Catching a misclassification
+       needs an independent check -- that no p at or past the boundary has a factor in
+       [100, 5000] -- which is a trial division over the suffix and is not done here. */
+    uint32_t composites[3] = {0, 0, 0};
+    bool mixed[3] = {false, false, false}, saw_prime[3] = {false, false, false};
     while (p_fb.next(c, [&](uint64_t p, uint32_t num_roots, const u128 *roots) {
         /* p < 2^32 here (p_max is 32-bit), so its roots mod p^2 fit 64 bits */
-        for (PGroup &g : groups) {
+        for (size_t gi = 0; gi < 3; gi++) {
+            PGroup &g = groups[gi];
             if (g.num_roots != num_roots)
                 continue;
+            if (p_fb.on_prime_algo())
+                saw_prime[gi] = true;
+            else if (saw_prime[gi])
+                mixed[gi] = true;
+            else
+                composites[gi]++;
             g.p.push_back((uint32_t)p);
             for (uint32_t k = 0; k < num_roots; k++)
                 g.start_roots.push_back((uint64_t)roots[k]);
             return;
         }
     }) != kSearchDone) {
+    }
+    /* A large prime p is coprime to every special-q exactly when it cannot divide one:
+       every prime factor of a q is at most special_q_fb_max, and every p of the group is
+       at least p_min, so p_min above that ceiling settles it for the whole suffix. Below
+       it -- small jobs, 18 of the 397 windows in this tree's logs -- the skip is off.
+       What bounds a q's prime factors by special_q_fb_max is q_fb being fb_only, so that
+       premise is read from the factory rather than assumed: were large-prime special-q
+       ever enabled, a q could itself be a prime above the ceiling and equal to one of the
+       suffix's p, and the skip would go from an optimization to a wrong answer. Reading
+       it here means that change turns the skip off instead. */
+    const bool q_factors_below_p = q_fb.fb_only() && (uint64_t)p_min > special_q_fb_max;
+    for (size_t gi = 0; gi < 3; gi++) {
+        PGroup &g = groups[gi];
+        const bool proven = PS_TRANS_COPRIME && !mixed[gi] && q_factors_below_p;
+        g.coprime_from = proven ? composites[gi] : (uint32_t)g.p.size();
     }
     std::vector<const PGroup *> active;
     uint32_t num_entries = 0;

@@ -43,6 +43,19 @@ class AprogFactory {
     uint64_t count(uint64_t p_min, uint64_t p_max, uint32_t num_roots_min, uint32_t num_roots_max);
     /* sieve_fb_next: the next p, its roots handed to callback; kSearchDone at the end */
     uint64_t next(const Coeff &c, const RootCallback &callback);
+    /* whether next() is now producing large primes rather than products of the small
+       list. kAlgoEnum is cleared when the enumeration runs out, before the first large
+       prime is handed to the callback, so a callback may read this to learn which kind
+       the p it was just given is. search.cpp uses it to find where a progression group's
+       large-prime suffix starts, those being the only p provably coprime to every
+       special-q (trans.h's PpInfo). */
+    bool on_prime_algo() const { return !(avail_algos_ & kAlgoEnum); }
+    /* whether this factory was built to emit only products of the small list, no large
+       prime p. search.cpp's coprimality proof rests on the special-q factory being
+       fb_only, since that is what bounds every prime factor of every q by the factory's
+       factor_max; it reads this rather than assume it, so that enabling large-prime
+       special-q turns the gcd skip off instead of making it unsound (trans.h's PpInfo). */
+    bool fb_only() const { return fb_only_; }
     /* Restore a reset smooth-only factory immediately after it emitted p.
        If requested, regenerate p's roots in their original order. Returns false
        if this factory cannot have emitted p. */
