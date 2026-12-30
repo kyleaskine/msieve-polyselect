@@ -26,6 +26,12 @@ struct PipelineSettings {
        best candidate was in the first 16 cells of every pool measured, so 4096 of them
        cost 25.7-27.5 s a family for nothing. */
     long long murphy_rerank = 0;
+    /* Dynamic breadth-to-leader gap cutoff for depth (0 disables it, keeping settings.json
+       unchanged for older runs). When in (0, 1), depth considers up to `depth_seeds`
+       families in deterministic waves of two (independent of --workers 1 vs 2), stopping
+       once the next family's best breadth score falls below (1 - depth_gap) * live_best,
+       where live_best starts at the breadth leader and updates after each wave. */
+    double depth_gap = 0;
     double budget = 3, maxcells = 2e11, depth_maxcells = 6e12;
 };
 

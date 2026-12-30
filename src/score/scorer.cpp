@@ -218,6 +218,8 @@ ScoreResult score_polys(const std::vector<PolyPair> &polys, const ScoreOptions &
     for (size_t i = 0; i < n; i++) {
         res.no_skew += no_skew[i];
         res.nan_rows += std::isnan(E[i]) || std::isnan(S[i]) || (lattice && std::isnan(band[i]));
+        if (!out)
+            continue;
         if (lattice) {
             fprintf(out, "%zu\t%.6e\t%.17g\t%.6e", i, band[i], S[i], E[i]);
             for (double r : rel[i])

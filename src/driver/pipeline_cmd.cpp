@@ -17,7 +17,9 @@
  * rest only say where and how fast things run, and may change between resumes.
  * --murphy-rerank is this project's own: the Murphy phase's cell count in place of
  * --rerank, 0 to follow it (then it is left out of settings.json, so older runs resume
- * unchanged).
+ * unchanged). --depth-gap is likewise optional: when in (0, 1), depth runs in waves of
+ * two and stops once the next candidate's breadth score falls below (1 - G) times the
+ * live best score.
  *
  * Steps, each checkpointed (src/driver/rundir.h), with the reference's files:
  *   select_inputs  the best --extract polynomials by e0 exp_E: pipeline/top_input.ms
@@ -28,8 +30,9 @@
  *   breadth/<s>    root optimization of each seed (--maxcells): breadth/<s>.poly, .pool
  *   score_breadth  the first --score-top polynomials of each search, normalized and
  *                  scored (MurphyE or the lattice band model): scores/breadth.*
- *   depth/<s>      the best search of each of the --depth-seeds best families again at
- *                  --depth-maxcells, then score_depth
+ *   depth/<s>      the best search of each of the --depth-seeds best families (or, with
+ *                  --depth-gap, the surviving prefix of them) again at --depth-maxcells,
+ *                  then score_depth
  *   murphy/<s>     the --murphy-seeds best families' saved pools refined for MurphyE
  *   score_final_standard_proposals, score_final_job_proposals, score_final
  *                  the best --finalists rows plus every murphy row, with the skews
@@ -113,6 +116,7 @@ std::vector<SettingField> setting_fields(Settings &s)
         {"maxcells", SettingField::Real, &s.maxcells},
         {"depth_maxcells", SettingField::Real, &s.depth_maxcells},
         {"depth_seeds", SettingField::Int, &s.depth_seeds},
+        {"depth_gap", SettingField::Real, &s.depth_gap, true},
         {"murphy_seeds", SettingField::Int, &s.murphy_seeds},
         {"rerank", SettingField::Int, &s.rerank},
         {"keep", SettingField::Int, &s.keep},
@@ -132,6 +136,8 @@ Json pipeline_settings_json(Settings s, const std::string &policy)
     j.set("policy", Json::string(policy));
     for (const SettingField &f : setting_fields(s)) {
         if (f.optional && f.kind == SettingField::Int && !*static_cast<long long *>(f.ptr))
+            continue;
+        if (f.optional && f.kind == SettingField::Real && *static_cast<double *>(f.ptr) == 0.0)
             continue;
         if (f.kind == SettingField::Str)
             j.set(f.name, Json::string(*static_cast<std::string *>(f.ptr)));
@@ -180,6 +186,10 @@ std::string check_funnel_settings(const Settings &s, const std::set<std::string>
         return error("--resopt-effort must be in [0,100]", {"resopt_effort"});
     if (s.depth_seeds < 0)
         return error("--depth-seeds must be nonnegative", {"depth_seeds"});
+    if (!std::isfinite(s.depth_gap) || s.depth_gap < 0 || s.depth_gap >= 1)
+        return error("--depth-gap must be finite and in [0,1)", {"depth_gap"});
+    if (s.depth_seeds == 0 && s.depth_gap > 0)
+        return error("--depth-gap requires --depth-seeds > 0", {"depth_gap", "depth_seeds"});
     if (s.murphy_seeds < 1)
         return error("--murphy-seeds must be positive", {"murphy_seeds"});
     if (!std::isfinite(s.budget) || s.budget < .5)
@@ -302,15 +312,18 @@ class Pipeline {
     void resopt();
     std::vector<Seed> make_seeds();
     std::vector<Json> search(const std::vector<Seed> &seeds, const std::string &phase, double cap, bool accurate,
-                             bool save_pool, const std::string &replay_phase);
+                             bool save_pool, const std::string &replay_phase, size_t phase_offset = 0,
+                             size_t phase_total = 0, bool finish_ui = true, bool keep_gpus = false);
     void run_job(const Job &job, ropt::RoptGpu *gpu, const std::atomic<bool> &stop);
     void open_gpus(size_t workers);
+    std::vector<std::string> score_args(bool final, const std::string &params, bool lattice) const;
     std::vector<Json> score(const std::string &name, const std::vector<Json> &rows, bool final,
                             const std::string &params, bool lattice);
+    double score_wave_best(const std::vector<Json> &in_rows, const std::string &params, bool lattice) const;
     std::vector<Seed> leading_searches(const std::vector<Json> &rows, const std::vector<Seed> &seeds,
                                        long long count) const;
     std::vector<Json> validate_finalists(const std::vector<Json> &rows);
-    void export_results(size_t search_count, const std::vector<Json> &validated);
+    void export_results(size_t search_count, const std::vector<Json> &validated, const Json &depth_gate = Json());
 
     RunDir &run_;
     const Settings &S;
@@ -574,7 +587,8 @@ void Pipeline::run_job(const Job &job, ropt::RoptGpu *gpu, const std::atomic<boo
 }
 
 std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::string &phase, double cap,
-                                   bool accurate, bool save_pool, const std::string &replay_phase)
+                                   bool accurate, bool save_pool, const std::string &replay_phase,
+                                   size_t phase_offset, size_t phase_total, bool finish_ui, bool keep_gpus)
 {
     ScoreBounds bounds{};
     if (accurate)
@@ -673,18 +687,20 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
                                                  "Stage 3 Murphy (breadth pools)";
     const char *units = phase == "depth" ? "families" : "searches";
     const char *screen_metric = S.lattice.empty() ? "screen MurphyE" : "screen band score";
+    const size_t total = phase_total ? phase_total : jobs.size();
     auto progress = [&](size_t done_count) {
+        const size_t done = phase_offset + done_count;
         Json extra = Json::object();
-        extra.set("completed", Json::integer((long long)done_count));
-        extra.set("searches", Json::integer((long long)jobs.size()));
+        extra.set("completed", Json::integer((long long)done));
+        extra.set("searches", Json::integer((long long)total));
         run_.status(phase, extra);
         if (ui) {
-            const bool complete = done_count == jobs.size();
+            const bool complete = finish_ui && done == total;
             if (screen_leader_ > 0)
                 ui->update(RunProgress::pipeline, label, complete, "%zu/%zu %s, best %s %.6g",
-                           done_count, jobs.size(), units, screen_metric, screen_leader_);
+                           done, total, units, screen_metric, screen_leader_);
             else
-                ui->update(RunProgress::pipeline, label, complete, "%zu/%zu %s", done_count, jobs.size(), units);
+                ui->update(RunProgress::pipeline, label, complete, "%zu/%zu %s", done, total, units);
         }
     };
     progress(completed);
@@ -712,8 +728,8 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
                     std::lock_guard<std::mutex> lock(m);
                     ++finished;
                     if (!messages_are_tty || !ui || !ui->interactive())
-                        run_.say("%s done (%zu/%zu, %.1f s)\n", pending[k]->name.c_str(), finished, jobs.size(),
-                                 wall_seconds_since(start));
+                        run_.say("%s done (%zu/%zu, %.1f s)\n", pending[k]->name.c_str(), phase_offset + finished,
+                                 total, wall_seconds_since(start));
                     progress(finished);
                 } catch (const ropt::RoptCancelled &) {
                     return; /* the failure that set stop is already recorded */
@@ -731,12 +747,14 @@ std::vector<Json> Pipeline::search(const std::vector<Seed> &seeds, const std::st
             threads.emplace_back(work, w);
         for (std::thread &t : threads)
             t.join();
-        /* the sessions' buffers aren't held through the CPU-only steps that follow */
-        gpus_.clear();
+        /* the sessions' buffers aren't held through the CPU-only steps that follow, unless
+           a multi-wave caller keeps them open across waves */
+        if (!keep_gpus)
+            gpus_.clear();
         if (error)
             std::rethrow_exception(error);
     }
-    if (ui)
+    if (ui && finish_ui)
         ui->finish(RunProgress::pipeline);
     std::vector<Json> rows;
     for (const Seed &seed : seeds) {
@@ -774,13 +792,8 @@ double scored_skew(const std::string &token, const Json *declared)
     throw RunError("fixed-configuration scorer changed the declared skew");
 }
 
-std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Json> &in_rows, bool final,
-                                  const std::string &params, bool lattice)
+std::vector<std::string> Pipeline::score_args(bool final, const std::string &params, bool lattice) const
 {
-    std::vector<Json> rows;
-    for (const Json &r : in_rows)
-        rows.push_back(normalize_row(r));
-    const std::string base = "scores/" + name;
     ScoreBounds b;
     const bool has_bounds = score_bounds(params, b);
     std::vector<std::string> args = {"score", "-t", str(X.score_threads), "-K", final ? "16000" : "4000",
@@ -792,6 +805,17 @@ std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Jso
                                  final ? "4096" : "2048", "-latseed", final ? "2" : "0"});
     if (final)
         args.push_back("-useskew");
+    return args;
+}
+
+std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Json> &in_rows, bool final,
+                                  const std::string &params, bool lattice)
+{
+    std::vector<Json> rows;
+    for (const Json &r : in_rows)
+        rows.push_back(normalize_row(r));
+    const std::string base = "scores/" + name;
+    std::vector<std::string> args = score_args(final, params, lattice);
     Json sig = Json::object();
     {
         Json all = Json::array();
@@ -939,6 +963,35 @@ std::vector<Json> Pipeline::score(const std::string &name, const std::vector<Jso
     return scored;
 }
 
+double Pipeline::score_wave_best(const std::vector<Json> &in_rows, const std::string &params, bool lattice) const
+{
+    if (in_rows.empty())
+        return 0;
+    std::vector<std::string> args = score_args(false, params, lattice);
+    ScoreOptions o;
+    const char *unused = nullptr;
+    std::string err;
+    std::vector<char *> argv = c_argv(args);
+    if (!parse_score_args((int)args.size(), argv.data(), o, unused, err))
+        throw std::logic_error("depth wave score: " + err);
+    double leading = 0;
+    o.progress = [&](size_t, double best) { leading = best; };
+    std::vector<PolyPair> polys;
+    polys.reserve(in_rows.size());
+    for (const Json &r : in_rows)
+        polys.push_back(poly_pair(normalize_row(r).at("poly")));
+    const ScoreResult res = score_polys(polys, o, nullptr);
+    if (!res.errors.empty())
+        throw RunError("depth wave score: " + std::to_string(res.errors.size()) + " polynomials failed, " +
+                       "the first: " + res.errors[0]);
+    if (leading <= 0 || !std::isfinite(leading))
+        return 0;
+    /* Match score_polys's %.6e TSV rounding so live_best equals score("depth") bit for bit. */
+    char buf[64];
+    snprintf(buf, sizeof buf, "%.6e", leading);
+    return strtod(buf, nullptr);
+}
+
 std::vector<Seed> Pipeline::leading_searches(const std::vector<Json> &rows, const std::vector<Seed> &seeds,
                                              long long count) const
 {
@@ -1036,13 +1089,15 @@ std::string export_poly_text(const Json &poly)
     return rest.substr(0, n_end + 1) + skew + rest.substr(n_end + 1);
 }
 
-void Pipeline::export_results(size_t search_count, const std::vector<Json> &validated)
+void Pipeline::export_results(size_t search_count, const std::vector<Json> &validated, const Json &depth_gate)
 {
     const std::vector<std::string> outputs = {"results/best.poly", "results/finalists.poly", "results/summary.json",
                                               "results/report.txt"};
     Json sig = Json::object();
     sig.set("finals", Json::string(sha256_file(run_.path("scores/final.json"))));
     sig.set("settings", Json::string(sha256_file(run_.path("settings.json"))));
+    if (!depth_gate.is_null())
+        sig.set("depth_gate", depth_gate);
     if (!run_.done("export", sig, outputs)) {
         run_.make_dirs("results");
         if (validated.empty())
@@ -1094,6 +1149,8 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
         /* the reference listed searches whose MurphyE stage exited 3; this program has
            no such status (src/ropt/ropt.h), so the list is always empty */
         summary.set("partial_murphy_searches", Json::array());
+        if (!depth_gate.is_null())
+            summary.set("depth_gate", depth_gate);
         summary.set("note", Json::string("Model ranking; no test sieving performed."));
         run_.write_partial(outputs[2], summary.dump() + "\n");
         const std::string report =
@@ -1130,11 +1187,102 @@ void Pipeline::run()
     const std::vector<Seed> seeds = make_seeds();
     std::vector<Json> rows = search(seeds, "breadth", S.maxcells, false, true, "");
     std::vector<Json> ranked = score("breadth", rows, false, S.params, !S.lattice.empty());
-    const std::vector<Seed> deeper = leading_searches(ranked, seeds, S.depth_seeds);
-    if (!deeper.empty()) {
-        rows = search(deeper, "depth", S.depth_maxcells, false, true, "");
-        for (Json &r : score("depth", rows, false, S.params, !S.lattice.empty()))
-            ranked.push_back(std::move(r));
+    std::vector<Seed> deeper;
+    Json depth_gate;
+    if (S.depth_seeds > 0 && S.depth_gap > 0) {
+        /* Dynamic gap-gated depth in deterministic waves of two (independent of --workers):
+           collect up to depth_seeds unique families ordered by breadth score, run each wave
+           of up to two surviving families (keeping GPU sessions open across waves), update
+           live_best from that wave's score, and stop as soon as the next family's breadth
+           score is below (1 - depth_gap) * live_best. */
+        std::map<std::string, const Seed *> lookup;
+        for (const Seed &s : seeds)
+            lookup[s.search] = &s;
+        std::vector<std::pair<Seed, double>> candidates;
+        std::set<long long> seen;
+        for (const Json &row : sorted_by_score(ranked)) {
+            if (!seen.insert(row.at("parent").as_int()).second)
+                continue;
+            candidates.push_back({*lookup.at(row.at("search").as_string()), row.at("score").as_double()});
+            if ((long long)candidates.size() == S.depth_seeds)
+                break;
+        }
+        double live_best = candidates.empty() ? 0.0 : candidates.front().second;
+        /* Fixed initial denominator so progress percentages never jump backwards mid-phase. */
+        const double init_cutoff = (1.0 - S.depth_gap) * live_best;
+        size_t init_eligible = 0;
+        for (const auto &c : candidates) {
+            if (std::isfinite(c.second) && c.second >= init_cutoff)
+                init_eligible++;
+            else
+                break;
+        }
+        constexpr size_t kDepthWave = 2;
+        std::vector<Json> depth_rows;
+        size_t pos = 0;
+        while (pos < candidates.size()) {
+            const double cutoff = (1.0 - S.depth_gap) * live_best;
+            if (!std::isfinite(candidates[pos].second) || candidates[pos].second < cutoff)
+                break;
+            std::vector<Seed> wave;
+            while (pos < candidates.size() && wave.size() < kDepthWave &&
+                   (wave.empty() || (std::isfinite(candidates[pos].second) && candidates[pos].second >= cutoff))) {
+                wave.push_back(candidates[pos].first);
+                pos++;
+            }
+            std::vector<Json> wave_rows = search(wave, "depth", S.depth_maxcells, false, true, "", deeper.size(),
+                                                 init_eligible, false, true);
+            for (const Seed &s : wave)
+                deeper.push_back(s);
+            for (Json &r : wave_rows)
+                depth_rows.push_back(r);
+            const double wave_best = score_wave_best(wave_rows, S.params, !S.lattice.empty());
+            if (wave_best > live_best) {
+                live_best = wave_best;
+                screen_leader_ = std::max(screen_leader_, live_best);
+            }
+        }
+        gpus_.clear();
+        const double final_cutoff = (1.0 - S.depth_gap) * live_best;
+        const size_t skipped = candidates.size() - deeper.size();
+        run_.say("depth: ran %zu of %zu candidates (%zu skipped, cutoff %.6g = %.1f%% of live best %.6g)\n",
+                 deeper.size(), candidates.size(), skipped, final_cutoff, 100.0 * (1.0 - S.depth_gap), live_best);
+        depth_gate = Json::object();
+        depth_gate.set("gap", Json::number(S.depth_gap));
+        depth_gate.set("candidates", Json::integer((long long)candidates.size()));
+        depth_gate.set("ran", Json::integer((long long)deeper.size()));
+        depth_gate.set("skipped", Json::integer((long long)skipped));
+        depth_gate.set("cutoff", Json::number(final_cutoff));
+        depth_gate.set("live_best", Json::number(live_best));
+        if (!deeper.empty()) {
+            Json extra = Json::object();
+            extra.set("completed", Json::integer((long long)deeper.size()));
+            extra.set("searches", Json::integer((long long)deeper.size()));
+            extra.set("candidates", Json::integer((long long)candidates.size()));
+            extra.set("skipped", Json::integer((long long)skipped));
+            run_.status("depth", extra);
+            if (RunProgress *ui = run_.progress()) {
+                const char *metric = S.lattice.empty() ? "screen MurphyE" : "screen band score";
+                if (screen_leader_ > 0)
+                    ui->update(RunProgress::pipeline, "Stage 3 depth", true, "%zu/%zu families, best %s %.6g",
+                               deeper.size(), deeper.size(), metric, screen_leader_);
+                else
+                    ui->update(RunProgress::pipeline, "Stage 3 depth", true, "%zu/%zu families", deeper.size(),
+                               deeper.size());
+                ui->finish(RunProgress::pipeline);
+            }
+        }
+        if (!depth_rows.empty()) {
+            for (Json &r : score("depth", depth_rows, false, S.params, !S.lattice.empty()))
+                ranked.push_back(std::move(r));
+        }
+    } else {
+        deeper = leading_searches(ranked, seeds, S.depth_seeds);
+        if (!deeper.empty()) {
+            for (Json &r : score("depth", search(deeper, "depth", S.depth_maxcells, false, true, ""), false, S.params,
+                                 !S.lattice.empty()))
+                ranked.push_back(std::move(r));
+        }
     }
     std::vector<Json> finalists = unique_rows(sorted_by_score(ranked));
     if ((long long)finalists.size() > S.finalists)
@@ -1154,7 +1302,7 @@ void Pipeline::run()
                               from_depth ? "depth" : "breadth"))
             finalists.push_back(std::move(r));
     }
-    export_results(seeds.size(), validate_finalists(finalists));
+    export_results(seeds.size(), validate_finalists(finalists), depth_gate);
 }
 
 void usage(FILE *f)
@@ -1166,7 +1314,7 @@ void usage(FILE *f)
 
 const char *const kPipelineUsage =
     "  [--lattice LOGI,J --qband QMIN,QMAX,NQ] [--extract N] [--resopt-effort E] [--seeds N] [--budget B]\n"
-    "  [--maxcells C] [--depth-maxcells C] [--depth-seeds N] [--murphy-seeds N] [--rerank N]\n"
+    "  [--maxcells C] [--depth-maxcells C] [--depth-seeds N] [--depth-gap G] [--murphy-seeds N] [--rerank N]\n"
     "  [--murphy-rerank N] [--keep N] [--score-top N] [--finalists N] [--maxlines N] [--umax U]\n"
     "  [--workers 1|2] [--ropt-threads N] [--sopt-threads N] [--score-threads N] [--dev N] [--launch L]\n"
     "  [--slice S] [--cpu] [--murphy-check] [--allow-other-build]\n";
@@ -1255,6 +1403,11 @@ void inherit_pipeline_settings(const Json &saved, Settings &s, const std::set<st
     for (const SettingField &f : setting_fields(s)) {
         if (given.count(f.name) || (f.optional && !saved.has(f.name)) ||
             (numeric_defaults && (f.kind == SettingField::Str || !saved.has(f.name))))
+            continue;
+        /* CLI --depth-seeds 0 suppresses inheriting depth_gap from both a search tier
+           (where depth is cleanly disabled) and a saved run (so resume reports
+           "settings differ" with exit 1 instead of an unrelated --depth-gap error) */
+        if (strcmp(f.name, "depth_gap") == 0 && s.depth_seeds == 0 && given.count("depth_seeds"))
             continue;
         const Json &v = saved.at(f.name);
         if (f.kind == SettingField::Str)

@@ -68,8 +68,8 @@ struct ScoreResult {
     std::vector<std::string> errors;
 };
 
-/* Score every polynomial and print one line each, in input order, exactly as
- * cado_murphy does:
+/* Score every polynomial and, when out is non-null, print one line each in input order,
+ * exactly as cado_murphy does:
  *   index  MurphyE  skew  0  Y0  c0                 (default)
  *   index  band  skew  MurphyE  rel(q_1) ...        (lattice)
  * If any polynomial fails (for instance not square-free), nothing is printed and the

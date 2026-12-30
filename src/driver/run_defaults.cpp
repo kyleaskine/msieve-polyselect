@@ -219,20 +219,32 @@ void print_number_settings(FILE *out, const std::string &dir, const Json &settin
     fprintf(out, "Stage 1: a_d %s, q %s..%s (%s)%s, %s\n",
             coeffs.c_str(), q.at("qmin").number_text().c_str(), top.c_str(),
             absolute ? "absolute" : "also bounded per coefficient", prog.c_str(), stop.c_str());
-    /* the Murphy phase's cell count only when it has one of its own (murphy_rerank) */
+    /* the Murphy phase's cell count only when it has one of its own (murphy_rerank),
+       and the depth gap cutoff only when depth is enabled with one (depth_gap) */
+    std::string depth_desc;
+    const long long depth_seeds = pipeline.at("depth_seeds").as_int();
+    if (depth_seeds > 0) {
+        if (const Json *g = pipeline.find("depth_gap")) {
+            char buf[64];
+            snprintf(buf, sizeof buf, "up to %lld depth families (gap %.4g%%)", depth_seeds, g->as_double() * 100.0);
+            depth_desc = buf;
+        }
+    }
+    if (depth_desc.empty())
+        depth_desc = std::to_string(depth_seeds) + " depth families";
     std::string cells;
     if (const Json *n = pipeline.find("murphy_rerank"))
         cells = " of " + n->number_text() + " cells";
-    fprintf(out, "Funnel: %lld effort-%lld inputs, %lld parents, %lld depth families, %lld Murphy families%s\n",
+    fprintf(out, "Funnel: %lld effort-%lld inputs, %lld parents, %s, %lld Murphy families%s\n",
             pipeline.at("extract").as_int(), pipeline.at("resopt_effort").as_int(), pipeline.at("seeds").as_int(),
-            pipeline.at("depth_seeds").as_int(), pipeline.at("murphy_seeds").as_int(), cells.c_str());
+            depth_desc.c_str(), pipeline.at("murphy_seeds").as_int(), cells.c_str());
     fprintf(out, "Sieve scoring: --params %s", pipeline.at("params").as_string().c_str());
     if (!pipeline.at("lattice").as_string().empty())
         fprintf(out, "  --lattice %s  --qband %s",
                 pipeline.at("lattice").as_string().c_str(), pipeline.at("qband").as_string().c_str());
     fputc('\n', out);
     if (const Json *ref = settings.find("reference"))
-        fprintf(out, "Measured reference: %s\n", ref->as_string().c_str());
+        fprintf(out, "Reference: %s\n", ref->as_string().c_str());
 }
 
 } // namespace ps

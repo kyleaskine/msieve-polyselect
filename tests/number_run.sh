@@ -99,6 +99,31 @@ sed 's/"extract":6/"murphy_rerank":256, "extract":6/' defaults.json > murphy-cel
 grep -q 'Murphy families of 256 cells' preview
 preview "$n"
 grep -q 'depth families, 1 Murphy families$' preview
+# --depth-gap: validation, defaults tier, preview formatting, and resume checks.
+refused 2 'polyselect: --depth-gap must be finite and in [0,1)' "$n" --defaults defaults.json --depth-gap -0.1
+refused 2 'polyselect: --depth-gap must be finite and in [0,1)' "$n" --defaults defaults.json --depth-gap 1
+refused 2 'polyselect: --depth-gap must be finite and in [0,1)' "$n" --defaults defaults.json --depth-gap nan
+refused 2 'polyselect: --depth-gap requires --depth-seeds > 0' "$n" --defaults defaults.json --depth-seeds 0 --depth-gap 0.11
+sed 's/"depth_seeds":2/"depth_seeds":2,"depth_gap":1.0/' defaults.json > bad-dgap.json
+refused 1 'bad-dgap.json (search tier through C220): --depth-gap must be finite and in [0,1)' "$n" --defaults bad-dgap.json
+sed 's/"depth_seeds":2/"depth_seeds":0,"depth_gap":0.11/' defaults.json > bad-dgap-zero.json
+refused 1 'bad-dgap-zero.json (search tier through C220): --depth-gap requires --depth-seeds > 0' "$n" --defaults bad-dgap-zero.json
+sed 's/"depth_seeds":2/"depth_seeds":2,"depth_gap":0.11/' defaults.json > dgap-defaults.json
+"$bin" "$n" --cpu --show-settings --defaults dgap-defaults.json > preview
+grep -q 'up to 2 depth families (gap 11%), 1 Murphy families$' preview
+"$bin" "$n" --cpu --show-settings --defaults dgap-defaults.json --depth-seeds 0 > preview
+grep -q '0 depth families, 1 Murphy families$' preview
+# Validate every tier in the real production polyselect-defaults.json via --show-settings,
+# and verify C157 keeps coeff_mult 420.
+for d in 135 157 160 170 180 195 205 215; do
+    nd=$(printf '1%0*d7' "$((d - 2))" 0)
+    "$bin" "$nd" --cpu --show-settings > preview
+    grep -q "C$d  run directory" preview
+    if [ "$d" -eq 157 ]; then
+        grep -q 'multiplier 420,' preview
+    fi
+done
+test ! -e runs
 sed 's/"depth_maxcells":3e7/"depth_maxcells":1e7/' defaults.json > bad-depth.json
 refused 1 'bad-depth.json (search tier through C220): --depth-maxcells must exceed --maxcells' "$n" --defaults bad-depth.json
 refused 1 'polyselect: missing.json: ' "$n" --defaults missing.json
@@ -164,7 +189,7 @@ grep -q 'q 1..5000 (absolute)' preview
 refused 1 'give --no-q-bound with --qmax' "$n" --run-dir old-absolute --qmax 5000
 
 cpu_run() {
-    "$bin" "$@" --cpu --workers 2 --sopt-threads 4 --score-threads 4
+    "$bin" "$@" --cpu --workers "${WORKERS:-2}" --sopt-threads 4 --score-threads 4
 }
 small_run() {
     cpu_run "$@" --max-coeff 400 --aprog 1 --resopt-effort 5 --budget 0.5 --maxlines 100 \
@@ -181,6 +206,10 @@ if grep -q murphy_rerank murphy-only/settings.json; then
     echo "number_run: settings.json gained murphy_rerank without --murphy-rerank" >&2
     exit 1
 fi
+if grep -q depth_gap murphy-only/settings.json; then
+    echo "number_run: settings.json gained depth_gap without --depth-gap" >&2
+    exit 1
+fi
 # With it, the Murphy phase refines its own cells and the other phases keep --rerank.
 small_run "$n" --run-dir murphy-cells --defaults defaults.json --murphy-rerank 6 > cells.poly 2> cells.log
 test -s cells.poly
@@ -189,6 +218,44 @@ grep -A1 '"-rerank"' murphy-cells/checkpoints/murphy/*.json | grep -q '"6"'
 grep -A1 '"-rerank"' murphy-cells/checkpoints/breadth/*.json | grep -q '"8"'
 grep -A1 '"-rerank"' murphy-cells/checkpoints/depth/*.json | grep -q '"8"'
 refused 1 'settings differ from this run' "$n" --run-dir murphy-cells --defaults defaults.json --murphy-rerank 7
+# --depth-gap: tiny gap (1e-9) prunes strictly weaker candidates, records depth_gap in
+# settings.json and depth_gate in summary.json, refuses mismatch on resume (including
+# --depth-seeds 0 with exit 1), and produces byte-identical output for --workers 1 and 2.
+small_run "$n" --run-dir dgap-w2 --defaults defaults.json --seeds 3 --depth-seeds 3 --depth-gap 1e-9 \
+    > dgap-w2.poly 2> dgap-w2.log
+test -s dgap-w2.poly
+grep -q '"depth_gap": 1e-09' dgap-w2/settings.json
+grep -q '"depth_gate":' dgap-w2/results/summary.json
+grep -q '"skipped": 2' dgap-w2/results/summary.json
+grep -q 'depth: ran 1 of 3 candidates (2 skipped, cutoff ' dgap-w2.log
+set -- dgap-w2/checkpoints/depth/*.json
+test "$#" -eq 1
+test -f "$1"
+if grep -q '"depth_gate":' murphy-only/results/summary.json; then
+    echo "number_run: ungated run summary.json unexpectedly gained depth_gate" >&2
+    exit 1
+fi
+refused 1 'settings differ from this run' "$n" --run-dir dgap-w2 --defaults defaults.json --depth-gap 0.1
+refused 1 'settings differ from this run' "$n" --run-dir dgap-w2 --defaults defaults.json --depth-seeds 0
+# Resume completed dgap run cleanly (reuses depth checkpoint and score_depth).
+small_run "$n" --run-dir dgap-w2 --defaults defaults.json --seeds 3 --depth-seeds 3 --depth-gap 1e-9 \
+    > dgap-w2-resume.poly 2> dgap-w2-resume.log
+cmp dgap-w2.poly dgap-w2-resume.poly
+# Wide gap (0.99) runs multi-wave depth (wave 0 = 2 seeds, wave 1 = 1 seed) identically
+# across --workers 1 and --workers 2, reporting unified 1/3..3/3 phase counters and logging
+# the gate decision even when 0 candidates are skipped.
+small_run "$n" --run-dir dgap-wave-w2 --defaults defaults.json --seeds 3 --depth-seeds 3 --depth-gap 0.99 \
+    > dgap-wave-w2.poly 2> dgap-wave-w2.log
+set -- dgap-wave-w2/checkpoints/depth/*.json
+test "$#" -eq 3
+grep -q 'done (3/3,' dgap-wave-w2.log
+grep -q 'Stage 3 depth: 3/3 families,' dgap-wave-w2.log
+grep -q 'depth: ran 3 of 3 candidates (0 skipped, cutoff ' dgap-wave-w2.log
+grep -q '"skipped": 0' dgap-wave-w2/results/summary.json
+WORKERS=1 small_run "$n" --run-dir dgap-wave-w1 --defaults defaults.json \
+    --seeds 3 --depth-seeds 3 --depth-gap 0.99 > dgap-wave-w1.poly 2> dgap-wave-w1.log
+cmp dgap-wave-w2.poly dgap-wave-w1.poly
+cmp dgap-wave-w2/scores/depth.json dgap-wave-w1/scores/depth.json
 # Kill after the pipeline settings commit, before stage1/settings.json exists.
 if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint small_run "000$n" --defaults defaults.json \
     > first.out 2> first.log; then
