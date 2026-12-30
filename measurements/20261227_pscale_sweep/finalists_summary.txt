@@ -1,0 +1,12 @@
+=== C170 (45.6 s eq Stage 1) ===
+  m64_s2.4 | seeds=33 | final_best=195.097M (MurphyE 3.475e-08) | breadth top1=193.983M top5=175.771M top10=164.501M med32=140.493M top10_MurphyE=2.925e-08
+  m64_s6.0 | seeds=34 | final_best=182.691M (MurphyE 3.131e-08) | breadth top1=181.398M top5=171.256M top10=164.312M med32=144.550M top10_MurphyE=2.914e-08
+  m48_s6.0 | seeds=33 | final_best=195.097M (MurphyE 3.475e-08) | breadth top1=193.983M top5=180.685M top10=169.701M med32=148.273M top10_MurphyE=3.001e-08
+  m32_s6.0 | seeds=32 | final_best=188.497M (MurphyE 3.189e-08) | breadth top1=183.581M top5=168.573M top10=161.588M med32=146.500M top10_MurphyE=2.850e-08
+
+=== C208 (162.4 s eq Stage 1) ===
+  m64_s2.4 | seeds=32 | final_best=1.148B (MurphyE 2.699e-09) | breadth top1=1.137B top5=1.075B top10=1.029B med32=0.899B top10_MurphyE=2.488e-09
+  m64_s6.0 | seeds=33 | final_best=1.210B (MurphyE 2.857e-09) | breadth top1=1.200B top5=1.142B top10=1.090B med32=0.965B top10_MurphyE=2.629e-09
+  m48_s6.0 | seeds=33 | final_best=1.404B (MurphyE 3.428e-09) | breadth top1=1.377B top5=1.225B top10=1.166B med32=0.998B top10_MurphyE=2.809e-09
+  m32_s6.0 | seeds=33 | final_best=1.210B (MurphyE 2.873e-09) | breadth top1=1.204B top5=1.166B top10=1.128B med32=0.996B top10_MurphyE=2.706e-09
+

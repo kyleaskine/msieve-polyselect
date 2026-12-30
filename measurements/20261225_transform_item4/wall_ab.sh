@@ -18,6 +18,7 @@ rounds=${1:-5}
 windows=${2:-"c172 c193 c217"}
 work=build/hensel_wall_ab
 out=$work/results.txt
+out=${OUT:-$out}  # before the guard below, which must test the file actually written
 mkdir -p "$work" || exit 1
 for a in hensel0 hensel1; do
     [ -x "build/$a/polyselect" ] || { echo "wall_ab: no build/$a/polyselect"; exit 1; }
@@ -45,7 +46,6 @@ if [ -s "$out" ] && grep -qv '^#' "$out" 2> /dev/null; then
     echo "wall_ab: $out already has rows; move it aside or set OUT=<path>"
     exit 1
 fi
-out=${OUT:-$out}
 echo "# round window arm wall_s polys sha256_12 load" > "$out"
 
 for r in $(seq 1 "$rounds"); do

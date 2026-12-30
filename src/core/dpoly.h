@@ -157,6 +157,20 @@ PS_HD unsigned dp_recurse_roots(const DPoly &poly, double *roots, const unsigned
 PS_HD double dp_bound_roots(const DPoly &p)
 {
     const int d = p.deg;
+    /* dp_cleandeg gives deg = -1 for an all-zero polynomial, and p.c[d] would then read
+       before the array: this is the uninitialized value g++ warns about at -O3.
+       The test is d < 0 rather than d == -1 on purpose, because deg can be below -1.
+       dp_mul sets h.deg = f.deg + g.deg and does not clean, so two empty operands give
+       -2, which dp_add's cleandeg(h, -2) then leaves alone -- reachable at norms.h:161
+       through L2_combined_skewness2_d when both skewness numerators clean to empty.
+       The distinction matters: c is at offset 8 of DPoly, so c[-1] lands on deg itself
+       and stays inside the object, while c[-2] is 8 bytes before it. Guarded the way
+       dp_compute_roots below already guards d <= 0. Every caller feeds this bound into
+       dp_compute_roots, which returns 0 roots for such a polynomial, and each of them
+       treats 0 roots as the documented failure -- so the value here only has to be finite
+       and cannot change a result that was previously well defined. */
+    if (d < 0)
+        return 1.0;
     DPoly q;
     double s = p.c[d] > 0 ? 1.0 : -1.0;
     for (int i = 0; i < d; i++)

@@ -106,6 +106,24 @@ class CollisionBackend {
    that many batches at once, to test the lanes. */
 std::unique_ptr<CollisionBackend> make_host_backend(unsigned lanes = 1);
 
+/* Progression range parameters (STANDALONE_PLAN.md, item 4):
+   p_max = min(base_p_max * p_max_mult, kMaxPMax), p_min = max(1, p_max / p_scale).
+   Automatic offset-plane expansion on small/tail batches is capped separately at
+   kMaxAutoAprogVals (= ceil(2 * 2.4) = 5) on the 32-bit-key path (key_bits <= 32),
+   decoupled from p_scale so sweeping p_scale does not shift that cap. On the 64-bit-key
+   path (key_bits > 32), msieve's branch in search.cpp re-derives num_aprog_vals from
+   min(max_batch_size, max_batch_specialq64) / batch_size without clamping to
+   kMaxAutoAprogVals (kept verbatim for golden parity; affects at most one tail batch). */
+inline constexpr double kDefaultPScale = 2.4;
+inline constexpr uint32_t kDefaultPMaxMult = 64;
+inline constexpr uint32_t kMaxAutoAprogVals = 5;
+inline constexpr uint32_t kMaxPMax = 0x7fffffffu;
+
+/* The compile-time progression range defaults built into search.cpp (PS_STAGE1_P_SCALE,
+   PS_STAGE1_P_MAX_MULT), used by stage1_cmd to record non-default builds in settings.json. */
+double compiled_p_scale();
+uint32_t compiled_p_max_mult();
+
 struct SearchOptions {
     double stage1_norm = 0;                 /* the configured norm (msieve's stage1_norm) */
     uint64_t max_entries32 = 50000000;      /* the batch capacity: see above */
@@ -121,6 +139,8 @@ struct SearchOptions {
        checked as always (the c_{d-2} bound, Kleinjung's check) */
     bool q_bound = true;
     bool quarter_offset = false;            /* use [-p^2/4, 3*p^2/4) with aprog == 1 */
+    double p_scale = 0;                     /* 0 -> default (2.4); otherwise must be > 1.0 */
+    uint32_t p_max_mult = 0;                /* 0 -> default (64); multiplier on base p_max */
 };
 
 /* a coefficient's outcome */
@@ -136,6 +156,8 @@ struct CoeffResult {
     uint64_t not_coprime = 0, crap = 0; /* handle_collision failures */
     uint64_t filtered = 0, expand_failed = 0; /* pol_expand: |c3| over the norm; failed */
     BatchStats engine;                  /* summed */
+    uint32_t max_aprog_vals = 0;        /* peak num_aprog_vals across batches */
+    uint64_t multi_plane_batches = 0;   /* batches with num_aprog_vals > 1 */
     double seconds = 0;
 };
 

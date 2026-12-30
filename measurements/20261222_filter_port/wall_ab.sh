@@ -17,6 +17,7 @@ windows=${2:-"c172 c193 c217"}
 bin=build/polyselect
 work=build/filter_port_ab
 out=$work/results.txt
+out=${OUT:-$out}  # before the guard below, which must test the file actually written
 mkdir -p "$work" || exit 1
 [ -x "$bin" ] || { echo "wall_ab: no $bin; make -j first"; exit 1; }
 
@@ -37,7 +38,6 @@ if [ -s "$out" ] && grep -qv '^#' "$out" 2> /dev/null; then
     echo "wall_ab: $out already has rows; move it aside or set OUT=<path>"
     exit 1
 fi
-out=${OUT:-$out}
 echo "# round window arm wall_s polys sha256_12 load" > "$out"
 
 for r in $(seq 1 "$rounds"); do

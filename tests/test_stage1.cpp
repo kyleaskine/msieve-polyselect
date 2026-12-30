@@ -155,6 +155,10 @@ void check_coefficient()
     coeff_bounds(c, n, norm);
     SearchOptions o;
     o.stage1_norm = norm;
+    /* Pin msieve's progression range explicitly so this check keeps testing msieve
+       parity even if the compiled defaults change. */
+    o.p_max_mult = 64;
+    o.p_scale = 2.4;
     const CoeffRanges r = coefficient_ranges(c, o);
     /* msieve's stdout: "coeff 420 norm 7.12e+23 specialq 1 - 135631423 other 712666 - 1710400" */
     snprintf(buf, sizeof buf, "%.2e", c.norm_max_effective);
@@ -167,6 +171,73 @@ void check_coefficient()
     CHECK(w.q_lo == 1000 && w.q_hi == 5000 && w.special_q_max == 135631423u);
 
     printf("coefficient: C157 a_d = 420 as msieve (norm 7.12e+23, q 1-135631423, p 712666-1710400)\n");
+}
+
+void check_progression_range_decouple()
+{
+    Mpz n;
+    CHECK(n.set_str(kC157));
+    const double norm = default_stage1_norm(n);
+    Coeff c;
+    mpz_set_ui(c.high_coeff.get(), 420);
+    coeff_bounds(c, n, norm);
+
+    SearchOptions base;
+    base.stage1_norm = norm;
+    const CoeffRanges r0 = coefficient_ranges(c, base);
+    const uint32_t dflt_mult = compiled_p_max_mult();
+    const double dflt_scale = compiled_p_scale();
+    const uint32_t base_p = r0.p_max / dflt_mult;
+    CHECK(base_p * dflt_mult == r0.p_max);
+
+    /* Sweeping p_max_mult and p_scale must not shift special_q_max or q_formula. */
+    for (uint32_t mult : {32u, 48u, 64u}) {
+        for (double scale : {2.4, 4.0, 6.0}) {
+            SearchOptions o = base;
+            o.p_max_mult = mult;
+            o.p_scale = scale;
+            const CoeffRanges r = coefficient_ranges(c, o);
+            CHECK(r.special_q_max == r0.special_q_max);
+            CHECK(r.q_formula == r0.q_formula);
+            CHECK(r.p_max == base_p * mult);
+            CHECK(r.p_min == (uint32_t)((double)r.p_max / scale));
+        }
+    }
+
+    /* Overflow guard: when base p_max reaches kMaxOther = 2^27, base * 64 would wrap
+       uint32_t to 0 without the 64-bit clamp to kMaxPMax (0x7fffffff). */
+    Coeff huge{};
+    huge.p_size_max = 1e30;
+    huge.m0 = 1e30;
+    huge.coeff_max = 1.0;
+    const CoeffRanges rh = coefficient_ranges(huge, base);
+    CHECK(rh.p_max == kMaxPMax);
+    CHECK(rh.p_min == (uint32_t)((double)kMaxPMax / dflt_scale));
+
+    /* Automatic offset-plane expansion must stay capped at kMaxAutoAprogVals (5) even
+       when p_scale is raised to 6.0 (previously ceil(2 * 6.0) = 12). With p_max_mult = 1
+       on C157 a_d = 420, p_max = 26725 so p_max^2 * ((5+1)/2) < 2^31 (key_bits == 32),
+       keeping the batch on the 32-bit key path where max_aprog_vals binds. */
+    auto host = make_host_backend(1);
+    for (double scale : {2.4, 6.0}) {
+        SearchOptions o = base;
+        o.p_max_mult = 1;
+        o.p_scale = scale;
+        o.max_entries32 = 1000000;
+        o.qmin = 1;
+        o.qmax = 1; /* 1 special-q root -> batch_size = 1 << max_batch_size / 3 */
+        const CoeffRanges sr = coefficient_ranges(c, o);
+        CHECK(sr.p_max == 26725u);
+        CoeffResult res;
+        CHECK(search_coefficient(n, c, *host, o, res, nullptr));
+        CHECK(res.batches == 1);
+        CHECK(res.max_aprog_vals == kMaxAutoAprogVals);
+        CHECK(res.multi_plane_batches == 1);
+    }
+
+    printf("progression range decouple: p_scale/p_max_mult preserve q_formula, clamp 2^27*64 to 0x7fffffff, "
+           "and hold auto offset planes at %u for p_scale 2.4 and 6.0\n",
+           kMaxAutoAprogVals);
 }
 
 /* the a_d rule: multiples of 60 whose quotient is smooth over the primes below 100, each
@@ -1347,6 +1418,7 @@ int main(int, char **argv)
     check_prime_sieve();
     check_roots();
     check_coefficient();
+    check_progression_range_decouple();
     check_wide_arith();
     check_specialq_above_2_32();
     check_equal_prefix_transforms();

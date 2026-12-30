@@ -218,6 +218,17 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inheri
     batch.set("entries32", Json::integer((long long)dflt.max_entries32));
     batch.set("entries64", Json::integer((long long)dflt.max_entries64));
     s.set("batch", batch);
+    /* Record non-default progression range overrides in settings.json so they enter the
+       checkpoint identity and archived runs remain traceable, while keeping default
+       64 / 2.4 settings byte-identical to existing runs. */
+    const double p_scale = s1::compiled_p_scale();
+    const uint32_t p_max_mult = s1::compiled_p_max_mult();
+    if (p_scale != s1::kDefaultPScale || p_max_mult != s1::kDefaultPMaxMult) {
+        Json prog = Json::object();
+        prog.set("p_scale", Json::number(p_scale));
+        prog.set("p_max_mult", Json::integer((long long)p_max_mult));
+        s.set("progression", prog);
+    }
     return s;
 }
 
@@ -464,6 +475,15 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
     }
     so_.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
     so_.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
+    if (const Json *prog = settings.find("progression")) {
+        so_.p_scale = prog->at("p_scale").as_double();
+        so_.p_max_mult = (uint32_t)prog->at("p_max_mult").as_int();
+    } else {
+        /* Absent in pre-existing runs and default 64 / 2.4 runs: pin explicitly so
+           resuming an existing run with a non-default build keeps its original range. */
+        so_.p_scale = s1::kDefaultPScale;
+        so_.p_max_mult = s1::kDefaultPMaxMult;
+    }
     if (!have)
         check_window_reaches();
 }
@@ -756,7 +776,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
                 "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s%s, "
                 "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
-                "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u\n",
+                "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u; planes max %u (%llu multi)\n",
                 ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
                 (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
                 (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
@@ -766,7 +786,8 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 (unsigned long long)res.engine.candidates, (unsigned long long)res.engine.dedup,
                 (unsigned long long)res.engine.matched, res.engine.bucket_max, res.engine.bucket_grows,
                 res.engine.candidate_grows, res.engine.found_grows, res.engine.hash_caps,
-                res.engine.hash_cuts, res.engine.filter_fallbacks);
+                res.engine.hash_cuts, res.engine.filter_fallbacks, res.max_aprog_vals,
+                (unsigned long long)res.multi_plane_batches);
         fflush(log_.get());
         decide_stop();
         if (on_publish)

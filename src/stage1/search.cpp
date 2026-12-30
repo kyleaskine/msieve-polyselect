@@ -21,7 +21,12 @@ namespace {
 
 const uint32_t kMaxSpecialQ = 0xffffffffu; /* MAX_SPECIAL_Q */
 const uint32_t kMaxOther = 1u << 27;       /* MAX_OTHER */
-const double kPScale = 2.4;                /* P_SCALE */
+#ifndef PS_STAGE1_P_SCALE
+#define PS_STAGE1_P_SCALE kDefaultPScale
+#endif
+#ifndef PS_STAGE1_P_MAX_MULT
+#define PS_STAGE1_P_MAX_MULT kDefaultPMaxMult
+#endif
 
 /* the wall clock (steady_clock runs fast under WSL2) */
 double now_seconds()
@@ -268,6 +273,16 @@ std::unique_ptr<CollisionBackend> make_host_backend(unsigned lanes)
     return std::make_unique<HostBackend>(lanes);
 }
 
+double compiled_p_scale()
+{
+    return (double)PS_STAGE1_P_SCALE;
+}
+
+uint32_t compiled_p_max_mult()
+{
+    return (uint32_t)PS_STAGE1_P_MAX_MULT;
+}
+
 uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint32_t limit64)
 {
     if (pmax >= 65536)
@@ -279,6 +294,13 @@ uint32_t audit_batch_limit(uint32_t pmax, uint32_t aprog, uint32_t limit32, uint
 
 CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
 {
+    const double p_scale = o.p_scale == 0.0 ? (double)PS_STAGE1_P_SCALE : o.p_scale;
+    const uint32_t p_max_mult = o.p_max_mult == 0 ? (uint32_t)PS_STAGE1_P_MAX_MULT : o.p_max_mult;
+    if (!(p_scale > 1.0) || !std::isfinite(p_scale))
+        throw std::invalid_argument("stage 1: p_scale must be finite and greater than 1");
+    if (p_max_mult == 0)
+        throw std::invalid_argument("stage 1: p_max_mult must be at least 1");
+
     /* sieve_lattice_gpu_core: P = p1 p2 q with p1, p2 from a fixed candidate set and the
        special-q q arbitrary but coprime; the correction to m0 is below max(p1, p2)^2.
        msieve's MIN and MAX compare in double and convert back. */
@@ -296,8 +318,11 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
     if (r.special_q_max < 1)
         r.special_q_max = 1;
     r.q_formula = !(t < 0x1p63) ? (uint64_t)1 << 63 : t < 1 ? 1 : (uint64_t)t;
-    p_max *= 64;
-    t = p_max / kPScale;
+    /* Guard the multiplication against uint32_t wrap (kMaxOther = 2^27, so base * 64
+       could otherwise overflow) and keep bit 31 clear for unused_bits / p_out packing. */
+    const uint64_t scaled = (uint64_t)p_max * p_max_mult;
+    p_max = scaled > kMaxPMax ? kMaxPMax : (uint32_t)scaled;
+    t = (double)p_max / p_scale;
     r.p_min = to_u32(1 < t ? t : 1);
     r.p_max = p_max;
     /* msieve's randomization of the special-q range needs more than 51 pieces of at most
@@ -319,7 +344,7 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
     const unsigned degree = c.degree;
 
     const CoeffRanges r = coefficient_ranges(c, o);
-    const uint32_t max_aprog_vals = (uint32_t)ceil(2 * kPScale);
+    const uint32_t max_aprog_vals = kMaxAutoAprogVals;
     const uint64_t special_q_max = r.special_q_max;
     const uint32_t p_min = r.p_min, p_max = r.p_max;
     const uint64_t special_q_min2 = r.q_lo, special_q_max2 = r.q_hi;
@@ -622,6 +647,9 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         const BatchStats &bs = j.stats;
         const std::vector<Found> &found = j.found;
         out.batches++;
+        out.max_aprog_vals = std::max(out.max_aprog_vals, j.b.num_aprog_vals);
+        if (j.b.num_aprog_vals > 1)
+            out.multi_plane_batches++;
         out.engine.candidates += bs.candidates;
         out.engine.dedup += bs.dedup;
         out.engine.matched += bs.matched;
