@@ -78,6 +78,7 @@ std::atomic<bool> g_stage1_hard_stop{false};
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
     "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
+    "  [--p-scale X (1..1000)] [--p-max-mult M (1..1024)]\n"
     "  [--offset-alpha 0.50|0.25 (requires --aprog 1)]\n"
     "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n"
     "  [--packed-filter (the pre-2026-12-22 selection pass: same hits, about 1.19-1.32x slower)]\n";
@@ -218,15 +219,19 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inheri
     batch.set("entries32", Json::integer((long long)dflt.max_entries32));
     batch.set("entries64", Json::integer((long long)dflt.max_entries64));
     s.set("batch", batch);
-    /* Record non-default progression range overrides in settings.json so they enter the
-       checkpoint identity and archived runs remain traceable, while keeping default
-       64 / 2.4 settings byte-identical to existing runs. */
-    const double p_scale = s1::compiled_p_scale();
-    const uint32_t p_max_mult = s1::compiled_p_max_mult();
-    if (p_scale != s1::kDefaultPScale || p_max_mult != s1::kDefaultPMaxMult) {
+    /* Record non-msieve progression range values in settings.json so they enter the
+       checkpoint identity and archived runs remain traceable, while keeping msieve
+       64 / 2.4 settings byte-identical to pre-existing runs even if defaults later move. */
+    const double p_scale = a.p_scale > 0 ? a.p_scale : s1::compiled_p_scale();
+    const long long p_max_mult = a.p_max_mult >= 0 ? a.p_max_mult : (long long)s1::compiled_p_max_mult();
+    if (!s1::is_valid_p_scale(p_scale))
+        throw RunError("p_scale must be finite and in (1, 1000]");
+    if (!s1::is_valid_p_max_mult(p_max_mult))
+        throw RunError("p_max_mult must be from 1 to 1024");
+    if (p_scale != s1::kMsievePScale || (uint32_t)p_max_mult != s1::kMsievePMaxMult) {
         Json prog = Json::object();
         prog.set("p_scale", Json::number(p_scale));
-        prog.set("p_max_mult", Json::integer((long long)p_max_mult));
+        prog.set("p_max_mult", Json::integer(p_max_mult));
         s.set("progression", prog);
     }
     return s;
@@ -256,7 +261,7 @@ bool any_given(const Stage1Args &a)
 {
     return !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() || !a.coeff_list.empty() ||
            !a.stage1_norm.empty() || a.num_polys >= 0 || a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 ||
-           a.aprog >= 0 || a.offset_alpha_percent >= 0 || a.no_q_bound;
+           a.aprog >= 0 || a.offset_alpha_percent >= 0 || a.p_scale > 0 || a.p_max_mult >= 0 || a.no_q_bound;
 }
 
 const char *saved_aprog_key(const Json &audit)
@@ -311,6 +316,11 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
         a.offset_alpha_percent = 25;
     if (a.stage1_norm.empty()) a.stage1_norm = saved->at("stage1_norm").number_text();
     if (a.num_polys < 0) a.num_polys = saved->at("num_polys").as_int();
+    const Json *saved_prog = saved->find("progression");
+    if (a.p_scale == 0)
+        a.p_scale = saved_prog ? saved_prog->at("p_scale").as_double() : s1::kMsievePScale;
+    if (a.p_max_mult < 0)
+        a.p_max_mult = saved_prog ? saved_prog->at("p_max_mult").as_int() : (long long)s1::kMsievePMaxMult;
     Json wanted = make_settings(a, n, norm, inherit_coeffs ? &coeffs : nullptr);
     wanted.set("batch", saved->at("batch"));
     Json expected = *saved;
@@ -362,6 +372,16 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
         a.no_q_bound = true;
     else if (s == "--aprog" && has)
         ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
+    else if (s == "--p-scale" && has) {
+        char *end = nullptr;
+        const char *value = argv[++i];
+        errno = 0;
+        const double v = strtod(value, &end);
+        ok = end != value && *end == 0 && !errno && s1::is_valid_p_scale(v);
+        if (ok)
+            a.p_scale = v;
+    } else if (s == "--p-max-mult" && has)
+        ok = num(a.p_max_mult) && s1::is_valid_p_max_mult(a.p_max_mult);
     else if (s == "--offset-alpha" && has) {
         const std::string alpha = argv[++i];
         ok = alpha == "0.50" || alpha == "0.25";
@@ -476,13 +496,18 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
     so_.max_entries32 = (uint64_t)settings.at("batch").at("entries32").as_int();
     so_.max_entries64 = (uint64_t)settings.at("batch").at("entries64").as_int();
     if (const Json *prog = settings.find("progression")) {
-        so_.p_scale = prog->at("p_scale").as_double();
-        so_.p_max_mult = (uint32_t)prog->at("p_max_mult").as_int();
+        const double ps = prog->at("p_scale").as_double();
+        const long long pm = prog->at("p_max_mult").as_int();
+        if (!s1::is_valid_p_scale(ps) || !s1::is_valid_p_max_mult(pm))
+            throw RunError(run_.path(settings_rel) + ": invalid progression range settings");
+        so_.p_scale = ps;
+        so_.p_max_mult = (uint32_t)pm;
     } else {
-        /* Absent in pre-existing runs and default 64 / 2.4 runs: pin explicitly so
-           resuming an existing run with a non-default build keeps its original range. */
-        so_.p_scale = s1::kDefaultPScale;
-        so_.p_max_mult = s1::kDefaultPMaxMult;
+        /* Absent in pre-existing runs and msieve 64 / 2.4 runs: pin explicitly to the
+           frozen msieve constants so resuming an old run keeps its original range even
+           if kDefaultPScale / kDefaultPMaxMult later change. */
+        so_.p_scale = s1::kMsievePScale;
+        so_.p_max_mult = s1::kMsievePMaxMult;
     }
     if (!have)
         check_window_reaches();

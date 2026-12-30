@@ -305,5 +305,49 @@ if ! "$bin" stage1 --run-dir "$interrupted" --cpu-reference >> "$log" 2>&1 ||
     fail=$((fail + 1))
 fi
 
+# --p-scale and --p-max-mult: bad values refused, default 64/2.4 omits "progression",
+# non-default 48/6.0 records "progression" and changes hits, resumes by dir alone, and
+# refuses mismatched flags on resume.
+for bad in "--p-scale 1" "--p-scale 0.5" "--p-scale 1001" "--p-scale abc" "--p-max-mult 0" "--p-max-mult 1025"; do
+    trials=$((trials + 1))
+    rm -rf "$work/bad"
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$work/bad" --n "$n" --min-coeff 60 --max-coeff 120 --qmax 5000 --aprog 1 $bad --cpu-reference \
+        >> "$log" 2>&1
+    status=$?
+    if [ "$status" -ne 2 ] || [ -e "$work/bad/stage1/settings.json" ]; then
+        echo "crash_stage1: '$bad' wasn't refused before writing settings (status $status)"
+        fail=$((fail + 1))
+    fi
+done
+prog=$work/prog48
+trials=$((trials + 1))
+rm -rf "$prog"
+# shellcheck disable=SC2086
+if ! "$bin" stage1 --run-dir "$prog" $args --p-max-mult 48 --p-scale 6 >> "$log" 2>&1 ||
+    ! grep -q '"p_max_mult": 48' "$prog/stage1/settings.json" ||
+    ! grep -q '"p_scale": 6\.0' "$prog/stage1/settings.json" ||
+    grep -q '"progression"' "$run/stage1/settings.json" ||
+    cmp -s "$prog/stage1/hits.ms" "$run/stage1/hits.ms"; then
+    echo "crash_stage1: --p-max-mult 48 --p-scale 6 did not record progression settings and distinct hits"
+    fail=$((fail + 1))
+fi
+trials=$((trials + 1))
+if ! "$bin" stage1 --run-dir "$prog" --cpu-reference >> "$log" 2>&1; then
+    echo "crash_stage1: resume of --p-max-mult 48 --p-scale 6 run by directory alone was refused"
+    fail=$((fail + 1))
+fi
+for mismatch in "$args" "$args --p-max-mult 48 --p-scale 4"; do
+    trials=$((trials + 1))
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$prog" $mismatch > "$work/prog.out" 2>&1
+    status=$?
+    cat "$work/prog.out" >> "$log"
+    if [ "$status" -ne 1 ] || ! grep -q "differ from the arguments" "$work/prog.out"; then
+        echo "crash_stage1: resume of 48/6 run with '$mismatch' wasn't refused (status $status)"
+        fail=$((fail + 1))
+    fi
+done
+
 echo "crash_stage1: $trials trials, $fail failed ($(($(date +%s) - start)) s)"
 [ "$fail" -eq 0 ]

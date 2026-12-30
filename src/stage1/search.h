@@ -11,6 +11,7 @@
 #pragma once
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
@@ -113,11 +114,32 @@ std::unique_ptr<CollisionBackend> make_host_backend(unsigned lanes = 1);
    decoupled from p_scale so sweeping p_scale does not shift that cap. On the 64-bit-key
    path (key_bits > 32), msieve's branch in search.cpp re-derives num_aprog_vals from
    min(max_batch_size, max_batch_specialq64) / batch_size without clamping to
-   kMaxAutoAprogVals (kept verbatim for golden parity; affects at most one tail batch). */
-inline constexpr double kDefaultPScale = 2.4;
-inline constexpr uint32_t kDefaultPMaxMult = 64;
+   kMaxAutoAprogVals (kept verbatim for golden parity; affects at most one tail batch).
+
+   kMsievePScale / kMsievePMaxMult are frozen historical constants: stage1/settings.json
+   omits the "progression" block only when effective values equal them, and pre-existing
+   runs lacking that block always restore them on resume. kDefaultPScale / kDefaultPMaxMult
+   are the mutable default values compiled into search.cpp and may change independently. */
+inline constexpr double kMsievePScale = 2.4;
+inline constexpr uint32_t kMsievePMaxMult = 64;
+inline constexpr double kDefaultPScale = kMsievePScale;
+inline constexpr uint32_t kDefaultPMaxMult = kMsievePMaxMult;
+inline constexpr double kMinPScale = 1.0;
+inline constexpr double kMaxPScale = 1000.0;
+inline constexpr uint32_t kMinPMaxMult = 1;
+inline constexpr uint32_t kMaxPMaxMult = 1024;
 inline constexpr uint32_t kMaxAutoAprogVals = 5;
 inline constexpr uint32_t kMaxPMax = 0x7fffffffu;
+
+inline bool is_valid_p_scale(double v)
+{
+    return std::isfinite(v) && v > kMinPScale && v <= kMaxPScale;
+}
+
+inline bool is_valid_p_max_mult(long long v)
+{
+    return v >= (long long)kMinPMaxMult && v <= (long long)kMaxPMaxMult;
+}
 
 /* The compile-time progression range defaults built into search.cpp (PS_STAGE1_P_SCALE,
    PS_STAGE1_P_MAX_MULT), used by stage1_cmd to record non-default builds in settings.json. */

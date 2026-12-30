@@ -24,6 +24,8 @@ struct Stage1Args {
     long long num_polys = -1;
     long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
     int offset_alpha_percent = -1; /* --offset-alpha, single-offset experiment */
+    double p_scale = 0;            /* --p-scale X in (1, 1000]; 0 -> compiled default */
+    long long p_max_mult = -1;     /* --p-max-mult M in [1, 1024]; -1 -> compiled default */
     long long checkpoint_batches = 4096; /* 0 disables writes, existing work can still resume */
     int dev = 0;
     unsigned lanes = 0;  /* batches in flight (STANDALONE_PLAN.md, M7); 0: the GPU's default

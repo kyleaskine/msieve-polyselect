@@ -111,6 +111,39 @@ refused 1 'needs an explicit --qmax' "$n" --run-dir empty --no-q-bound
 test ! -e empty/.lock
 preview "$n" --no-q-bound --qmax 5000
 grep -q 'q 1..5000 (absolute)' preview
+# --p-scale / --p-max-mult: omitted at default 64/2.4, shown when non-default, supported
+# in search tiers of defaults.json, overridable on CLI, and mismatch-checked on resume.
+preview "$n"
+if grep -q 'p mult' preview; then
+    echo "number_run: default preview should omit progression range" >&2
+    exit 1
+fi
+preview "$n" --p-max-mult 48 --p-scale 6
+grep -q 'p mult 48 scale 6.0' preview
+sed 's/"num_polys":16/"num_polys":16,"p_max_mult":48,"p_scale":6.0/' defaults.json > prog-defaults.json
+"$bin" "$n" --cpu --show-settings --defaults prog-defaults.json > preview
+grep -q 'p mult 48 scale 6.0' preview
+"$bin" "$n" --cpu --show-settings --defaults prog-defaults.json --p-max-mult 64 --p-scale 2.4 > preview
+if grep -q 'p mult' preview; then
+    echo "number_run: overriding tier progression back to 64/2.4 should omit progression" >&2
+    exit 1
+fi
+sed 's/"num_polys":16/"num_polys":16,"p_scale":1.0/' defaults.json > bad-pscale.json
+refused 1 'p_scale must be finite and in (1, 1000]' "$n" --defaults bad-pscale.json
+sed 's/"num_polys":16/"num_polys":16,"p_max_mult":0/' defaults.json > bad-pmult.json
+refused 1 'p_max_mult must be from 1 to 1024' "$n" --defaults bad-pmult.json
+test ! -e runs
+if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint "$bin" "$n" --run-dir prog-saved --cpu \
+    --p-max-mult 48 --p-scale 6 --max-coeff 120 --defaults defaults.json > first.out 2> first.log; then
+    exit 1
+else
+    test "$?" -eq 137
+fi
+preview "$n" --run-dir prog-saved
+grep -q 'p mult 48 scale 6.0' preview
+preview "$n" --run-dir prog-saved --p-max-mult 48 --p-scale 6
+refused 1 'stage 1 settings differ from this run' "$n" --run-dir prog-saved --p-scale 4 --show-settings
+refused 1 'stage 1 settings differ from this run' "$n" --run-dir prog-saved --p-max-mult 64 --show-settings
 if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint "$bin" "$n" --run-dir absolute --cpu \
     --no-q-bound --qmax 5000 --max-coeff 120 --defaults defaults.json > first.out 2> first.log; then
     exit 1

@@ -143,8 +143,10 @@ for w in $workloads; do
     nvidia-smi -i 0 --query-gpu=clocks.sm,power.draw,temperature.gpu,utilization.gpu,clocks.mem \
         --format=csv,noheader,nounits -lms 2000 > "$rd.smi" 2> /dev/null &
     smi_pid=$!
+    # Pin msieve's 64 / 2.4 progression range explicitly: the frozen want_polys / want_sha
+    # table above was recorded at 64 / 2.4 (measurements/20261212_bench_box/).
     "$bin" stage1 --run-dir "$rd" --dev 0 --n "$n" --coeff-list "$rd.coeffs" --qmin "$qmin" --qmax "$qmax" \
-        > "$rd.out" 2>&1
+        --p-max-mult 64 --p-scale 2.4 > "$rd.out" 2>&1
     status=$?
     stop_sampler
     if [ "$status" != 0 ]; then

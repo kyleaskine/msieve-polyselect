@@ -95,10 +95,12 @@ dedup_matched() {
         awk '{ d += $1; m += $2 } END { print d+0, m+0 }'
 }
 # the stage1 arguments of a golden: its a_d and audit window from the msieve command
+# Pin msieve's progression range (64 / 2.4) explicitly so golden parity holds even if
+# the production defaults change.
 golden_args() {
     cmd=$(sed -n 's/^  "command": "\(.*\)",$/\1/p' "$1")
     ad=$(echo "$cmd" | sed -n 's/.*min_coeff=\([0-9]*\).*/\1/p')
-    printf -- '--n %s --min-coeff %s --max-coeff %s' "$(json_field "$1" n)" "$ad" "$ad"
+    printf -- '--n %s --min-coeff %s --max-coeff %s --p-max-mult 64 --p-scale 2.4' "$(json_field "$1" n)" "$ad" "$ad"
     for k in qmin qmax aprog; do
         v=$(echo "$cmd" | sed -n "s/.*stage1_$k=\([0-9]*\).*/\1/p")
         [ -n "$v" ] && printf ' --%s %s' "$k" "$v"
@@ -212,15 +214,39 @@ EOF
         c157=$(json_field fixtures/stage1/c157_420.json n)
         c115=$(echo "$c157" | cut -c1-114)1
         c125=$(echo "$c157" | cut -c1-124)1
-        for spec in "c115_r32:$c115:12:120:3000:1" "c115_r64:$c115:12:120:3000:3" "c115_auto:$c115:12:48:3000:0" \
-                    "c125_pp64:$c125:60:400:5000:1" "c125_aprog2:$c125:60:240:5000:2"; do
-            IFS=: read -r name n lo hi qmax aprog <<EOF
+        # Pin msieve's 64/2.4 on the five named-kernel slices so changing defaults cannot
+        # silently shift c125_pp64/c125_aprog2 below p_max = 65536 or c115_r64 below
+        # key_bits = 33, and assert the observed p_max hits the intended kernel. Also run
+        # c157_prog48 to exercise the 48/6.0 progression range on pp64 against CPU ref.
+        for spec in "c115_r32:$c115:12:120:3000:1:64:2.4:pp32_r32" \
+                    "c115_r64:$c115:12:120:3000:3:64:2.4:pp32_r64" \
+                    "c115_auto:$c115:12:48:3000:0:64:2.4:pp32" \
+                    "c125_pp64:$c125:60:400:5000:1:64:2.4:pp64" \
+                    "c125_aprog2:$c125:60:240:5000:2:64:2.4:pp64" \
+                    "c157_prog48:$c157:420:420:300:0:48:6.0:pp64"; do
+            IFS=: read -r name n lo hi qmax aprog pmult pscale want_path <<EOF
 $spec
 EOF
-            a="--n $n --min-coeff $lo --max-coeff $hi --qmax $qmax"
+            a="--n $n --min-coeff $lo --max-coeff $hi --qmax $qmax --p-max-mult $pmult --p-scale $pscale"
             [ "$aprog" -gt 0 ] && a="$a --aprog $aprog"
             # shellcheck disable=SC2086
             run_stage1 "${name}_gpu" $a || { fail=$((fail + 1)); continue; }
+            # Verify the slice actually exercised its named kernel path (no silent drift).
+            pmax_list=$(sed -n 's/.* other [0-9]* - \([0-9]*\)$/\1/p' "$work/${name}_gpu/logs/stage1.log")
+            path_ok=$(echo "$pmax_list" | awk -v want="$want_path" '
+                { n++; p = $1 + 0; if (p >= 65536) ge64++; if (p < 65536) lt64++; if (p * p * 2 > 2147483648) r64++; }
+                END {
+                    if (n == 0) exit 1;
+                    if (want == "pp64") exit !(ge64 == n);
+                    if (want == "pp32" || want == "pp32_r32") exit !(lt64 == n);
+                    if (want == "pp32_r64") exit !(lt64 == n && r64 > 0);
+                    exit 1;
+                }' && echo yes || echo no)
+            if [ "$path_ok" != "yes" ]; then
+                echo "gate_stage1: $name: p_max values ($pmax_list) did not hit expected $want_path path"
+                fail=$((fail + 1))
+                continue
+            fi
             rm -rf "$work/${name}_cpu"
             # shellcheck disable=SC2086
             if ! "$bin" stage1 --run-dir "$work/${name}_cpu" $a --cpu-reference > "$work/${name}_cpu.out" 2>&1; then
@@ -230,7 +256,7 @@ EOF
             fi
             count=$(grep -c '^n: ' "$work/${name}_gpu/stage1/hits.ms")
             if cmp -s "$work/${name}_gpu/stage1/hits.ms" "$work/${name}_cpu/stage1/hits.ms"; then
-                echo "gate_stage1: $name: GPU and CPU reference identical ($count polynomials)"
+                echo "gate_stage1: $name: GPU and CPU reference identical ($count polynomials, $want_path)"
             else
                 echo "gate_stage1: $name: the GPU's hits differ from the CPU reference's"
                 fail=$((fail + 1))

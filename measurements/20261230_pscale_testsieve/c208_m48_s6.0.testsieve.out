@@ -1,0 +1,64 @@
+[testsieve] rebuilding stale or missing factor base on the GPU: fbase.m16
+fbgen_gpu: 11% through prime range
+fbgen_gpu: 22% through prime range
+fbgen_gpu: 33% through prime range
+fbgen_gpu: 44% through prime range
+fbgen_gpu: 50% through prime range
+fbgen_gpu: 61% through prime range
+fbgen_gpu: 72% through prime range
+fbgen_gpu: 83% through prime range
+fbgen_gpu: 95% through prime range
+fbgen_gpu: wrote 16252932 exact-format entries through 300000000; 45 exact primes; 5.787 s wall
+fbgen_gpu: complete factor base written to fbase.m16 (16252932 entries)
+
+[testsieve] m48_s6.0.job  band [80000000, 500000000)  5 points x 10000-wide q intervals
+            yields normalized to WIDTH/ln(q0) expected (q, rho) pairs
+            sieve side: algebraic
+
+  --- logI 16, J 32768  (area 2^31) ---
+    band 80000000..500000000, sq side 1, logI 16, J 32768
+    sampled 400000 (q,rho) of ~2.16e+07 in the band (1.00 roots/prime)
+    exact norm bits: median 249.2  99% 252.1  99.9% 252.2  sample max 252.30
+    per side: max side1 (deg 5) 252.30  max side0 (deg 1) 151.42  -- side 0 larger on 0 of 400000
+    per side quantiles: side1 med 249.2 p99 252.1 p999 252.2 ; side0 med 150.8 p99 151.4 p999 151.4
+    0 of 400000 sampled exceed 384 bits (an unseen rate up to 7.5e-06, i.e. ~162 of the band, is still consistent with that)
+    projected band maximum 252.3 bits (exponential tail, scale 0.02 bits, 4000 points above 252.1)
+  
+    OK: 131.7 bits of margin under the 384-bit limit.
+
+  q0           pairs    exp-pairs n-yield    exp-rel      rel/pair  ms/pair  rel/s    board_W 
+  80000000     441      549.5     26620.2                 48.44     74.06    654      242.3   
+  184997500    503      525.3     20419.8    246953877    38.87     72.25    538      247.9   
+  289995000    522      513.2     18153.9    202506976    35.37     72.14    490      245.8   
+  394992500    521      505.2     16276.7    180756626    32.22     71.30    452      247.6   
+  499990000    505      499.2     14610.7    162155165    29.27     70.94    413      249.1   
+  memory: 6.19 GB in use of 11.91 GB, 5.74 free   <- size from this
+          setup 5.01 GB = bucket array 0.90, factor bases + bitmaps 0.77, trial division context 0.11, cofactor queue 0.15, q-pipeline transform set 0.31, side-0 record+index (uint2) 1.81, slab fill-ahead bucket array 0.96
+          (+1.18 GB of per-q buffers and CUDA context after these marks; do not size from the setup figure)
+
+  === projection over [80000000, 500000000) ===
+  geometry     n-relations    GPU days     energy kWh   rel/kJ     target reached at q
+  16,32768     7.92e+08       18.11        107.2        2053.6     263177170  (8.18 d)
+
+--- m48_s6.0.job (source job plus selected sieve side) ---
+# C208 window 1.517476e+09 MurphyE 3.61508e-09 (lattice band model, job:33,34,16,80000000, lattice 16,32768, qband 80000000,500000000,7)
+# norm 1.712687e-20 alpha -7.853690 e 1.28687359e-15 rroots 3 (msieve SVN 839 at its best skew, 165577081.91: the aliquot tracker's skewopt)
+n: 1991979465818281600729772904112164050259923915688976657421881215882651768187880988247353946968897309297043932926120829163302830265532734505542550001985183019017300829357915414016745088424005327578745897580143
+skew: 149570456.7045415
+Y0: -19422434046178373249672793061861602438482
+Y1: 342106653231889395990607
+c0: 284299595085553907897997003739016800555290212740
+c1: -54551715020221848219611786769510532199449
+c2: 242201884035524841406019695962326
+c3: 72905485357668910474393591
+c4: 3663128023097316
+c5: 4324320
+rlim: 200000000
+alim: 300000000
+lpbr: 33
+lpba: 34
+mfbr: 64
+mfba: 96
+lss: 0
+lss: 0
+

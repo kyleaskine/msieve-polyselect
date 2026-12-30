@@ -74,6 +74,22 @@ void search_defaults(const Json &row, Stage1Args &a)
             throw RunError("--qmin " + std::to_string(a.qmin) + " exceeds stage1_qmax " + std::to_string(a.qmax) +
                            (a.qmax == 0xffffffffLL ? " (2^32 - 1)" : "") + "; supply --qmax to search higher");
     }
+    if (a.p_scale == 0) {
+        if (const Json *v = row.find("p_scale")) {
+            const double ps = v->as_double();
+            if (!s1::is_valid_p_scale(ps))
+                throw RunError("p_scale must be finite and in (1, 1000]");
+            a.p_scale = ps;
+        }
+    }
+    if (a.p_max_mult < 0) {
+        if (const Json *v = row.find("p_max_mult")) {
+            const long long pm = v->as_int();
+            if (!s1::is_valid_p_max_mult(pm))
+                throw RunError("p_max_mult must be from 1 to 1024");
+            a.p_max_mult = pm;
+        }
+    }
 }
 
 void sieve_defaults(const Json &row, PipelineSettings &s, const std::set<std::string> &given)
@@ -197,9 +213,12 @@ void print_number_settings(FILE *out, const std::string &dir, const Json &settin
     if (fs::exists(snapshot))
         fprintf(out, "Saved settings %s\n", snapshot.c_str());
     fprintf(out, "Settings source %s\n", settings.at("source").as_string().c_str());
-    fprintf(out, "Stage 1: a_d %s, q %s..%s (%s), %s\n",
+    std::string prog;
+    if (const Json *p = stage1.find("progression"))
+        prog = ", p mult " + p->at("p_max_mult").number_text() + " scale " + p->at("p_scale").number_text();
+    fprintf(out, "Stage 1: a_d %s, q %s..%s (%s)%s, %s\n",
             coeffs.c_str(), q.at("qmin").number_text().c_str(), top.c_str(),
-            absolute ? "absolute" : "also bounded per coefficient", stop.c_str());
+            absolute ? "absolute" : "also bounded per coefficient", prog.c_str(), stop.c_str());
     /* the Murphy phase's cell count only when it has one of its own (murphy_rerank) */
     std::string cells;
     if (const Json *n = pipeline.find("murphy_rerank"))
