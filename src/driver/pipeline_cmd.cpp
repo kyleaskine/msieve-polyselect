@@ -130,6 +130,7 @@ std::vector<SettingField> setting_fields(Settings &s)
 
 } // namespace
 
+
 Json pipeline_settings_json(Settings s, const std::string &policy)
 {
     Json j = Json::object();
@@ -147,21 +148,6 @@ Json pipeline_settings_json(Settings s, const std::string &policy)
             j.set(f.name, Json::number(*static_cast<double *>(f.ptr)));
     }
     return j;
-}
-
-bool parse_lattice(const std::string &text, int &log_i, long &j)
-{
-    char extra;
-    return sscanf(text.c_str(), "%d,%ld%c", &log_i, &j, &extra) == 2 && log_i >= 2 && log_i <= 30 && j >= 1;
-}
-
-bool parse_qband(const std::string &text, double &lo)
-{
-    double hi;
-    int points;
-    char extra;
-    return sscanf(text.c_str(), "%lf,%lf,%d%c", &lo, &hi, &points, &extra) == 3 &&
-           3 <= lo && lo < hi && hi <= 0x1p52 && 2 <= points && points <= 10000 && (hi - lo) / (points - 1) >= 1;
 }
 
 std::string check_funnel_settings(const Settings &s, const std::set<std::string> &overrides)
@@ -1153,6 +1139,7 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             summary.set("depth_gate", depth_gate);
         summary.set("note", Json::string("Model ranking; no test sieving performed."));
         run_.write_partial(outputs[2], summary.dump() + "\n");
+        const std::string skew_note = realizable_skew_note(validated, S.lattice, S.qband);
         const std::string report =
             "GPU polynomial optimization complete\nRun: " + run_.dir() + "\nInputs: " + str(count_) +
             "; breadth searches: " + std::to_string(search_count) + "\nRanking: " + objective + "; " + S.params +
@@ -1162,8 +1149,8 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             fmt_g("%.9g", winner.at("murphy").as_double()) + "\nTracker's scale (msieve E at its best skew): " +
             fmt_g("%.8e", tracker.e) + " at skew " + fmt_g("%.2f", tracker.skew) +
             "\nPolynomial: " + run_.path(outputs[0]) +
-            "\nFinalists: " + run_.path(outputs[1]) +
-            "\nFinal validation: declared controls and skew proposals; fixed-skew scoring at 256,000 MurphyE "
+            "\nFinalists: " + run_.path(outputs[1]) + "\n" + skew_note +
+            "Final validation: declared controls and skew proposals; fixed-skew scoring at 256,000 MurphyE "
             "angles; exact resultants checked.\nModel ranking; no test sieving performed.\n";
         run_.write_partial(outputs[3], report);
         run_.commit("export", sig, outputs, 0);

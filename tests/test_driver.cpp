@@ -19,6 +19,7 @@
 #include "core/sha256.h"
 #include "driver/content_seeds.h"
 #include "driver/json.h"
+#include "driver/pipeline.h"
 #include "driver/pyformats.h"
 #include "driver/rundir.h"
 
@@ -521,6 +522,53 @@ void check_policies()
 
 } // namespace
 
+// report.txt's realizable-skew line (src/driver/pipeline_cmd.cpp). The lattice reaches a skew
+// of only about (2^logI/J)q, so the line says whether the winner is inside that and, if not,
+// how far it leads the best finalist that is. It is advisory and changes no ranking, so the
+// point of this check is the three branches and the exact text.
+void check_skew_note()
+{
+    // one finalist: its score, its skew, and the Y1 that tells its polynomial from another's.
+    // validated holds the same polynomial once per skew configuration, so rows that share Y1
+    // are one polynomial and must not be compared against each other.
+    auto row = [](const char *score, const char *skew, const char *y1) {
+        return std::string("{\"score\": ") + score + ", \"poly\": {\"skew\": " + skew +
+               ", \"Y0\": 1, \"Y1\": " + y1 + ", \"c0\": 1, \"c1\": 1, \"c2\": 1, \"c3\": 1," +
+               " \"c4\": 1, \"c5\": 1}}";
+    };
+    auto pool = [](const std::vector<std::string> &rows) {
+        std::string text = "[";
+        for (size_t i = 0; i < rows.size(); i++)
+            text += (i ? ", " : "") + rows[i];
+        return Json::parse(text + "]").items();
+    };
+    // lattice 16,32768 at qmin 8e7: 2^16/32768 * 8e7 = 1.6e8, as3366_c208's geometry
+    const std::string lat = "16,32768", qb = "80000000,500000000,7";
+    const std::string head = "Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew ";
+
+    // a winner the lattice can realize: the line says so and stops
+    CHECK(realizable_skew_note(pool({row("100.0", "100000000.0", "7"), row("99.5", "99110000.0", "9")}), lat,
+                               qb) == head + "1e+08 (within it)\n");
+
+    // above the ceiling: the lead is over the best-scoring row under it, not the first
+    CHECK(realizable_skew_note(pool({row("100.0", "551600000.0", "7"), row("98.0", "99110000.0", "9"),
+                                     row("99.5", "99110000.0", "11")}),
+                               lat, qb) ==
+          head + "5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.503%\n");
+
+    // the winner's own lower-skew configuration (same Y1) is the winner, not a rival
+    CHECK(realizable_skew_note(pool({row("100.0", "551600000.0", "7"), row("99.5", "100000000.0", "7")}), lat,
+                               qb) == head + "5.516e+08 (above it; no finalist under it)\n");
+
+    // nothing to say without a lattice, with an unusable band, or with no finalists
+    const std::vector<Json> one = pool({row("100.0", "551600000.0", "7")});
+    CHECK(realizable_skew_note(one, "", qb).empty());
+    CHECK(realizable_skew_note(one, lat, "").empty());
+    CHECK(realizable_skew_note(one, lat, "500000000,80000000,7").empty());
+    CHECK(realizable_skew_note({}, lat, qb).empty());
+    printf("realizable skew: report.txt's line, its three branches and the winner's own rows\n");
+}
+
 int main(int, char **argv)
 {
     const std::string self = argv[0];
@@ -534,5 +582,6 @@ int main(int, char **argv)
     check_content_seeds();
     check_rundir();
     check_policies();
+    check_skew_note();
     return check_done("test_driver");
 }

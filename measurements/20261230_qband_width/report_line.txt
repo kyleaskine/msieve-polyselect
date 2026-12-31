@@ -1,0 +1,79 @@
+as1134                       Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 7.916e+07 (within it)
+as1464_420                   Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.239e+07 (within it)
+as1464_c180                  Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 1.046e+08 (above it); lead over the best finalist under it (skew 8.75e+07): 2.1%
+as1464_control               Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 9.148e+06 (within it)
+as1464_lambda                Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.239e+07 (within it)
+as1512                       Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 9.049e+06 (within it)
+as1632                       Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 5.658e+07 (within it)
+as1734                       Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 4.034e+07 (within it)
+as19560                      Realizable skew at qmin ((2^logI/J)q): 3.2e+08; winner skew 1.658e+08 (within it)
+as2232                       Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 6.97e+07 (within it)
+as2484                       Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 7.239e+07 (within it)
+as2664                       Realizable skew at qmin ((2^logI/J)q): 1.4e+08; winner skew 6.088e+07 (within it)
+as2664_box                   Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 6.022e+07 (above it); lead over the best finalist under it (skew 4.644e+07): 8.22%
+as2712                       Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 7.601e+07 (within it)
+as2982                       Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 1.335e+08 (above it); lead over the best finalist under it (skew 8.845e+07): 3.43%
+as3270_420                   Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.155e+07 (within it)
+as3270_c189                  Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 7.2e+07 (within it)
+as3270_control               Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.109e+07 (within it)
+as3366_c208                  Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.546%
+as3366_c208_last2            Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 2.291e+08 (above it); lead over the best finalist under it (skew 1.524e+08): 6.81%
+as3366_c208_union            Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.546%
+as3366_c208_wide             Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.546%
+as3366_q2_u360360            Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 3.008e+08 (above it; no finalist under it)
+as3366_q2_u720720            Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 2.257e+08 (above it); lead over the best finalist under it (skew 1.464e+08): 5.52%
+as33733380                   Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 5.28e+06 (within it)
+as33733380_nobound           Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 5.28e+06 (within it)
+as3373380                    Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.088e+07 (within it)
+as3408                       Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 5.582e+07 (above it); lead over the best finalist under it (skew 3.533e+07): 0.104%
+as3432                       Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 5.893e+07 (within it)
+as4788                       Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 6.248e+08 (above it); lead over the best finalist under it (skew 2.736e+08): 7.05%
+as4788_local                 Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 8.146e+08 (above it); lead over the best finalist under it (skew 1.644e+08): 0.347%
+as4788_pool                  Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 3.786e+08 (within it)
+as564_c205                   Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 2.766e+08 (above it); lead over the best finalist under it (skew 8.222e+07): 8.14%
+as933436-360360              Realizable skew at qmin ((2^logI/J)q): 3.2e+08; winner skew 2.627e+08 (within it)
+as933436                     Realizable skew at qmin ((2^logI/J)q): 3.2e+08; winner skew 2.529e+08 (within it)
+as9336                       Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 1.204e+07 (within it)
+as9336_c144_5min             Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 2.474e+06 (within it)
+as966                        Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 2.627e+08 (above it); lead over the best finalist under it (skew 1.098e+08): 12.5%
+backups/c156                 Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 9.922e+06 (within it)
+backups/c166                 Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 3.733e+06 (within it)
+backups/c170                 Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 3.734e+07 (within it)
+backups/c188                 Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 4.619e+07 (within it)
+backups/c207                 Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 6.064e+08 (above it); lead over the best finalist under it (skew 1.549e+08): 9.62%
+backups/c210                 Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 5.87e+08 (above it); lead over the best finalist under it (skew 1.579e+08): 0.656%
+c116-c6031bfb4652b0a7        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 8.756e+04 (within it)
+c134-38ea3fc063ed2caa        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 5.987e+05 (within it)
+c137-bb1a9628c05e27b6        Realizable skew at qmin ((2^logI/J)q): 5e+06; winner skew 1.749e+06 (within it)
+c144-c06ad6461e574e26        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 5.181e+06 (within it)
+c149-6e4bf5ac6fa32cb0        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.428e+06 (within it)
+c152-b4086d3d74317ed8        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 4.217e+06 (within it)
+c154-26a362a0d3362fc7        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.112e+07 (within it)
+c164-a79caad4d3406c52        Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 1.05e+07 (within it)
+c172_center                  Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 3.571e+07 (within it)
+c177-6b166ea6147c6257        Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 2.223e+07 (within it)
+c192                         Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 8.894e+07 (within it)
+c198-d67871d4b355dbc5        Realizable skew at qmin ((2^logI/J)q): 3.2e+08; winner skew 2.529e+08 (within it)
+c204_opt                     Realizable skew at qmin ((2^logI/J)q): 5.6e+08; winner skew 2.509e+08 (within it)
+c206_export                  Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 1.703e+08 (above it); lead over the best finalist under it (skew 1.468e+08): 4.2%
+c214                         Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 1.118e+09 (above it); lead over the best finalist under it (skew 3.289e+08): 3.74%
+c214_band                    Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 1.774e+08 (within it)
+c214_lambda                  Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 1.774e+08 (within it)
+c214_root_recovery           Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 1.774e+08 (within it)
+c214_root_stock              Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 1.774e+08 (within it)
+dec17/c137-ad7333dc0df3ddf3  Realizable skew at qmin ((2^logI/J)q): 5e+06; winner skew 3.217e+06 (within it)
+dec17/c159-c782494e8ccea47b  Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 1.29e+07 (within it)
+dec17/c177-74c86fb12d075b1f  Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 7.092e+06 (within it)
+dec17/c189-821aa570f86b8044  Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 5.72e+07 (within it)
+dec17/c193-127eafd2cc57d57d  Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 2.294e+08 (above it); lead over the best finalist under it (skew 8.379e+07): 4.58%
+dec17/c197-fdb2bc95e14bf422  Realizable skew at qmin ((2^logI/J)q): 3.2e+08; winner skew 1.06e+08 (within it)
+offset-window-as1134-scores/ Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 6.071e+07 (within it)
+offset-window-as1134-scores/ Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 9.738e+07 (within it)
+offset-window-scores/timed-0 Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 9.542e+07 (above it); lead over the best finalist under it (skew 3.301e+07): 1.06%
+offset-window-scores/timed-0 Realizable skew at qmin ((2^logI/J)q): 9e+07; winner skew 3.301e+07 (within it)
+rotation_replay/c177-first8  Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 2.971e+07 (within it)
+rotation_replay/c178-first7  Realizable skew at qmin ((2^logI/J)q): 1.4e+08; winner skew 6.088e+07 (within it)
+rotation_replay/c206-first5  Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 3.557e+08 (above it); lead over the best finalist under it (skew 1.496e+08): 7.65%
+rotation_replay/c206-first6  Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 1.703e+08 (above it); lead over the best finalist under it (skew 1.468e+08): 4.2%
+rotation_replay/c206-q001    Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 1.703e+08 (above it); lead over the best finalist under it (skew 1.468e+08): 4.2%
+rotation_replay/c217-q001    Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 3.786e+08 (within it)

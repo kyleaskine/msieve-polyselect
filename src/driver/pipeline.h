@@ -89,6 +89,10 @@ void run_pipeline(RunDir &run, const PipelineSettings &s, const PipelineExec &x,
  * skewopt, with e to its nine digits. The file's skew: line stays the pipeline's. */
 std::string best_poly_comment(const Json &winner, const std::string &params, const std::string &lattice,
                               const std::string &qband, const msieve839::Analysis &a);
+/* report.txt's realizable-skew line for a final pool ranked best first (empty without a
+ * usable lattice and qband); see pipeline_cmd.cpp. Advisory: it changes no ranking. */
+std::string realizable_skew_note(const std::vector<Json> &validated, const std::string &lattice,
+                                 const std::string &qband);
 /* that analysis of the winner's polynomial: msieve839::best_skew */
 msieve839::Analysis tracker_analysis(const Json &winner);
 
