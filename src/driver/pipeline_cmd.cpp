@@ -1139,7 +1139,9 @@ void Pipeline::export_results(size_t search_count, const std::vector<Json> &vali
             summary.set("depth_gate", depth_gate);
         summary.set("note", Json::string("Model ranking; no test sieving performed."));
         run_.write_partial(outputs[2], summary.dump() + "\n");
-        const std::string skew_note = realizable_skew_note(validated, S.lattice, S.qband);
+        std::string skew_note = realizable_skew_note(validated, S.lattice, S.qband);
+        if (!skew_note.empty())
+            skew_note += "\n";
         const std::string report =
             "GPU polynomial optimization complete\nRun: " + run_.dir() + "\nInputs: " + str(count_) +
             "; breadth searches: " + std::to_string(search_count) + "\nRanking: " + objective + "; " + S.params +

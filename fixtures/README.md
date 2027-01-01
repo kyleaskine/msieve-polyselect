@@ -8,6 +8,29 @@ golden runs' commands. Bit-exactness is defined against that environment.
 Regenerate the record with `python3 -I tools/reference_env.py > fixtures/reference_env.json`.
 Refreeze with `python3 -I tools/freeze_fixtures.py`; reruns leave identical files alone.
 
+## Three audit files lost with msieve-s's run directories (2027-01-01)
+
+`msieve-s/stage23_gpu/runs/` was deleted to free 80 GB. Eighteen of `SOURCES.tsv`'s 6,579
+entries are `method: link` rather than `copy`, because each is 0.5-2.4 GB -- but **`link`
+means a hard link, so fifteen of them survived the deletion**: the data lives on as long as
+one name does, and `fixtures/large/` holds the other name. Only the three
+`*/sopt_audit/sopt/e0_unsorted.txt` were *symbolic* links, and those three are gone.
+
+**Nothing reads them.** No test, gate, tool or Makefile target refers to `e0_unsorted.txt`;
+they were in `MANIFEST` and nowhere else, which is why `check-fixtures` was the only thing
+that noticed. The three `MANIFEST` lines and the three dangling links have been removed, so
+`check-fixtures` passes again (6,576 files) and `SOURCES.tsv` keeps the record of what they
+were. The three reference jobs' actual inputs -- `inputs/source.raw`,
+`preprocess/{msieve.dat.deduped.ms,cado_sopt_unsorted.txt,cado_sopt_output.txt,cado_results_sorted.ms}`
+for c180, c188 and c194, about 14 GB of hard links -- are all present, so **`gate-sopt`'s
+`e0` step and `gate-driver` still run**, as do every other gate and the host suite.
+
+A caution for anyone freeing space here again: `du -sh` counts a hard-linked file once per
+tree it appears in, so the 80 GB that `stage23_gpu/runs/` reported included roughly 14 GB
+that `fixtures/large/` also held and that was never going to be freed. The real gain was
+about 68 GB, which is what `df` showed. Check `SOURCES.tsv`'s method column, and
+`find fixtures/large -type l`, before deleting a tree the fixtures were frozen from.
+
 ## Committed
 
 | path | what | source | gate |

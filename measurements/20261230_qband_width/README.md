@@ -110,12 +110,12 @@ What is real is that a handful of high-skew winners are chosen on a margin finer
 model's accuracy. That is a resolution limit, not a bug, and the only way to improve it is
 calibrating the level against more test sieves — new sieving, not new code.
 
-Acted on: `src/driver/pipeline_cmd.cpp` now prints one line in `results/report.txt`, so a
+Acted on: `src/driver/skew_note.cpp` now prints one line in `results/report.txt`, so a
 run says for itself when its pick rests on a margin the model cannot resolve. For
 `as3366_c208` it reads
 
 ```
-Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.546%
+Realizable skew at qmin ((2^logI/J)q): 1.6e+08; winner skew 5.516e+08, 3.447x it; lead over the best finalist under it (skew 9.911e+07): 0.546%
 ```
 
 `report_line.py` reproduces the line from each run's `results/summary.json`, whose
@@ -125,10 +125,47 @@ quiet where it should:
 
 | | runs |
 |---|---|
-| winner within the realizable skew — line says only that | 56 |
-| winner above it, with a finalist under it to compare | 22 |
-| winner above it, no finalist under it | 1 |
-| of the 22, lead under 1.5% — the model cannot resolve these | **7** |
+| winner within the ceiling | 56 |
+| above it but inside the flat region (≤ 2×) — ratio shown, no lead | 15 |
+| above 2× — lead printed | 8 |
+| of those 8, lead under 1.5% — the model cannot resolve these | **4** |
+
+**The ceiling is an onset, not a cliff, so the lead is printed only beyond 2× it.** The
+calibration is the one test-sieved pair at this geometry (`../20261120_as3366_testsieve/`):
+`last2` at 2.29e8 is 1.43× the ceiling and **won**, while `union` at 5.52e8 is 3.45× it and
+sieved 14% worse at 60M, losing 1.2% overall. So the onset lies between 1.43× and 3.45×, and
+`../20261123_c217_ad/`'s window model agrees from the other side — flat to about 2.5× at
+I/J = 4, then 1.42 at 2.5× and 1.12 at 5× against a 1.53 baseline. With the band at 2× the
+line goes quiet on `last2` and still flags `union`, which is the behaviour the ground truth
+asks for.
+
+**The tolerance is ceiling-relative, and that is a choice — a correction to this README as
+first written.** It claimed a "looser 4×" would go quiet on `union` and that cuda-sieve
+`--auto` is more permissive than the band. Both are wrong, and wrong for the same reason: they
+compare a ceiling-relative threshold against a qmin-relative one. `--auto` raises qmin to
+0.25·skew once skew > 2e6 (`bench/autoparam.c:745`, and the same constant in its test-sieve
+recreation), so it acts at `skew > 4·qmin`, with no I/J term at all. Writing k = 2^logI/J so
+that ceiling = k·qmin, this note acts at `skew > 2k·qmin` while `--auto` acts at `skew > 4·qmin`:
+
+| | k = 2^logI/J | this note fires at | `--auto` acts at | |
+|---|---|---|---|---|
+| 13 tiers (C100–C209) | 2 | 4·qmin | 4·qmin | identical |
+| 4 tiers (C179, C200, C204, C220) | 4 | 8·qmin | 4·qmin | this note 2× more permissive |
+
+So at the calibration geometry (16,32768, k = 2) **2× of the ceiling *is* `--auto`'s rule**,
+and `--auto` agrees with the test sieve there rather than contradicting it: quiet on `last2`
+at 2.86·qmin, firing on `union` at 6.90·qmin. Ceiling-relative is kept anyway, because the
+ceiling is the quantity carrying the physics — it is the aspect ratio the q-lattice can
+realize, and it has the I/J in it that `--auto` drops. **The cost is that only k = 2 is
+calibrated by a test sieve**; on the four k = 4 tiers the sole support for 2× is the window
+model's flat-to-2.5×, and nothing here has sieved one. What the user judges too conservative
+is `--auto`'s *remedy*, raising qmin that far, which is a separate question from where to
+warn — and is why the 2e6 floor is all that is taken from it.
+
+The ratio is printed whatever the verdict, since where a winner sits is more use than the
+threshold itself. Two branches cover an absent comparison, because a region under the ceiling
+holding only the winner's own lower-skew rows is not an empty one; with the band in place
+both are latent across these 79 runs, and the lead is never taken against the winner itself.
 
 It changes no ranking and no other output. The line is built by `realizable_skew_note`
 (`src/driver/skew_note.cpp`, its own translation unit so the host tests can link it without

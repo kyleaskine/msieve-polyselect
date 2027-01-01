@@ -1,0 +1,20 @@
+== 60060: waiting 07:35:37
+== 07:36:22 still waiting for th== GPU idle across 12 samples over ~4 min 09:57:11
+== 60060: effort-0 sopt 08:12:24
+== 60060: 47308 exp_E values 08:13:45
+== 55440: waiting 08:13:45
+== 55440: stage 1 start 08:14:30
+== 55440: stage 1 done 08:35:33, 31749 hits
+== 55440: effort-0 sopt 08:35:33
+== 55440: 31749 exp_E values 08:36:44
+== 180180: waiting 08:36:44
+== 180180: stage 1 start 08:37:28
+== 180180: stage 1 done 09:21:07, 78673 hits
+== 180180: effort-0 sopt 09:21:07
+== 180180: 78673 exp_E values 09:22:49
+== 720720: waiting 09:22:49
+== 720720: stage 1 start 09:23:34
+== 720720: stage 1 done 09:51:37, 58397 hits
+== 720720: effort-0 sopt 09:51:37
+== 720720: 58397 exp_E values 09:53:02
+== sweep complete 09:53:02

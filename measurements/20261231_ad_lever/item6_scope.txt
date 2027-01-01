@@ -1,0 +1,75 @@
+Queue item 6 (the Bloom slice cap at a second record size): scoped 2026-12-31, NOT run.
+My 45-minute estimate was wrong; this is a throwaway-build A/B of about 1.5-2 h.
+
+What the cap actually does (src/stage1/filter_bloom.cu):
+
+    kMaxSliceEntries = 4000000                                              (line 42)
+    bloom_filter_slice_bits(record_size): doubles P until record_size >> bits <= cap
+    bloom_filter_chunk_records(): returns 1 whenever slicing is on (they are exclusive)
+
+So slicing only ever engages for record_size > 4,000,000 -- and no window we have measured
+is anywhere near it:
+
+    C217 (AS4788)  record_size = 3,160,247   -> slice_bits 0, no slicing, P = 1
+    C194           record_size =   680,825   -> slice_bits 0, no slicing, P = 1
+    C172           record_size =   296,843   -> slice_bits 0, no slicing, P = 1
+
+(Corrected: C172's 2,077,901 and C194's 2,042,475, as they appear in the 2026-12-22 rows,
+are FILL sizes -- chunk 7 x 296,843 and chunk 3 x 680,825. The three fills sit near 2.1M by
+construction, because that is what kBloomChunkEntries selects; the record sizes behind them
+span 10.6x. Confusing the two makes the cap look nearer than it is on C172 and further than
+it is on C217.)
+
+HOW CLOSE IS THE CAP, REALLY? Closer than "inert" suggests. Fitting the two windows where
+both the record size and the p range are known -- C194 p 6.09M-14.63M (width 8.53M) and C217
+p 38.11M-91.47M (width 53.36M) -- gives
+
+    record_size ~ p_width^0.837
+
+so reaching 4,000,000 needs a p range of 70.7M against C217's 53.4M: a factor of only 1.32.
+And p width falls with a_d as about a_d^-0.133 (this session's C198 logs: 20.7M at a_d 2520
+against 8.1M at 2882880), so either a job modestly larger than a C217 or a much smaller a_d
+at C217 crosses it. Crossing it turns slicing on at P = 2, which 2026-12-21 measured at
+1.26x the filter time -- paid silently, since nothing logs record_size or the slice decision.
+
+That changes the recommendation below from "low priority" to "do it before running anything
+much above a C217". The cheapest first step is not the A/B at all: it is logging record_size
+and slice_bits in the coefficient's log line, so that a job which crosses the threshold says
+so.
+
+Why instrumentation outranks the A/B, in one comparison. A peer session found a threshold bug
+of the same shape tonight -- a constant compared against a per-block row mean while block size
+scales as 1/sizeof(v_t), so one matrix reads above it at VBITS=64 and below at VBITS=128 -- and
+theirs costs 7.8% of throughput. But theirs is findable by benchmarking: a slower run is an
+artifact, and anyone comparing two vector widths trips over it. Ours produces no artifact at
+all. A job crosses 4,000,000, slicing engages at P = 2, the filter costs 1.26x forever, and
+nothing anywhere says why; it is findable only by someone going looking. That is the argument
+for the log line over the measurement -- not that the A/B is wrong, but that one line converts
+an unfalsifiable worry into a fact every future run reports about itself, while the A/B
+answers the question once for whoever happens to ask it. The 2026-12-20 row already queued the related pass-1 survivor count as "logging it needs
+another device-to-host copy a batch and is queued rather than added untested" -- record_size
+and slice_bits need no device round trip at all, since both are computed host-side in
+bloom_filter_launch.
+
+On every real window the cap is inert. That is why 2026-12-21's sweep could only go
+DOWNWARD (smaller caps, forcing more passes) and why its own note says "a 10,000,000-entry
+slice would survive at 57.8%, so 4,000,000 is what was measured, not what was shown best".
+Sweeping down re-confirms P = 1 is best; it cannot show where the ceiling belongs.
+
+What the real test needs, which is why it is not a 45-minute job:
+
+  1. A window whose record_size exceeds 4,000,000, so slicing actually turns on. The
+     cheapest route is the C217 window with a widened p range (--p-scale is a production
+     flag), rather than a larger composite.
+  2. Two builds. kMaxSliceEntries is a constexpr and the nine environment knobs the 2026-12-21
+     harness used were deliberately not ported (2026-12-22 status row), so comparing a 4M cap
+     against a raised one means building both.
+  3. nsys for the measurement. Wall time and engine_ms both failed here before: the user's
+     sievers moved engine_ms from 6,618 to 13,183 ms between two identical rounds of the same
+     arm, a factor of two against the few per cent the arms differ by. The whole filter is one
+     cooperative launch, so CUPTI's device time for that kernel IS the quantity.
+
+Worth noting for whoever picks this up: since the cap is inert on every window we run, its
+value is currently a latent choice, not a live tuning parameter. The question is whether a
+future larger job would want slicing at all, which makes this lower priority than its place
+in the queue suggested.

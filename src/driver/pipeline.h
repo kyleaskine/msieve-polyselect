@@ -90,7 +90,8 @@ void run_pipeline(RunDir &run, const PipelineSettings &s, const PipelineExec &x,
 std::string best_poly_comment(const Json &winner, const std::string &params, const std::string &lattice,
                               const std::string &qband, const msieve839::Analysis &a);
 /* report.txt's realizable-skew line for a final pool ranked best first (empty without a
- * usable lattice and qband); see pipeline_cmd.cpp. Advisory: it changes no ranking. */
+ * usable lattice and qband); see skew_note.cpp. No trailing newline: the caller adds one,
+ * so a new branch cannot silently run the line into the next. Advisory: changes no ranking. */
 std::string realizable_skew_note(const std::vector<Json> &validated, const std::string &lattice,
                                  const std::string &qband);
 /* that analysis of the winner's polynomial: msieve839::best_skew */

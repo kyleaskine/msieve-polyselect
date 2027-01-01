@@ -1,0 +1,40 @@
+=== phase 1: hit rate against a_d (interleaved, serpentine within each round) ===
+  a_d         rounds    hits/s       sd  ln rate
+  2520             5    13.346    0.022   2.5912
+  55440            5    20.167    0.000   3.0040
+  180180           5    23.113    0.067   3.1404
+  720720           5    28.483    0.137   3.3493
+  2882880          5    36.156    0.393   3.5879
+
+  pooled r = 0.1394  (R^2 0.99588, s.e. 0.0052)
+  per complete round: 0.1387 0.1376 0.1410 0.1400 0.1396
+  across rounds: mean 0.1394 sd 0.0013
+
+=== phase 2: exp_E tail position against a_d, at one common norm ===
+  a_d                n alpha_proj       mean     f0.002
+  2520           35230   -1.6947    58.9101    55.4600
+  55440          11091   -1.9560    58.8639    55.6100
+  180180         27757   -2.0233    58.9308    55.7400
+  720720         21060   -2.1533    58.9120    55.6800
+  2882880        21996   -2.1858    59.0026    55.8300
+
+  tail - alpha_proj = const + c*ln(a_d):
+  depth              c       R^2      s.e.
+  f0.001        0.1209   0.85607    0.0286
+  f0.002        0.1212   0.98503    0.0086
+  f0.005        0.1289   0.98122    0.0103
+  f0.01         0.1273   0.99020    0.0073
+
+  theta (nats per e-fold of rank, ranks 1-20): per arm 0.523 0.240 0.412 0.715 0.414, median 0.4141
+
+=== net cost of a_d per nat, and the rule it implies ===
+  net = c - theta*r;  include p at exponent e+1 while p^(e+1) < 1/net
+  depth              c   theta*r       net     1/net
+  f0.001        0.1209    0.0577    0.0632      15.8
+  f0.002        0.1212    0.0577    0.0635      15.7
+  f0.005        0.1289    0.0577    0.0711      14.1
+  f0.01         0.1273    0.0577    0.0696      14.4
+
+  (the published sweep read c = 0.1185 at f0.002, theta*r = 0.047,
+   net = 0.0715 and a threshold of 14, from four arms over 13x with its
+   720720 point at a different effective norm.)

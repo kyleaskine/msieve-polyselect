@@ -63,6 +63,26 @@ echo "crash_driver: uninterrupted run in $(($(date +%s) - start)) s, $(grep -c c
 # best.poly opens with its msieve-style comment, and polyselect annotate, which writes
 # that comment into runs exported before it, gives the export's bytes; a best.poly that
 # isn't the winner's is refused
+# The realizable-skew note's trailing newline is added by export_results, not by
+# realizable_skew_note itself, so nothing in the C++ guarantees the line is terminated; it
+# was caught once by reading a report by hand. This run sets --lattice and --qband, so its
+# report carries the note: assert it occupies whole lines of its own and that the line after
+# it is "Final validation:". Dropping the "\n" in export_results runs the two together and
+# every other check here still passes.
+report=$run/results/report.txt
+if ! grep -q '^Realizable skew at qmin ' "$report"; then
+    echo "crash_driver: report.txt carries no realizable-skew note, though --lattice is set"
+    exit 1
+fi
+if ! awk '/^Realizable skew at qmin /{ if ($0 ~ /Final validation:/) bad = 1;
+                                       getline nxt;
+                                       if (nxt !~ /^Final validation:/) bad = 1 }
+          END { exit bad ? 1 : 0 }' "$report"; then
+    echo "crash_driver: the realizable-skew note is not a whole line before Final validation:"
+    grep -A1 '^Realizable skew at qmin ' "$report"
+    exit 1
+fi
+
 best=$run/results/best.poly
 cp "$best" "$work/best.export"
 if ! head -n 2 "$best" | grep -Eq '^# C[0-9]+ window [0-9.e+]+ MurphyE ' ||

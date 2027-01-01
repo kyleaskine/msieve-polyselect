@@ -1,0 +1,27 @@
+Realizable-skew note: branches exercised end to end in a real results/report.txt
+(queue item 4 / code-review finding 8), 2026-12-31. CPU only, seconds per case.
+
+Input: the committed C188 e0 sample through tests/crash_driver.sh's cut-down CPU
+pipeline. Each case is its own run directory, because check_pipeline_signature refuses
+a run whose scoring settings changed and --lattice/--qband reach the scorer.
+
+probe     Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 9.399e+06, 0.094x it (within it)
+flat      Realizable skew at qmin ((2^logI/J)q): 6e+06; winner skew 9.399e+06, 1.57x it (within the measured flat region, which reaches about 2x)
+nothing   Realizable skew at qmin ((2^logI/J)q): 3e+06; winner skew 9.399e+06, 3.13x it (above it; nothing in the pool is under it)
+lead      Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 9.399e+06, 0.47x it (within it)
+          ^^ THIS CASE MISSED ITS BRANCH. It was built to float a high-skew winner with a
+          high qmin (skewbranch.sh:64) and did not: the winner is inside the ceiling, so this
+          row exercises the same branch as `probe`, not the lead branch. The three rows above
+          reached the branch each was built for; this one is a negative result. The lead
+          branch is therefore still unit-tested only (tests/test_driver.cpp), and the reason
+          is structural: it fires only when the winner's skew exceeds twice that of a
+          positively-scored finalist, and this fixture's pool spans 7.446e6-1.847e8 with the
+          winner at 9.399e6, so its low cluster sits within 1.26x of the winner and its high
+          cluster never tops the pool. Four qbands were tried (3,230000000,7;
+          10000000,50000000,7; 50000000,2000000000,7; 100000,1000000,7) and none produces a
+          high-skew winner. 8 of the 79 real runs on disk do produce this branch.
+
+Also confirmed on a real 370-finalist pool (a copy of runs/as4788_pool, its own flags,
+only checkpoints/export.json removed):
+          Realizable skew at qmin ((2^logI/J)q): 3.8e+08; winner skew 3.786e+08, 0.996x it (within it)
+          -- byte-identical to report_line.py's line for that run.

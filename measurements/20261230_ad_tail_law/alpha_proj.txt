@@ -1,0 +1,34 @@
+Mean projective alpha of every effort-0 hit, against the closed form.
+
+       a_d       hits     measured    predicted      diff
+       840      86329      -1.8825      -1.5726   -0.3100
+      1260     141031      -1.9207      -1.6080   -0.3127
+      1680     256888      -1.9312      -1.6159   -0.3153
+      2520     403237      -2.0103      -1.6947   -0.3156
+      5040     281870      -2.0579      -1.7380   -0.3199
+     27720     192599      -2.2377      -1.9126   -0.3251
+
+  Differences between a_d (the formula is a per-prime expectation, so the level carries
+  an offset; the differences are what it claims to predict):
+
+                pair     measured    predicted      diff
+         840 -> 1260      -0.0381      -0.0354   -0.0027
+         840 -> 1680      -0.0487      -0.0433   -0.0054
+         840 -> 2520      -0.1277      -0.1221   -0.0057
+         840 -> 5040      -0.1754      -0.1654   -0.0100
+        840 -> 27720      -0.3552      -0.3401   -0.0151
+
+  worst disagreement over a 0.340-nat range: 0.0151 nats
+
+=== why it does not reach exp_E: the mean decomposition, against the smallest a_d ===
+
+       a_d    lognorm  d lognorm     d proj     d rest    d exp_E
+       840    52.6665    +0.0000    +0.0000    +0.0000    +0.0000
+      1260    52.6377    -0.0288    -0.0381    +0.0657    -0.0012
+      1680    52.6250    -0.0415    -0.0487    +0.1078    +0.0177
+      2520    52.6032    -0.0633    -0.1277    +0.1646    -0.0264
+      5040    52.5618    -0.1047    -0.1754    +0.2779    -0.0022
+     27720    52.4645    -0.2020    -0.3552    +0.5394    -0.0178
+
+  Each row is an identity: d lognorm + d proj + d rest = d exp_E. The first two are
+  gains and the third is what they cost; across a 33x range of a_d they nearly cancel.

@@ -520,12 +520,12 @@ void check_policies()
     printf("policies: the e0 key's two orders; a run keeps the policy it started with\n");
 }
 
-} // namespace
-
-// report.txt's realizable-skew line (src/driver/pipeline_cmd.cpp). The lattice reaches a skew
+// report.txt's realizable-skew line (src/driver/skew_note.cpp). The lattice reaches a skew
 // of only about (2^logI/J)q, so the line says whether the winner is inside that and, if not,
 // how far it leads the best finalist that is. It is advisory and changes no ranking, so the
-// point of this check is the three branches and the exact text.
+// point of this check is all six branches and the exact text: within the ceiling, within the
+// measured flat region, below the skew floor, a lead over the best finalist under the ceiling,
+// only the winner's own rows under it, and nothing under it at all.
 void check_skew_note()
 {
     // one finalist: its score, its skew, and the Y1 that tells its polynomial from another's.
@@ -548,17 +548,40 @@ void check_skew_note()
 
     // a winner the lattice can realize: the line says so and stops
     CHECK(realizable_skew_note(pool({row("100.0", "100000000.0", "7"), row("99.5", "99110000.0", "9")}), lat,
-                               qb) == head + "1e+08 (within it)\n");
+                               qb) == head + "1e+08, 0.625x it (within it)");
 
     // above the ceiling: the lead is over the best-scoring row under it, not the first
     CHECK(realizable_skew_note(pool({row("100.0", "551600000.0", "7"), row("98.0", "99110000.0", "9"),
                                      row("99.5", "99110000.0", "11")}),
                                lat, qb) ==
-          head + "5.516e+08 (above it); lead over the best finalist under it (skew 9.911e+07): 0.503%\n");
+          head + "5.516e+08, 3.447x it; lead over the best finalist under it (skew 9.911e+07): 0.503%");
 
     // the winner's own lower-skew configuration (same Y1) is the winner, not a rival
     CHECK(realizable_skew_note(pool({row("100.0", "551600000.0", "7"), row("99.5", "100000000.0", "7")}), lat,
-                               qb) == head + "5.516e+08 (above it; no finalist under it)\n");
+                               qb) == head + "5.516e+08, 3.447x it (above it; only the winner's own lower-skew rows are under it)");
+
+    // the other absent-flat case: nothing at all under the ceiling, not even the winner
+    CHECK(realizable_skew_note(pool({row("100.0", "551600000.0", "7"), row("99.5", "400000000.0", "9")}), lat,
+                               qb) == head + "5.516e+08, 3.447x it (above it; nothing in the pool is under it)");
+
+    // just above the ceiling but inside the measured flat region: no lead, no alarm
+    CHECK(realizable_skew_note(pool({row("100.0", "240000000.0", "7"), row("99.5", "99110000.0", "9")}), lat,
+                               qb) == head + "2.4e+08, 1.5x it (above it, but within the measured flat region, which reaches about 2x)");
+
+    // The two quiet verdicts overlap on the small tiers, whose ceilings (0.8e6-1.6e6 in
+    // polyselect-defaults.json) sit entirely below the 2e6 floor, so a winner can be inside the
+    // flat region AND under the floor at once. The flat region must win, being the calibrated
+    // statement: ceiling 1.2e6, winner 1.9e6, 1.583x it, both branches eligible.
+    CHECK(realizable_skew_note(pool({row("100.0", "1900000.0", "7"), row("99.5", "1100000.0", "9")}), lat,
+                               "600000,500000000,7") ==
+          "Realizable skew at qmin ((2^logI/J)q): 1.2e+06; winner skew 1.9e+06, 1.583x it"
+          " (above it, but within the measured flat region, which reaches about 2x)");
+
+    // far above a tiny ceiling, but a skew this low never binds (cuda-sieve --auto's 2e6)
+    CHECK(realizable_skew_note(pool({row("100.0", "1000000.0", "7"), row("99.5", "900.0", "9")}), lat,
+                               "1000,500000000,7") ==
+          "Realizable skew at qmin ((2^logI/J)q): 2000; winner skew 1e+06, 500x it"
+          " (above it, but a skew this low does not bind)");
 
     // nothing to say without a lattice, with an unusable band, or with no finalists
     const std::vector<Json> one = pool({row("100.0", "551600000.0", "7")});
@@ -566,8 +589,11 @@ void check_skew_note()
     CHECK(realizable_skew_note(one, lat, "").empty());
     CHECK(realizable_skew_note(one, lat, "500000000,80000000,7").empty());
     CHECK(realizable_skew_note({}, lat, qb).empty());
-    printf("realizable skew: report.txt's line, its three branches and the winner's own rows\n");
+    printf("realizable skew: report.txt's line, its six branches and the winner's own rows\n");
 }
+
+} // namespace
+
 
 int main(int, char **argv)
 {

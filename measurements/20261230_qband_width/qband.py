@@ -103,6 +103,9 @@ def width():
         ratios.append(supply / need)
         print("%-28s %-24s %4.3g-%-6.3g %11.3g %11.3g %6.2fx"
               % (name[:28], pr, q[0], q[-1], sq, supply, supply / need))
+    if not ratios:
+        print("\nno runs matched (this mode reads only runs whose params start with 'job:')")
+        return
     ratios.sort()
     print("\n%d runs: min %.2fx, median %.2fx, max %.2fx"
           % (len(ratios), ratios[0], st.median(ratios), ratios[-1]))
