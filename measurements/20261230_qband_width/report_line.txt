@@ -50,6 +50,7 @@ c149-6e4bf5ac6fa32cb0        Realizable skew at qmin ((2^logI/J)q): 2e+07; winne
 c152-b4086d3d74317ed8        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 4.217e+06, 0.2109x it (within it)
 c154-26a362a0d3362fc7        Realizable skew at qmin ((2^logI/J)q): 2e+07; winner skew 1.112e+07, 0.5558x it (within it)
 c164-a79caad4d3406c52        Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 1.05e+07, 0.21x it (within it)
+c168-83d2bbe2b9aaec73        Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 1.358e+07, 0.2717x it (within it)
 c172_center                  Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 3.571e+07, 0.7142x it (within it)
 c177-6b166ea6147c6257        Realizable skew at qmin ((2^logI/J)q): 5e+07; winner skew 2.223e+07, 0.4447x it (within it)
 c192                         Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 8.894e+07, 0.8894x it (within it)

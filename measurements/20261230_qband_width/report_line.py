@@ -63,9 +63,13 @@ for fp in sorted(glob.glob(ROOT + "/*/results/summary.json") + glob.glob(ROOT + 
     # winner's own lower-skew rows, so the two absent-flat cases can be told apart.
     flat, any_under = None, False
     for r in fin:
-        if abs(float(r["poly"]["skew"])) > ceiling or not float(r["score"]) > 0:
+        if abs(float(r["poly"]["skew"])) > ceiling:
             continue
+        # any_under answers "is anything under the ceiling", so it must not depend on the
+        # score filter; the filter stays on the flat selection. Mirrors skew_note.cpp.
         any_under = True
+        if not float(r["score"]) > 0:
+            continue
         if not same_poly(r, win) and (flat is None or float(r["score"]) > float(flat["score"])):
             flat = r
     line = "Realizable skew at qmin ((2^logI/J)q): %s; winner skew %s, %sx it" % (

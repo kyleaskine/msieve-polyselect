@@ -136,7 +136,11 @@ The scripts address `build/adtest_c198/` by absolute path and read `N.txt` and
     mkdir -p build/adtest_c198
     cp measurements/20261231_ad_c198_sweep/*.sh measurements/20261231_ad_c198_sweep/*.py \
        measurements/20261231_ad_c198_sweep/N.txt build/adtest_c198/
-    for a in 2520 55440 720720 2882880; do echo $a > build/adtest_c198/coeff_$a.txt; done
+    for a in 55440 60060 180180 720720; do echo $a > build/adtest_c198/coeff_$a.txt; done
+
+(Those four are what `sweep.sh` iterates, not ad_lever's five. An earlier version of
+this block listed ad_lever's coefficients by mistake, so following it would have left
+`sweep.sh` reading three files that do not exist.)
 
     sh build/adtest_c198/sweep.sh      # four arms, about 2.2 h of GPU
     sh build/adtest_c198/rate_ab.sh    # the interleaved rate control, about 15 min

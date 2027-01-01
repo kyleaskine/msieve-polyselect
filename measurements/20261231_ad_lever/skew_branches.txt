@@ -5,6 +5,13 @@ Input: the committed C188 e0 sample through tests/crash_driver.sh's cut-down CPU
 pipeline. Each case is its own run directory, because check_pipeline_signature refuses
 a run whose scoring settings changed and --lattice/--qband reach the scorer.
 
+NOTE (2027-01-01): the four transcripts below were captured on 2026-12-31, BEFORE the
+code review changed the note's ratio to %.4g and added "above it" to the flat-region
+branch. They are kept as the record of what was run, not of what the current build
+prints. Today's build would give, for the same cases: probe 0.09399x, flat 1.567x
+"(above it, but within the measured flat region, which reaches about 2x)", nothing
+3.133x, lead 0.47x. The branch each case reached is unaffected.
+
 probe     Realizable skew at qmin ((2^logI/J)q): 1e+08; winner skew 9.399e+06, 0.094x it (within it)
 flat      Realizable skew at qmin ((2^logI/J)q): 6e+06; winner skew 9.399e+06, 1.57x it (within the measured flat region, which reaches about 2x)
 nothing   Realizable skew at qmin ((2^logI/J)q): 3e+06; winner skew 9.399e+06, 3.13x it (above it; nothing in the pool is under it)

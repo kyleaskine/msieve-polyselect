@@ -125,10 +125,14 @@ quiet where it should:
 
 | | runs |
 |---|---|
-| winner within the ceiling | 56 |
+| winner within the ceiling | 57 |
 | above it but inside the flat region (≤ 2×) — ratio shown, no lead | 15 |
 | above 2× — lead printed | 8 |
 | of those 8, lead under 1.5% — the model cannot resolve these | **4** |
+
+80 runs as of 2027-01-01, not the 79 first published: `c168-83d2bbe2b9aaec73` was added when
+that job reached scoring, and it is a quiet one (winner skew 1.358e7 against a 5e7 ceiling,
+0.2717× it, within). The other 79 rows are unchanged.
 
 **The ceiling is an onset, not a cliff, so the lead is printed only beyond 2× it.** The
 calibration is the one test-sieved pair at this geometry (`../20261120_as3366_testsieve/`):
@@ -170,7 +174,7 @@ both are latent across these 79 runs, and the lead is never taken against the wi
 It changes no ranking and no other output. The line is built by `realizable_skew_note`
 (`src/driver/skew_note.cpp`, its own translation unit so the host tests can link it without
 pipeline_cmd.o's GPU backends), and `check_skew_note` in `tests/test_driver.cpp` pins the
-exact text of all three branches, the choice of the best-scoring row under the ceiling, and
+exact text of all six branches, the choice of the best-scoring row under the ceiling, and
 the case where the only row under it is the winner's own lower-skew configuration. `make
 test`: 11 programs, 0 failed; `make check-standalone`: clean.
 

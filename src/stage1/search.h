@@ -78,6 +78,20 @@ struct BatchStats {
        the device, so the count describes this invocation, as the resume line already says
        of the non-replay counters. */
     uint32_t filter_fallbacks = 0;
+    /* The filter's record geometry, the largest any batch of the coefficient had: the
+       entries in one record, and the two numbers bloom_filter_slice_bits/_chunk_records
+       derive from it. All three describe the cooperative filter, which is the only one with
+       a record geometry -- the packed path walks the batch itself -- so they stay 0 on a
+       coefficient that never ran it, and the log says "record n/a" rather than printing a
+       "slices 1" that would read as "slicing did not engage".
+       Logged because slice_bits > 0 means a record exceeded kMaxSliceEntries and the
+       filter is making P = 2 or more passes over every key, measured at 1.26x the filter's
+       time on 2026-12-21 -- and nothing else in the log would say so. The cap is not
+       reached by any window this project has run (C217's record is about 3.4M at
+       production's m48_s6.0 against a 4,000,000 cap), so these are expected to read
+       slice_bits 0; the point is that a larger job says otherwise in its own log rather
+       than silently running slower. Host-side arithmetic, no device round trip. */
+    uint32_t filter_record_size = 0, filter_slice_bits = 0, filter_chunk_records = 0;
     /* the GPU's time from the engine's start to its end on the lane's stream; on several
        lanes the others' work runs in between, so summed over a coefficient's batches it
        is more than the GPU's busy time and can pass the wall time */

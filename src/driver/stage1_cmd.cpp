@@ -70,6 +70,27 @@
 #include "stage1/search.h"
 #include "stage1/stage1_gpu.h"
 
+namespace {
+
+/* The cooperative filter's record geometry for the coefficient's log line. Only that filter
+   has a record geometry: the packed path walks the batch itself, so on a run that never ran
+   the cooperative one there is nothing to report, and saying "slices 1" there would read as
+   "slicing did not engage" when the concept does not apply at all. Hence the explicit n/a,
+   which is also what a lane that gave the filter up for the whole coefficient prints.
+   `slices` is 1 << slice_bits, since the field is a shift: 1 means one pass over each key,
+   and anything above it means the filter is making that many passes over every key. */
+std::string filter_geometry(const ps::s1::BatchStats &e)
+{
+    if (!e.filter_record_size)
+        return "record n/a (no cooperative-filter batch)";
+    char buf[128];
+    std::snprintf(buf, sizeof buf, "record %u entries, slices %u, chunk %u", e.filter_record_size,
+                  1u << e.filter_slice_bits, e.filter_chunk_records);
+    return buf;
+}
+
+} // namespace
+
 namespace ps {
 
 std::atomic<int> g_stage1_interrupts{0};
@@ -801,7 +822,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
                 "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s%s, "
                 "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
-                "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u; planes max %u (%llu multi)\n",
+                "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u; planes max %u (%llu multi); %s\n",
                 ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
                 (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
                 (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
@@ -812,7 +833,7 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 (unsigned long long)res.engine.matched, res.engine.bucket_max, res.engine.bucket_grows,
                 res.engine.candidate_grows, res.engine.found_grows, res.engine.hash_caps,
                 res.engine.hash_cuts, res.engine.filter_fallbacks, res.max_aprog_vals,
-                (unsigned long long)res.multi_plane_batches);
+                (unsigned long long)res.multi_plane_batches, filter_geometry(res.engine).c_str());
         fflush(log_.get());
         decide_stop();
         if (on_publish)

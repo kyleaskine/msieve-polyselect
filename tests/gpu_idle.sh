@@ -18,6 +18,49 @@
 #                  reads as idle. Set GPU_MEM_MAX to a few hundred MiB there. The
 #                  utilization limit is the primary check in either case; this one is a
 #                  secondary signal whose threshold is a property of the machine.
+#                  The baseline is a range, not a floor: 2137 MiB measured 2027-01-01 with
+#                  64 browser-engine processes live -- 45 firefox.exe, 12
+#                  msedgewebview2.exe and 7 msedge.exe -- against the 3.0 GiB above. Only
+#                  Firefox was open: WebView2 is the runtime other apps embed (Widgets,
+#                  Teams, Outlook), and the msedge.exe are Edge's startup-boost preload,
+#                  resident with no window. So counting processes overstates what the user
+#                  has running, and a grep for "msedge" counts WebView2 as a browser.
+#                  Observed the same day, minutes apart and with nothing of this project's
+#                  running: 2137 -> 4408 -> 2050 MiB. The 4408 refused this gate, and the
+#                  card was idle again 30 s later, so **the refusal is real but transient**
+#                  and a retry clears it. Nothing appeared in --query-compute-apps for it.
+#                  Which of nvidia-smi's numbers to trust from WSL was settled by
+#                  measurement on 2027-01-01: --query-gpu=memory.used reported **2172 MiB
+#                  with --query-compute-apps listing zero processes**, nothing of this
+#                  project's running. So the **aggregate does see Windows-side allocations**
+#                  and is a valid instrument for them; it is the **process list that is
+#                  blind**, since it enumerates only WSL clients and is usually empty even
+#                  for those. Do not conclude from an empty process list that the memory is
+#                  unaccounted for or that the figure is wrong -- and note this applies to
+#                  cudaMemGetInfo too, which reads the same driver total, so a guard that
+#                  samples free VRAM at start-up is reading the desktop along with
+#                  everything else. (The cuda-sieve session read it the other way, that WSL
+#                  cannot see Windows allocations at all; the distinction is aggregate
+#                  versus attribution.) It was **another
+#                  agent session's GPU work** (the user identified it; this session had
+#                  guessed ecm_client.py from the processes it could see, and guessed
+#                  wrong). The peer had said it was on CPU-only work and that was true
+#                  when written -- its user cleared it minutes later -- so the lesson is
+#                  not that such a report is unreliable but that it is a snapshot, stale
+#                  on arrival, exactly like one nvidia-smi sample. Neither an agent's
+#                  account nor a single reading tells you what the card is doing now. Do not
+#                  read a refusal here as "someone else has a long job" without sampling
+#                  again, do not read a pass as "the card is mine", and do not raise
+#                  GPU_MEM_MAX to stop the refusals: a threshold above 4.4 GiB would no
+#                  longer catch a real second worker, which is the thing it exists for. So ~2.0-3.0 GiB is the desktop's span, and which end you get
+#                  depends on what the open tabs are doing, not on how many there are.
+#                  4096 is still right *for a gate*, where a false refusal costs one retry,
+#                  but it is the wrong number to reserve VRAM against: a job sized against
+#                  4096 refuses configurations that run, and one sized against 2.0 GiB
+#                  fails when the desktop takes 3.0. Budget against the top of the range,
+#                  gate against 4096. (The span matters to anyone fitting a job into the
+#                  last gigabyte; raised by the cuda-sieve session, whose 16-slab geometry
+#                  runs with 0.74 GB spare, and verified here independently.)
 #   FORCE_GPU=1    skip the check
 [ "${FORCE_GPU:-}" = 1 ] && exit 0
 q=$(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>/dev/null) ||

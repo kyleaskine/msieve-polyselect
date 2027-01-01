@@ -1,0 +1,73 @@
+# central case: T_sieve from the C104-C158 fit, sigma 0.033, elasticity 1
+skip as933436-360360            units  1, timed coeff lines  1
+skip as9336_c144_5min           units  0, timed coeff lines  1
+skip c134-38ea3fc063ed2caa      units  2, timed coeff lines  2
+skip c137-bb1a9628c05e27b6      units  2, timed coeff lines  2
+skip c144-c06ad6461e574e26      units  2, timed coeff lines  2
+skip c168-83d2bbe2b9aaec73      units 15, timed coeff lines  3
+
+T_sieve scale 1x, sigma 0.033, elasticity 1
+
+run                     dig   u stage1 h  sieve h   full h   unit each rule stops at
+as4788_local            217   3    91.67   684.65   776.32   t*=1   1/3=1   ad=0   cal=1   orcl=0  
+c149-6e4bf5ac6fa32cb0   149  12     0.19     0.87     1.06   t*=2   1/3=7   ad=0   cal=3   orcl=1  
+c152-b4086d3d74317ed8   152  12     0.23     1.16     1.39   t*=3   1/3=6   ad=0   cal=4   orcl=0  
+c154-26a362a0d3362fc7   154  11     0.31     1.42     1.72   t*=2   1/3=4   ad=0   cal=2   orcl=3  
+c164-a79caad4d3406c52   164  15     1.42     3.78     5.20   t*=2   1/3=6   ad=0   cal=4   orcl=0  
+c172_center             172  15     2.63     8.28    10.92   t*=1   1/3=7   ad=0   cal=3   orcl=1  
+
+Saving against running every coefficient, per run (the sum is meaningless here:
+the C217 is 97% of it), plus the decision point each rule picked.
+
+run                          t*      1/3 adaptive adapt-cal   oracle
+as4788_local              -3.3%    -3.3%    -3.7%     -3.3%    -3.7%
+c149-6e4bf5ac6fa32cb0    -11.7%    -7.2%    -8.9%    -10.7%   -12.5%
+c152-b4086d3d74317ed8    -12.9%    -9.6%   -15.1%    -11.7%   -15.1%
+c154-26a362a0d3362fc7     -8.4%   -10.8%   -10.5%     -8.4%   -10.8%
+c164-a79caad4d3406c52    -24.3%   -17.3%   -26.4%    -21.2%   -26.4%
+c172_center              -16.3%   -11.1%   -10.8%    -14.1%   -16.3%
+
+tstar     median  -12.3%   best  -24.3%   worst   -3.3%
+third     median  -10.2%   best  -17.3%   worst   -3.3%
+adaptive  median  -10.7%   best  -26.4%   worst   -3.7%
+adapt_cal median  -11.2%   best  -21.2%   worst   -3.3%
+oracle    median  -13.8%   best  -26.4%   worst   -3.7%
+
+At each decision point: families / r_hat*t at sigma=0.033 / sigma fitted there.
+r_hat*t near 1 is the intended average-case behaviour.
+
+  as4788_local           53/0.34/0.044 190/0.66/0.037 300/0.87/0.034
+  c149-6e4bf5ac6fa32cb0  26/0.15/0.053 41/0.18/0.055 57/0.47/0.045 78/0.79/0.035 95/0.91/0.033 113/1.17/0.030 121/1.17/0.030 137/1.32/0.029 186/0.51/0.041 227/0.59/0.040 265/0.75/0.037 300/0.77/0.036
+  c152-b4086d3d74317ed8  23/0.01/0.101 32/0.02/0.086 51/0.08/0.069 58/0.08/0.069 78/0.18/0.056 100/0.20/0.054 121/0.23/0.051 144/0.26/0.050 207/0.45/0.042 232/0.48/0.041 279/0.54/0.040 300/0.54/0.040
+  c154-26a362a0d3362fc7  16/0.03/0.091 31/0.29/0.053 61/0.95/0.031 104/0.37/0.047 135/0.41/0.045 175/0.60/0.038 220/0.65/0.037 243/0.76/0.035 260/0.76/0.035 281/0.82/0.034 300/0.82/0.034
+  c164-a79caad4d3406c52  14/0.00/0.148 20/0.01/0.114 32/0.09/0.069 40/0.11/0.063 73/0.22/0.051 96/0.25/0.051 102/0.32/0.047 122/0.37/0.045 149/0.57/0.039 181/0.67/0.037 194/0.70/0.037 210/0.83/0.034 226/0.91/0.033 252/1.05/0.031 300/1.22/0.030
+  c172_center            13/0.00/0.131 40/0.01/0.103 51/0.02/0.086 74/0.04/0.069 87/0.05/0.065 97/0.09/0.059 109/0.04/0.066 132/0.06/0.063 154/0.13/0.059 177/0.22/0.054 213/0.25/0.048 256/0.14/0.055 267/0.14/0.055 289/0.14/0.055 300/0.14/0.055
+
+# T_sieve x0.3
+tstar     median  -35.9%   best  -53.6%   worst  -20.0%
+third     median  -24.3%   best  -35.3%   worst  -11.0%
+adaptive  median  -35.9%   best  -53.6%   worst  -20.0%
+adapt_cal median  -33.2%   best  -49.3%   worst  -20.0%
+oracle    median  -35.9%   best  -53.6%   worst  -20.0%
+
+# T_sieve x3.0
+tstar     median   -2.9%   best   -7.5%   worst   +0.0%
+third     median   -3.3%   best   -7.1%   worst   -0.3%
+adaptive  median   +0.3%   best  -10.7%   worst   +5.8%
+adapt_cal median   -1.8%   best   -7.1%   worst   +0.0%
+oracle    median   -4.0%   best  -10.7%   worst   -0.3%
+
+# sigma 0.018
+tstar     median  -12.1%   best  -25.3%   worst   -3.7%
+third     median  -10.2%   best  -17.3%   worst   -3.3%
+adaptive  median  -10.7%   best  -26.4%   worst   -3.7%
+adapt_cal median  -11.2%   best  -21.2%   worst   -3.3%
+oracle    median  -13.8%   best  -26.4%   worst   -3.7%
+
+# sigma 0.060
+tstar     median  -10.9%   best  -21.2%   worst   -3.3%
+third     median  -10.2%   best  -17.3%   worst   -3.3%
+adaptive  median   -8.9%   best  -26.4%   worst   +0.0%
+adapt_cal median  -11.2%   best  -21.2%   worst   -3.3%
+oracle    median  -13.8%   best  -26.4%   worst   -3.7%
+

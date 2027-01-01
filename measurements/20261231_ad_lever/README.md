@@ -156,6 +156,88 @@ The whole measured spread over 1143x is only **0.145 nats**, so per unit time th
 a_d is far flatter than per hit -- which is the practical finding. Which arm "wins" even
 changes with tail depth (720720 at f0.001 and f0.002, 55440 at f0.005 and f0.01).
 
+## Superseded by two results from review (2027-01-01)
+
+A review (Gemini, via the user) supplied two things this write-up needed, both checked here
+against the code and the raw data rather than taken on trust.
+
+### 1. The rate exponent is derivable, and the C208 "contradiction" dissolves
+
+Above, r = 0.1394 steepening through 2882880 is flagged as contradicting C208's flat
+throughput over 360360 to 3243240. They are consistent, and `coeff_bounds()`
+(`src/stage1/coeff.cpp:50-67`) says why. Verified line by line against that function:
+
+**Uncapped** (`norm_max_user < 1637.8 m0^0.7`, which this measurement forced on all five arms
+by fixing NORM at 7.6e29):
+
+    m0 = (N/a_d)^(1/5)                  ->  m0          ~ a_d^(-1/5)
+    skewness_min = (m0/norm_max)^(2/3)  ->  skewness_min ~ a_d^(-2/15)
+    coeff_max = norm_max/sqrt(skew_min) ->  coeff_max   ~ a_d^(+1/15)
+    target = coeff_max/m0               ->  target      ~ a_d^(+4/15)
+    p_max = sqrt(0.5/target)            ->  p_max       ~ a_d^(-2/15) = a_d^(-0.1333)
+
+Work per special-q root goes as pi(p_max) - pi(p_min) ~ p_max/ln(p_max) while collisions per
+root depend only weakly on p_max, so **hits/s ~ a_d^(+2/15) = a_d^(+0.1333)** against the
+**measured r = 0.1394** -- 4.5% apart, in the direction the ln term predicts. The measured
+rate is no longer an empirical constant; it is the norm law read off the code.
+
+**Capped** (`norm_max = 1637.8 m0^0.7`, which binds in production above a_d ~ 467,000 at this
+C198 and at *every* a_d >= 360360 on a C208):
+
+    norm_max ~ m0^0.7  ->  skewness_min ~ m0^0.2  ->  coeff_max ~ m0^0.6
+    target ~ m0^(-0.4) ~ a_d^(+0.08)  ->  p_max ~ a_d^(-0.04)
+
+3.3x flatter, so the rate refund collapses and theta*r falls from about 0.057 toward 0.016.
+**Fixing the norm at 7.6e29 is what isolated the tail slope c cleanly, and it is also what
+switched off the cap that flattens production throughput.** Both measurements were right
+about their own regime; this one does not describe production above the cap.
+
+### 2. Equal-time quantiles, which need no theta at all
+
+`theta` is identified below as the binding uncertainty. It can be avoided. Phase 1 measured
+`rate(a_d)` exactly, so arms can be compared at equal stage-1 time straight from
+`expE_<a_d>.txt`: read arm i at quantile `f0 * rate(2520)/rate(i)`, since more hits in the
+same time make its k-th best a rarer event in its own distribution. Recomputed here
+independently and reproducing the review's table to the digit:
+
+| a_d | n | f0=0.002 | f0=0.005 | f0=0.01 | f0=0.02 |
+|---|---|---|---|---|---|
+| 2520 | 35230 | 55.45 (k=70) | 55.78 (k=176) | 56.09 (k=352) | 56.36 (k=705) |
+| 55440 | 11091 | 55.47 (k=15) | 55.73 (k=37) | 56.01 (k=73) | 56.29 (k=147) |
+| 180180 | 27757 | 55.52 (k=32) | 55.85 (k=80) | 56.14 (k=160) | 56.39 (k=321) |
+| 720720 | 21060 | **55.22** (k=20) | 55.78 (k=49) | 56.08 (k=99) | 56.33 (k=197) |
+| 2882880 | 21996 | 55.51 (k=16) | 55.81 (k=41) | 56.06 (k=81) | 56.35 (k=162) |
+| | **spread** | 0.300 | **0.120** | **0.130** | **0.100** |
+
+**Over f0 = 0.005 to 0.02 the whole 1143x range of a_d sits inside 0.10-0.13 nats per unit
+time**, against 0.380 nats per *hit* at f0 = 0.002. The f0 = 0.002 row's 0.300 is 720720's
+k=20 reading, and the cause is worse than the review said: its top is **three** identical
+53.31 values, not two, plus pairs at 54.66, 55.13, 55.17 and 55.22 -- a handful of
+near-duplicate hits, which is also why its ranks 1-20 theta came out at 0.809.
+
+So the conclusion stands without the theta conversion that carried it: **the a_d ladder is
+already flat, and no further GPU time on a_d is worth spending.** The rule derived below
+(threshold 15.6, picking 360360) survives, but it is now a tie-break inside a 0.1-nat band
+rather than an optimisation.
+
+### 3. These arms ran at m64_s2.4, not production m48_s6.0
+
+`rate.sh` and `arms.sh` -- and `../20261231_ad_c198_sweep/sweep.sh`, and
+`../20261221_bloom_pass2/cap_sweep.sh` -- pass no `--p-max-mult`/`--p-scale`, so they used
+the compiled defaults, which are msieve's: `kMsievePScale = 2.4`, `kMsievePMaxMult = 64`
+(`src/stage1/search.h:123-126`). Production is 48 / 6.0 on every tier of
+`polyselect-defaults.json`. The a_d *scaling* is unaffected, p_max moving by a uniform 0.75x
+across all arms, but two absolute numbers are not:
+
+- The p ranges quoted here are legacy ones; production's p range is about **1.07x wider**
+  (`48(1 - 1/6.0)` against `64(1 - 1/2.4)`).
+- **`item6_scope.txt`'s headroom was overstated.** C217's 3,160,247-entry record was also
+  measured at m64_s2.4, so production is about **3.39M** against `kMaxSliceEntries =
+  4,000,000` -- reaching the cap needs about **1.22x** more p width, not the 1.32x computed
+  there. The review put it at 3.54M via a 1.12x factor; 1.07x is what the two formulas give.
+  Either way it is nearer than stated, and both sides reach the same recommendation: log
+  `record_size` and `slice_bits` on the coefficient line, which costs no GPU time.
+
 ## Items 4 and 6
 
 `skew_branches.txt`: the realizable-skew note's branches, exercised end to end in a real

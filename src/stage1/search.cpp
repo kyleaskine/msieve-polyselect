@@ -660,6 +660,13 @@ bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const
         out.engine.found_grows += bs.found_grows;
         out.engine.hash_caps += bs.hash_caps;
         out.engine.hash_cuts += bs.hash_cuts;
+        /* the largest record any batch had, and the geometry that record chose: a max, not
+           a sum, since it is a size and the cap applies to the biggest one */
+        if (bs.filter_record_size > out.engine.filter_record_size) {
+            out.engine.filter_record_size = bs.filter_record_size;
+            out.engine.filter_slice_bits = bs.filter_slice_bits;
+            out.engine.filter_chunk_records = bs.filter_chunk_records;
+        }
         out.engine.engine_ms += bs.engine_ms;
         out.found += found.size();
         out.found_peak = std::max<uint64_t>(out.found_peak, found.size());

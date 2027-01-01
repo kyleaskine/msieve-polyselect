@@ -26,7 +26,9 @@ QHI=1400000000
 # 4e8 of q, 8x phase 1's window. Sized from phase 1's first point rather than copied from
 # the published sweep: a_d 2520 measured 4,463 hits in 335 s over 5e7 of q at this norm, so
 # the published [1e9,2.1e9] would cost 2 h on that arm alone (small a_d has a much wider p
-# range -- 12.27M-29.45M against 2882880's 5.68M-13.64M -- which is the rate effect itself).
+# range -- 14.78M-35.46M against 2882880's 5.78M-13.87M at this script's 7.6e29 -- which is
+# the rate effect itself; the 12.27M-29.45M and 5.68M-13.64M first written here are the
+# ranges at the uncapped default 1.004e30, not at the norm these arms ran)
 # At 4e8 the slowest arm is about 45 min and yields about 36,000 hits, inside the published
 # arms' 31,749-78,673, so f0.002 rests on a comparable number of polynomials.
 # Equal q for every arm, not equal hits: the q range is held fixed so that any variation of

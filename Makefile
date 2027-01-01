@@ -20,6 +20,7 @@
 #   make gate-driver         M4 gate: import and ropt of the C188 and C194 inputs on the GPU, results and
 #                            every step's outputs against the reference (needs fixtures/large; RUNS="c188")
 #   make gate-stage1         M5 gate: GPU stage 1 against the msieve-s goldens in fixtures/stage1, with
+#                            MATCH_EMUL=1 to run it on the pre-Volta __match_any_sync emulation,
 #                            tiny capacities (every replay path), against the CPU reference on slices
 #                            covering the three transform kernels, and on 1 lane (blocking
 #                            waits) and 3 (polling) (M7), and special-q above 2^32 (Kleinjung's
@@ -63,8 +64,16 @@ RDC :=
 RDC_FILES := src/stage1/filter_bloom.cu
 REQ_CXXFLAGS  := -std=c++17 -ffp-contract=off -fno-fast-math -fopenmp -Wall -Wextra \
                  -Isrc -I$(BUILD) -MMD -MP
+# MATCH_EMUL=1 takes stage 1's pre-Volta __match_any_sync emulation (s1_match_any in
+# src/stage1/stage1_gpu.cu) on any architecture, so it can be checked against the goldens on
+# hardware that also has the intrinsic -- `make gate-stage1 MATCH_EMUL=1`. It lands in
+# REQ_NVCCFLAGS and so in BUILD_ID, which is what makes a run directory refuse to resume
+# across it rather than mixing the two.
+MATCH_EMUL ?=
+MATCH_EMUL_FLAG := $(if $(MATCH_EMUL),-DPS_MATCH_EMUL,)
 REQ_NVCCFLAGS := -std=c++17 -arch=sm_$(CUDA) -ccbin $(CXX) --fmad=false --ftz=false \
                  --prec-div=true --prec-sqrt=true -Isrc -I$(BUILD) -MMD -MP \
+                 $(MATCH_EMUL_FLAG) \
                  -Xcompiler -fopenmp,-ffp-contract=off,-fno-fast-math,-Wall
 LDLIBS    := -lgmp -lm
 

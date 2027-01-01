@@ -235,6 +235,46 @@ __device__ void store_hit_collision(Found *found_array, uint32 found_array_size,
     }
 }
 
+/* __match_any_sync, which scatter_roots_kernel below uses to aggregate a warp's writes into
+ * one atomic a bucket, is sm_70 and up: it is the only thing in this project that needs more
+ * than sm_50, and without this helper the whole program inherits its floor (every other .cu
+ * file compiles at sm_50). Below sm_70 the same mask comes from a ballot loop -- take the
+ * lowest still-unmatched lane's value, ballot for equality, let that group record its mask
+ * and retire -- which ends in at most 32 passes because each retires at least one distinct
+ * value. `todo` is warp-uniform (it starts uniform and is only ever cleared by a
+ * __ballot_sync result), so every participating lane runs the same number of iterations and
+ * the collectives inside are executed by the whole group, which is what makes them legal.
+ *
+ * The participating set is __activemask(), not a literal 0xFFFFFFFF: scatter_roots_kernel
+ * returns early twice before reaching here, so lanes have already retired, and naming a
+ * thread that is not participating is undefined. The sm_70+ branch keeps the reference's
+ * literal mask, so the shipped path on every card this has ever run on is byte for byte what
+ * it was; pre-Volta has no independent thread scheduling and reconverges anyway.
+ *
+ * Define PS_MATCH_EMUL to take the emulated path on any architecture. That is how the
+ * emulation is tested on hardware we actually have -- otherwise it would only ever run on
+ * cards too old to check it against, which is the sort of untested fallback this project
+ * does not allow. It changes NVCCFLAGS and so the build identity, so a run directory will
+ * not silently resume across it. */
+__device__ __forceinline__ uint32 s1_match_any(uint32 value)
+{
+#if defined(PS_MATCH_EMUL) || (defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 700)
+    const uint32 active = __activemask();
+    uint32 result = 0, todo = active;
+    while (todo) {
+        const uint32 leader = __ffs(todo) - 1u;
+        const uint32 lv = __shfl_sync(active, value, leader);
+        const uint32 same = __ballot_sync(active, value == lv) & active;
+        if (value == lv)
+            result = same;
+        todo &= ~same;
+    }
+    return result;
+#else
+    return __match_any_sync(0xFFFFFFFFu, value);
+#endif
+}
+
 __global__ void scatter_roots_kernel(const void *__restrict__ roots, uint32 root_bytes, uint32 N, uint32 max_per_bucket,
                                      uint32 key_bits, uint32 hash_bits, uint32 *__restrict__ bucket_count,
                                      uint32 *__restrict__ overflow_flag, uint64 *__restrict__ bucket_storage)
@@ -250,7 +290,7 @@ __global__ void scatter_roots_kernel(const void *__restrict__ roots, uint32 root
     /* warp-aggregated slots; the threads that returned above have exited, which the
        full-mask intrinsics allow (the reference's form) */
     const uint32 lane = threadIdx.x & 31u;
-    const uint32 mask = __match_any_sync(0xFFFFFFFFu, bucket);
+    const uint32 mask = s1_match_any(bucket);
     const uint32 leader = __ffs(mask) - 1u;
     const uint32 count = __popc(mask);
     uint32 base = 0;
@@ -709,6 +749,17 @@ struct Engine {
             in.entries = num_entries;
             in.plane = plane;
             in.size = n;
+            /* the same arithmetic bloom_filter_launch does, so the log reports the geometry
+               the filter actually ran on; both helpers are public for exactly this */
+            {
+                const uint32 nrec = plane ? (uint32)(plane / num_entries) : 0;
+                const uint32 rsz = nrec ? (uint32)(n / nrec) : 0;
+                if (rsz > st.filter_record_size) {
+                    st.filter_record_size = rsz;
+                    st.filter_slice_bits = bloom_filter_slice_bits(rsz);
+                    st.filter_chunk_records = bloom_filter_chunk_records(rsz, nrec);
+                }
+            }
             BloomFilterBuffers buf;
             buf.seen = bloom_seen.p;
             buf.dup = bloom_dup.p;
@@ -1209,6 +1260,15 @@ class GpuBackend : public CollisionBackend {
             st.dedup = pass.dedup;
             st.matched = pass.matched;
             st.bucket_max = pass.bucket_max;
+            /* the filter records these on `pass`, so they need carrying out like the rest;
+               max, not assign, for the same reason the comment above gives for +=: a lane
+               that gave the filter up has later turns with no geometry to report, and they
+               must not erase the turn that had one */
+            if (pass.filter_record_size > st.filter_record_size) {
+                st.filter_record_size = pass.filter_record_size;
+                st.filter_slice_bits = pass.filter_slice_bits;
+                st.filter_chunk_records = pass.filter_chunk_records;
+            }
             if (s != EngineStatus::Ok)
                 continue;
             const uint32_t count = L.stage[0].p1;

@@ -115,7 +115,13 @@ else:
             c_by_depth[col] = g[0]
             print("  %-10s %9.4f %9.5f %9.4f" % (col, g[0], g[2], g[3]))
 
-    # theta from the rank columns, ranks 1-20, where the winner actually sits
+    # theta from the rank columns, ranks 1-20, where the winner actually sits.
+    # NOTE: this is the FIRST theta estimate, and analysis.txt's 0.4141 is its output. It is
+    # not what the README reports: over ranks 1-20 theta scatters 0.23-0.81 between arms, so
+    # the README fits every rank in a window instead and gets 0.4083 on 1-1000 with sd
+    # 0.0216. That table was computed from the expE_*.txt files directly, not here. Kept as
+    # run, since analysis.txt is its transcript -- and superseded twice over, because the
+    # equal-time comparison the README now leads with needs no theta at all.
     RANKS = [1, 2, 5, 10, 20]
     thetas = []
     for ad in sorted(rows):
