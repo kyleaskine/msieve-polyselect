@@ -42,6 +42,13 @@ if ! stage1; then
 fi
 run_seconds=$(echo "$t0 $(date +%s.%N)" | awk '{ printf "%.2f", $2 - $1 }')
 snapshot log > "$work/want"
+# kept for two checks below that $run can no longer serve: the --q-slices comparison
+# (canonical, records sorted whole) and the quarter window's "distinct hits" test (raw)
+canonical() { # a hit file's records sorted bytewise, as gate_stage1.sh does it
+    awk 'BEGIN { RS = ""; ORS = "\n" } { gsub(/\n/, "\001"); print }' "$1" | LC_ALL=C sort | tr '\001' '\n'
+}
+canonical "$run/stage1/hits.ms" > "$work/plain.ms"
+cp "$run/stage1/hits.ms" "$work/plain_raw.ms"
 units=$(grep -c "found .* polys" "$log")
 polys=$(grep -o '"polynomials": [0-9]*' "$run/stage1/summary.json" | cut -d' ' -f2)
 echo "crash_stage1: uninterrupted run in $run_seconds s, $units units, $polys polynomials"
@@ -218,6 +225,110 @@ for bad in "--qmin 4294967296" "--qmin 6000 --qmax 5000" "--qmin 4294967296 --qm
         fail=$((fail + 1))
     fi
 done
+# --q-slices (sub-coefficient units, STANDALONE_PLAN.md M8 Piece 1): above 1 without a
+# pinned --aprog it is refused before its settings are written, because with the automatic
+# offset planes a sliced search does not find the same hits as an unsliced one
+# (measurements/20270101_slice_parity/); values outside 1..1024 are the usage error.
+for bad in "--q-slices 4" "--q-slices 1025 --aprog 1" "--q-slices 99999 --aprog 1"; do
+    trials=$((trials + 1))
+    rm -rf "$work/bad"
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$work/bad" --n "$n" --min-coeff 60 --max-coeff 120 --qmax 5000 $bad \
+        --cpu-reference > "$work/bad.out" 2>&1
+    status=$?
+    cat "$work/bad.out" >> "$log"
+    want=1
+    case $bad in *1025* | *99999*) want=2 ;; esac
+    if [ "$status" -ne "$want" ] || [ -e "$work/bad/stage1/settings.json" ]; then
+        echo "crash_stage1: '$bad' wasn't refused before its settings were written (status $status, want $want)"
+        fail=$((fail + 1))
+    elif [ "$bad" = "--q-slices 4" ] && ! grep -q "needs an explicit --aprog" "$work/bad.out"; then
+        echo "crash_stage1: '$bad' was refused without the --aprog reason"
+        fail=$((fail + 1))
+    fi
+done
+# slicing each coefficient's q window into 4 finds the same polynomials as not slicing it,
+# in 4x the units. This is the CPU half of `make gate-stage1 STEPS=slices`, which checks
+# the same on the GPU. --aprog 1 is already in $args, as the slicing guard requires.
+trials=$((trials + 1))
+rm -rf "$run"
+if ! stage1 --q-slices 4; then
+    echo "crash_stage1: the --q-slices 4 run failed; see $log"
+    fail=$((fail + 1))
+else
+    canonical "$run/stage1/hits.ms" > "$work/sliced.ms"
+    if ! cmp -s "$work/sliced.ms" "$work/plain.ms"; then
+        echo "crash_stage1: --q-slices 4 changed the polynomials found"
+        fail=$((fail + 1))
+    elif ! grep -q '"q_slices": 4' "$run/stage1/settings.json"; then
+        echo "crash_stage1: --q-slices 4 wasn't recorded in the run's settings"
+        fail=$((fail + 1))
+    elif [ "$(grep -c 'coeff .* \[./4\]' "$run/logs/stage1.log")" -lt 4 ]; then
+        echo "crash_stage1: --q-slices 4 didn't name the slices in logs/stage1.log"
+        fail=$((fail + 1))
+    fi
+fi
+# a sliced run that reaches its target records which slice it stopped at, not just the a_d:
+# with 4 slices the bare a_d names four units, and at C217's 128 it would name a day's work
+trials=$((trials + 1))
+rm -rf "$run"
+if ! stage1 --q-slices 4 --num-polys 8; then
+    echo "crash_stage1: the --q-slices 4 --num-polys 8 run failed; see $log"
+    fail=$((fail + 1))
+elif ! grep -q '"stopped_at_slice": [0-9]' "$run/stage1/summary.json"; then
+    echo "crash_stage1: a sliced run that stopped didn't record stopped_at_slice"
+    fail=$((fail + 1))
+fi
+# and an unsliced run does not write the key at all, so its summary.json keeps the shape
+# every existing run has
+trials=$((trials + 1))
+rm -rf "$run"
+if ! stage1 --num-polys 8; then
+    echo "crash_stage1: the --num-polys 8 rerun failed; see $log"
+    fail=$((fail + 1))
+elif grep -q 'stopped_at_slice' "$run/stage1/summary.json"; then
+    echo "crash_stage1: an unsliced run wrote stopped_at_slice"
+    fail=$((fail + 1))
+fi
+# a coefficient whose special-q range the window misses entirely is still counted and named
+# once, not reported as a narrow slice S times: q from 3e8 misses a_d 60 (its size formula
+# stops at 268,565,014) and reaches the rest, so 1 unit is skipped unsliced and 4 sliced
+for sl in "" "--q-slices 4"; do
+    trials=$((trials + 1))
+    rm -rf "$work/missed"
+    # shellcheck disable=SC2086
+    "$bin" stage1 --run-dir "$work/missed" --n "$n" --min-coeff 60 --max-coeff 400 \
+        --qmin 300000000 --qmax 300050000 --aprog 1 $sl --cpu-reference > "$work/missed.out" 2>&1
+    status=$?
+    cat "$work/missed.out" >> "$log"
+    want=1
+    [ -n "$sl" ] && want=4
+    if [ "$status" -ne 0 ]; then
+        echo "crash_stage1: the missed-coefficient run '$sl' failed (status $status)"
+        fail=$((fail + 1))
+    elif ! grep -q "^$want units\? skipped: the q window misses" "$work/missed.out"; then
+        echo "crash_stage1: '$sl' didn't report $want skipped unit(s)"
+        fail=$((fail + 1))
+    elif [ "$(grep -c 'coeff 60: skipped:' "$work/missed.out")" -ne 1 ]; then
+        echo "crash_stage1: '$sl' named the missed coefficient $(grep -c 'coeff 60: skipped:' "$work/missed.out") times, want once"
+        fail=$((fail + 1))
+    elif grep -q 'no special-q in this slice' "$work/missed.out"; then
+        echo "crash_stage1: '$sl' reported a missed coefficient as a narrow slice"
+        fail=$((fail + 1))
+    fi
+done
+# a window with fewer special-q than slices: the slices that get none commit with no hits
+# rather than running a search with qmax below qmin, and the run still finishes
+trials=$((trials + 1))
+rm -rf "$work/narrow"
+"$bin" stage1 --run-dir "$work/narrow" --n "$n" --min-coeff 60 --max-coeff 120 --qmin 1 --qmax 2 \
+    --q-slices 4 --aprog 1 --cpu-reference > "$work/narrow.out" 2>&1
+status=$?
+cat "$work/narrow.out" >> "$log"
+if [ "$status" -ne 0 ] || ! grep -q "no special-q in this slice" "$work/narrow.out"; then
+    echo "crash_stage1: --qmin 1 --qmax 2 --q-slices 4 didn't commit its empty slices (status $status)"
+    fail=$((fail + 1))
+fi
 # --no-q-bound: without an explicit --qmax it is refused before its settings are written;
 # with one, a window past every unit's size formula (which stops below 4e8 here) is
 # searched and recorded (its top as "qmax_absolute", which builds from before the flag
@@ -272,7 +383,7 @@ trials=$((trials + 1))
 if ! "$bin" stage1 --run-dir "$quarter" $args --offset-alpha 0.25 >> "$log" 2>&1 ||
     ! grep -q '"aprog_quarter": 1' "$quarter/stage1/settings.json" ||
     grep -q '"aprog":' "$quarter/stage1/settings.json" ||
-    cmp -s "$quarter/stage1/hits.ms" "$run/stage1/hits.ms"; then
+    cmp -s "$quarter/stage1/hits.ms" "$work/plain_raw.ms"; then
     echo "crash_stage1: the quarter window did not record distinct hits and settings"
     fail=$((fail + 1))
 fi

@@ -37,15 +37,18 @@
 #              Kleinjung's check, none may share a factor with q, and hits must come;
 #              then a window at 10x against the CPU reference, hits.ms byte for
 #              byte, with at least one hit
+#   slices     --q-slices: the golden's C157 window with --aprog 1, whole against 8
+#              slices, whose hits must be the same set; plus the slices in the log, the
+#              count in settings.json, and no key at all in the unsliced run's
 #
-#   sh tests/gate_stage1.sh [STEP...]       default: golden caps reference lanes wide nobound
+#   sh tests/gate_stage1.sh [STEP...]  default: golden caps reference lanes wide nobound slices
 #
 # Each GPU run first checks the GPU is free (tests/gpu_free.sh: never alongside CUDA
 # linear algebra). BIN selects the build; WORK (default build/gate_stage1) holds the runs.
 cd "$(dirname "$0")/.." || exit 1
 bin=${BIN:-build/polyselect}
 work=${WORK:-build/gate_stage1}
-steps=${*:-golden caps reference lanes wide nobound}
+steps=${*:-golden caps reference lanes wide nobound slices}
 mkdir -p "$work"
 fail=0
 
@@ -348,6 +351,42 @@ EOF
                 echo "gate_stage1: $name: GPU and CPU reference identical at 10x the formula's bound ($(grep -c '^n: ' "$work/${name}_gpu/stage1/hits.ms") polynomials)"
             else
                 echo "gate_stage1: $name: the GPU's hits differ from the CPU reference's"
+                fail=$((fail + 1))
+            fi
+        else
+            fail=$((fail + 1))
+        fi ;;
+    slices)
+        # Sub-coefficient work units (STANDALONE_PLAN.md, M8 Piece 1): cutting a
+        # coefficient's special-q window into slices must not change the hits it finds.
+        # Compared against an unsliced run of the same window rather than against the
+        # golden's md5, because both arms pin --aprog 1 and the golden was made with the
+        # automatic offset planes, which find one record more on this window (12,739
+        # against 12,738: measurements/20270101_slice_parity/). Pinning is what the guard
+        # requires, and is why the parity is exact rather than near.
+        # shellcheck disable=SC2046
+        if run_stage1 slices_plain $(golden_args fixtures/stage1/c157_420.json) --aprog 1 &&
+            run_stage1 slices_8 $(golden_args fixtures/stage1/c157_420.json) --aprog 1 --q-slices 8; then
+            plain=$(canonical "$work/slices_plain/stage1/hits.ms" | md5sum | cut -d' ' -f1)
+            eight=$(canonical "$work/slices_8/stage1/hits.ms" | md5sum | cut -d' ' -f1)
+            n_plain=$(grep -c '^n: ' "$work/slices_plain/stage1/hits.ms")
+            n_eight=$(grep -c '^n: ' "$work/slices_8/stage1/hits.ms")
+            if [ "$plain" = "$eight" ]; then
+                echo "gate_stage1: slices: 8 slices found the same $n_eight polynomials as one ($plain)"
+            else
+                echo "gate_stage1: slices: 8 slices found $n_eight polynomials ($eight), one found $n_plain ($plain)"
+                fail=$((fail + 1))
+            fi
+            # the slices really ran: 8 units, each named in the log, and recorded in settings
+            tagged=$(grep -c 'coeff .* \[./8\]' "$work/slices_8/logs/stage1.log")
+            if [ "$tagged" -ne 8 ] || ! grep -q '"q_slices": 8' "$work/slices_8/stage1/settings.json"; then
+                echo "gate_stage1: slices: $tagged of 8 slices in the log, or q_slices missing from settings.json"
+                fail=$((fail + 1))
+            fi
+            # and an unsliced run still records nothing, so its settings -- and its
+            # checkpoint identity -- are what they were before slicing existed
+            if grep -q 'q_slices' "$work/slices_plain/stage1/settings.json"; then
+                echo "gate_stage1: slices: an unsliced run wrote a q_slices key"
                 fail=$((fail + 1))
             fi
         else

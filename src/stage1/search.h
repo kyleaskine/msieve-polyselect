@@ -225,6 +225,38 @@ struct CoeffRanges {
 };
 CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o);
 
+/* Sub-coefficient work units (STANDALONE_PLAN.md, M8 Piece 1): slice `slice` of `slices`
+   over a coefficient's effective special-q window, which is CoeffRanges' [q_lo, q_hi] --
+   already cut by the size formula's bound and the audit window, so slices are taken from
+   what the coefficient will really search rather than from the raw --qmin/--qmax.
+   Equal width in q, which is near-equal work because the roots of a q are flat on average:
+   a midpoint split of the C157 golden window gave 2,276,396 roots against 2,157,620
+   (measurements/20270101_slice_parity/). The bounds are a function of the window and the
+   slice index alone, computed in 128 bits because q_hi reaches kStage1QLimit = 2^62 and
+   slice * width would overflow 64 -- so every machine derives the same boundaries and
+   canonical-v1 holds across them.
+   `empty` marks a slice with no special-q at all: a window narrower than `slices`, or a
+   coefficient whose bound misses the window entirely (q_lo > q_hi, which
+   check_window_reaches already treats as "missed"). The caller commits such a unit with no
+   hits instead of calling the search with an impossible window.
+   NB a sliced search must pin `aprog`: with the automatic offset-plane expansion the hit
+   set depends on the partition, because only a batch below a third of the batch size
+   expands and that is the tail, one per search_coefficient call. Slicing gives each slice
+   its own tail. measurements/20270101_slice_parity/ has the numbers. */
+struct QSlice {
+    uint64_t q_lo = 0, q_hi = 0;
+    bool empty = true;
+};
+QSlice q_slice(const CoeffRanges &r, uint32_t slice, uint32_t slices);
+
+inline constexpr uint32_t kMinQSlices = 1;
+inline constexpr uint32_t kMaxQSlices = 1024;
+
+inline bool is_valid_q_slices(long long v)
+{
+    return v >= (long long)kMinQSlices && v <= (long long)kMaxQSlices;
+}
+
 /* Search one coefficient (c from coeff_bounds). logfile gets msieve's coefficient line.
    stop: checked between batches; when set the search ends early and returns false (the
    result is incomplete). The batches are made in order on this thread, which also

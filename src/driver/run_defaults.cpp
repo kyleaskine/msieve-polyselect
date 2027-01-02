@@ -90,6 +90,28 @@ void search_defaults(const Json &row, Stage1Args &a)
             a.p_max_mult = pm;
         }
     }
+    /* Offset planes per progression. A tier that slices must pin this: with the automatic
+       expansion only a search_coefficient call's tail batch gets extra planes, so slicing
+       would change the hit set (measurements/20270101_slice_parity/). Stage 1 refuses the
+       pair rather than pinning silently, so a tier naming q_slices names aprog too. */
+    if (a.aprog < 0) {
+        if (const Json *v = row.find("aprog")) {
+            const long long ap = v->as_int();
+            if (ap < 1 || ap > 5)
+                throw RunError("aprog must be from 1 to 5");
+            a.aprog = ap;
+        }
+    }
+    /* Sub-coefficient work units: slices of each coefficient's special-q window, so the
+       run can stop partway through one (STANDALONE_PLAN.md, M8 Piece 1). */
+    if (a.q_slices < 0) {
+        if (const Json *v = row.find("q_slices")) {
+            const long long qs = v->as_int();
+            if (!s1::is_valid_q_slices(qs))
+                throw RunError("q_slices must be from 1 to 1024");
+            a.q_slices = qs;
+        }
+    }
 }
 
 void sieve_defaults(const Json &row, PipelineSettings &s, const std::set<std::string> &given)
@@ -204,8 +226,16 @@ void print_number_settings(FILE *out, const std::string &dir, const Json &settin
         if (c.at("multiplier").as_int())
             coeffs += ", multiplier " + c.at("multiplier").number_text();
     }
-    const std::string stop = stage1.at("num_polys").as_int() == 0 ? "full coefficient range" :
-        "hit target " + stage1.at("num_polys").number_text() + " (whole coefficients)";
+    /* The granularity the run commits, stops and resumes at. Printed whether or not there
+       is a hit target: slicing costs per-slice setup (about 6.2 s at C217) and changes
+       where a resume picks up even on a full coefficient range. */
+    const Json *slices = q.find("q_slices");
+    const std::string grain = slices ? slices->number_text() + " slices a coefficient"
+                                     : "whole coefficients";
+    const std::string stop = (stage1.at("num_polys").as_int() == 0 ? "full coefficient range"
+                                                                   : "hit target " +
+                                  stage1.at("num_polys").number_text()) +
+                             " (" + grain + ")";
     const bool absolute = q.has("qmax_absolute") || q.has("bound");
     const std::string &top = q.at(q.has("qmax_absolute") ? "qmax_absolute" : "qmax").number_text();
     fprintf(out, "C%zu  run directory %s\n", stage1.at("n").number_text().size(), dir.c_str());
@@ -216,6 +246,10 @@ void print_number_settings(FILE *out, const std::string &dir, const Json &settin
     std::string prog;
     if (const Json *p = stage1.find("progression"))
         prog = ", p mult " + p->at("p_max_mult").number_text() + " scale " + p->at("p_scale").number_text();
+    const bool quarter = q.has("aprog_quarter");
+    if (q.at(quarter ? "aprog_quarter" : "aprog").as_int())
+        prog += ", aprog " + q.at(quarter ? "aprog_quarter" : "aprog").number_text() +
+                (quarter ? " (quarter window)" : "");
     fprintf(out, "Stage 1: a_d %s, q %s..%s (%s)%s, %s\n",
             coeffs.c_str(), q.at("qmin").number_text().c_str(), top.c_str(),
             absolute ? "absolute" : "also bounded per coefficient", prog.c_str(), stop.c_str());

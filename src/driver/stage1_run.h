@@ -23,6 +23,14 @@ struct Stage1Args {
     std::string n, min_coeff, max_coeff, coeff_list, stage1_norm;
     long long num_polys = -1;
     long long coeff_mult = -1, qmin = -1, qmax = -1, aprog = -1;
+    /* --q-slices: sub-coefficient work units (STANDALONE_PLAN.md, M8 Piece 1). Each
+       coefficient's effective special-q window is cut into this many equal-width slices,
+       and each slice is a unit of its own in hits.log, so stage 1 can stop partway through
+       a coefficient. -1 means not given and resolves to 1, which is the old behaviour
+       exactly: one unit per coefficient, and the key stays out of settings.json so
+       pre-existing runs resume byte-identically. Needs an explicit --aprog above 1:
+       see s1::q_slice. */
+    long long q_slices = -1;
     int offset_alpha_percent = -1; /* --offset-alpha, single-offset experiment */
     double p_scale = 0;            /* --p-scale X in (1, 1000]; 0 -> compiled default */
     long long p_max_mult = -1;     /* --p-max-mult M in [1, 1024]; -1 -> compiled default */
@@ -116,7 +124,8 @@ class Stage1Job {
     Stage1Args a_;
     Mpz n_;
     double norm_ = 0;
-    std::vector<std::string> ads_;
+    std::vector<std::string> ads_; /* one per unit: each a_d repeated slices_ times */
+    uint32_t slices_ = 1;          /* --q-slices: sub-coefficient units per coefficient */
     std::string new_settings_; /* a new run's settings.json, written by open() */
     std::string checkpoint_identity_; /* stage 1 settings and the current build */
     uint64_t target_ = 0;

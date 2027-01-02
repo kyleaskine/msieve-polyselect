@@ -163,7 +163,7 @@ for w in $workloads; do
     [ -n "$engine" ] || engine="?"
     width=$(sed -n 's/.* other \([0-9]*\) - \([0-9]*\)$/\1 \2/p' "$log" | awk '{ print $2 - $1 }')
     # shellcheck disable=SC2046 # the line's four numbers
-    set -- $(sed -n 's/^coeff [0-9]*: \([0-9]*\) polys in \([0-9.]*\) s; [0-9]* batches, \([0-9]*\) q roots of \([0-9]*\),.*/\1 \2 \3 \4/p' "$log")
+    set -- $(sed -n 's/^coeff [0-9]*\( \[[0-9]*\/[0-9]*\]\)\{0,1\}: \([0-9]*\) polys in \([0-9.]*\) s; [0-9]* batches, \([0-9]*\) q roots of \([0-9]*\),.*/\2 \3 \4 \5/p' "$log")
     polys=$1 secs=$2 roots=$3 total=$4
     sha=$(sed -n 's/.*"hits_sha256": *"\([0-9a-f]*\)".*/\1/p' "$rd/stage1/summary.json")
     if [ -z "$secs" ] || [ -z "$width" ] || [ "$roots" != "$total" ]; then

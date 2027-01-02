@@ -333,6 +333,26 @@ CoeffRanges coefficient_ranges(const Coeff &c, const SearchOptions &o)
     return r;
 }
 
+QSlice q_slice(const CoeffRanges &r, uint32_t slice, uint32_t slices)
+{
+    QSlice s;
+    /* q_lo > q_hi is the coefficient whose special-q range the window misses; it has no
+       slices at all, and every one of them is empty rather than the whole width */
+    if (slices == 0 || slice >= slices || r.q_lo > r.q_hi)
+        return s;
+    /* 128-bit: q_hi reaches 2^62 (kStage1QLimit), so width * slice overflows 64 bits for
+       any slices > 1 at the top of the range */
+    const unsigned __int128 width = (unsigned __int128)(r.q_hi - r.q_lo) + 1;
+    const uint64_t lo = r.q_lo + (uint64_t)(width * slice / slices);
+    const uint64_t end = r.q_lo + (uint64_t)(width * (slice + 1) / slices);
+    if (lo >= end)
+        return s; /* fewer q in the window than slices: this one got none */
+    s.q_lo = lo;
+    s.q_hi = end - 1;
+    s.empty = false;
+    return s;
+}
+
 bool search_coefficient(const Mpz &n, Coeff &c, CollisionBackend &backend, const SearchOptions &o,
                         CoeffResult &out, FILE *logfile, const std::atomic<bool> *stop,
                         const std::function<void(uint64_t, uint64_t, double)> &progress,

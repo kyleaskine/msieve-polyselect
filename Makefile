@@ -27,7 +27,9 @@
 #                            exact check on two GPU windows, a CPU-reference window of about 5 min),
 #                            and --no-q-bound past the size formula's bound (the same checks on a
 #                            window at 10x the bound, about 40 s, and a CPU-reference window, about
-#                            80 s) (STEPS="golden caps reference lanes wide nobound")
+#                            80 s), and --q-slices (the golden's C157 window with --aprog 1, whole
+#                            against 8 slices: the same hits, about 1 min)
+#                            (STEPS="golden caps reference lanes wide nobound slices")
 #   make gate-run            M6 gate: polyselect run --stream on a bounded C194 search on the GPU,
 #                            against the batch path (stage1, import --policy canonical-v1, ropt) and
 #                            the default run (the e0 after stage 1), and killed in stage 1, the e0

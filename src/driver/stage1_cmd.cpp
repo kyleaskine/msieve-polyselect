@@ -99,6 +99,7 @@ std::atomic<bool> g_stage1_hard_stop{false};
 const char *const kStage1Usage =
     "  [--n N] [--min-coeff A] [--max-coeff B] [--coeff-mult M | --coeff-list FILE] [--num-polys K]\n"
     "  [--stage1-norm X] [--qmin Q] [--qmax Q] [--no-q-bound] [--aprog K] [--dev N] [--lanes K]\n"
+    "  [--q-slices S (1..1024; sub-coefficient units, needs --aprog)]\n"
     "  [--p-scale X (1..1000)] [--p-max-mult M (1..1024)]\n"
     "  [--offset-alpha 0.50|0.25 (requires --aprog 1)]\n"
     "  [--gpu-wait poll|block] [--checkpoint-batches N (default 4096, 0 skips checkpoint writes)]\n"
@@ -234,6 +235,24 @@ Json make_settings(const Stage1Args &a, Mpz &n, double &norm, const Json *inheri
     /* Replace the required aprog key for the quarter window so older builds
        fail closed even with --allow-other-build. */
     q.set(a.offset_alpha_percent == 25 ? "aprog_quarter" : "aprog", Json::integer(a.aprog > 0 ? a.aprog : 0));
+    /* Sub-coefficient units. Recorded only above 1, so a run that does not slice keeps the
+       settings -- and so the checkpoint identity -- it had before this setting existed.
+       A sliced search must pin aprog: with the automatic expansion only a batch below a
+       third of the batch size gets extra offset planes, and that is the tail, one per
+       search_coefficient call, so slicing gives each slice its own and the hit set becomes
+       a function of the partition (measurements/20270101_slice_parity/). Refused rather
+       than pinned silently: on the jobs slicing is for, quietly changing the offsets
+       searched is a quality change nobody asked for. */
+    const long long q_slices = a.q_slices > 0 ? a.q_slices : 1;
+    if (!s1::is_valid_q_slices(q_slices))
+        throw RunError("--q-slices must be from 1 to 1024");
+    if (q_slices > 1) {
+        if (a.aprog <= 0)
+            throw RunError("--q-slices above 1 needs an explicit --aprog: with the automatic offset planes a "
+                           "sliced search does not find the same hits as an unsliced one "
+                           "(measurements/20270101_slice_parity/)");
+        q.set("q_slices", Json::integer(q_slices));
+    }
     s.set("audit", q);
     Json batch = Json::object();
     s1::SearchOptions dflt;
@@ -282,7 +301,8 @@ bool any_given(const Stage1Args &a)
 {
     return !a.n.empty() || !a.min_coeff.empty() || !a.max_coeff.empty() || !a.coeff_list.empty() ||
            !a.stage1_norm.empty() || a.num_polys >= 0 || a.coeff_mult >= 0 || a.qmin >= 0 || a.qmax >= 0 ||
-           a.aprog >= 0 || a.offset_alpha_percent >= 0 || a.p_scale > 0 || a.p_max_mult >= 0 || a.no_q_bound;
+           a.aprog >= 0 || a.offset_alpha_percent >= 0 || a.p_scale > 0 || a.p_max_mult >= 0 ||
+           a.no_q_bound || a.q_slices >= 0;
 }
 
 const char *saved_aprog_key(const Json &audit)
@@ -333,6 +353,8 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
         throw RunError("this run has an absolute q window; give --no-q-bound with --qmax to repeat its cap");
     }
     if (a.aprog < 0) a.aprog = audit.at(aprog_key).as_int();
+    if (a.q_slices < 0)
+        a.q_slices = audit.has("q_slices") ? audit.at("q_slices").as_int() : 1;
     if (a.offset_alpha_percent < 0 && audit.has("aprog_quarter"))
         a.offset_alpha_percent = 25;
     if (a.stage1_norm.empty()) a.stage1_norm = saved->at("stage1_norm").number_text();
@@ -350,6 +372,8 @@ Json number_stage1_settings(Stage1Args a, const Json *saved)
         q.set("qmin", audit.at("qmin"));
         q.set("qmax_absolute", audit.at("qmax"));
         q.set(aprog_key, audit.at(aprog_key));
+        if (const Json *sl = audit.find("q_slices"))
+            q.set("q_slices", *sl);
         expected.set("audit", q);
     }
     if (wanted != expected)
@@ -392,7 +416,11 @@ int parse_stage1_arg(int argc, char **argv, int &i, Stage1Args &a, const char *c
     else if (s == "--no-q-bound")
         a.no_q_bound = true;
     else if (s == "--aprog" && has)
-        ok = num(a.aprog) && a.aprog >= 1 && a.aprog <= 5;
+        /* 0 is "automatic", the value an unpinned run records -- the only way back once a
+           defaults tier pins it (a sliced tier must) */
+        ok = num(a.aprog) && a.aprog >= 0 && a.aprog <= 5;
+    else if (s == "--q-slices" && has)
+        ok = num(a.q_slices) && s1::is_valid_q_slices(a.q_slices);
     else if (s == "--p-scale" && has) {
         char *end = nullptr;
         const char *value = argv[++i];
@@ -508,6 +536,14 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
     }
     so_.aprog = (uint32_t)audit.at(aprog_key).as_int();
     so_.quarter_offset = audit.has("aprog_quarter");
+    if (const Json *sl = audit.find("q_slices")) {
+        const long long v = sl->as_int();
+        if (!s1::is_valid_q_slices(v) || v == 1)
+            throw RunError(run_.path(settings_rel) + ": q_slices must be from 2 to 1024 (1 is left out)");
+        if (so_.aprog == 0)
+            throw RunError(run_.path(settings_rel) + ": q_slices needs a pinned aprog");
+        slices_ = (uint32_t)v;
+    }
     /* --no-q-bound's first record (2026-11-24, before qmax_absolute): "bound": "none" */
     if (const Json *bound = audit.find("bound")) {
         if (bound->as_string() != "none")
@@ -530,6 +566,19 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
         so_.p_scale = s1::kMsievePScale;
         so_.p_max_mult = s1::kMsievePMaxMult;
     }
+    /* Sub-coefficient units: one entry per (coefficient, slice), the coefficient's own a_d
+       repeated, so unit idx is coefficient idx / slices_ and slice idx % slices_. The a_d
+       string stays bare on purpose -- hits.log's H/D frames, e0.log's "E <idx> <a_d>"
+       header and everything that reads them keep their format, and the slice shows in
+       settings.json and the coefficient's log line instead. */
+    if (slices_ > 1) {
+        std::vector<std::string> expanded;
+        expanded.reserve(ads_.size() * slices_);
+        for (const std::string &ad : ads_)
+            for (uint32_t k = 0; k < slices_; k++)
+                expanded.push_back(ad);
+        ads_ = std::move(expanded);
+    }
     if (!have)
         check_window_reaches();
 }
@@ -541,7 +590,10 @@ Stage1Job::Stage1Job(RunDir &run, Stage1Args a, const Json *resolved) : run_(run
 void Stage1Job::check_window_reaches() const
 {
     uint64_t widest = 0;
-    for (const std::string &ad : ads_) {
+    /* ads_ repeats each a_d once per slice; the window reaching a coefficient is a property
+       of the coefficient, so step over one entry per coefficient */
+    for (size_t k = 0; k < ads_.size(); k += slices_) {
+        const std::string &ad = ads_[k];
         s1::Coeff c;
         if (!c.high_coeff.set_str(ad) || mpz_sgn(c.high_coeff.get()) <= 0)
             return; /* run refuses it, with its unit */
@@ -599,6 +651,14 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         }
     };
     decide_stop();
+    /* " [k/S]" for a sliced run, empty otherwise, so logs/stage1.log keeps the exact
+       "coeff <a_d>: ..." shape it has always had when nothing is sliced and existing
+       parsers of it are untouched. 1-based, to read as "slice 1 of 64". */
+    auto slice_tag = [&](uint64_t idx) {
+        if (slices_ <= 1)
+            return std::string();
+        return " [" + std::to_string(idx % slices_ + 1) + "/" + std::to_string(slices_) + "]";
+    };
     s1::PartialCoeff partial(run_.path("stage1"), checkpoint_identity_);
     if (partial.truncated()) {
         const auto bytes = (unsigned long long)partial.truncated();
@@ -711,6 +771,9 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
     Stage1Interrupts interrupts;
     bool interrupted = false;
     uint64_t skipped = 0; /* units the q window missed, this invocation */
+    /* the coefficient whose "skipped" line has already been said, so a sliced run names it
+       once rather than once a slice; UINT64_MAX is "none yet" */
+    uint64_t missed_said = UINT64_MAX;
     for (uint64_t idx : todo) {
         if (hits.stopped() && idx > hits.stop_idx())
             continue;
@@ -723,6 +786,13 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             e.set("a_d", Json::string(ads_[idx]));
             e.set("unit", Json::integer((long long)idx));
             e.set("units", Json::integer((long long)ads_.size()));
+            if (slices_ > 1) {
+                /* 1-based, to match logs/stage1.log's "[k/S]" tag: a reader who sees
+                   slice 3 can grep "[3/8]" and land on it. (unit stays 0-based: it is the
+                   global unit index, not a slice number.) */
+                e.set("slice", Json::integer((long long)(idx % slices_ + 1)));
+                e.set("slices", Json::integer((long long)slices_));
+            }
             add_checkpoint(e);
             run_.status("stage1", e);
         };
@@ -738,12 +808,13 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
             const auto replays = checkpoint.saved.engine;
             const auto count = (unsigned long long)partial.records();
             checkpoint.on_resume = [&, p, replays, count] {
-                run_.say("[%s] coeff %s: resumed at batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
-                         time_stamp().c_str(), ad.c_str(), (unsigned long long)p.batches, (unsigned long long)p.roots,
+                run_.say("[%s] coeff %s%s: resumed at batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
+                         time_stamp().c_str(), ad.c_str(), slice_tag(idx).c_str(), (unsigned long long)p.batches,
+                         (unsigned long long)p.roots,
                          (unsigned long long)p.total, count, count == 1 ? "polynomial" : "polynomials");
-                fprintf(log_.get(), "coeff %s: restored batch %llu; saved replays (bucket/candidate/found) %u/%u/%u, "
+                fprintf(log_.get(), "coeff %s%s: restored batch %llu; saved replays (bucket/candidate/found) %u/%u/%u, "
                                     "hash caps/cuts %u/%u; timing and non-replay engine counters cover this invocation\n",
-                        ad.c_str(), (unsigned long long)p.batches, replays.bucket_grows, replays.candidate_grows,
+                        ad.c_str(), slice_tag(idx).c_str(), (unsigned long long)p.batches, replays.bucket_grows, replays.candidate_grows,
                         replays.found_grows, replays.hash_caps, replays.hash_cuts);
                 fflush(log_.get());
             };
@@ -752,14 +823,16 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
         checkpoint.save = [&](const s1::SearchPosition &p, const s1::CoeffResult &res) {
             partial.save(idx, p, res);
             const auto count = (unsigned long long)partial.records();
-            fprintf(log_.get(), "[%s] coeff %s: checkpointed batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
-                    time_stamp().c_str(), ad.c_str(), (unsigned long long)p.batches, (unsigned long long)p.roots,
+            fprintf(log_.get(), "[%s] coeff %s%s: checkpointed batch %llu, %llu/%llu special-q roots, %llu %s saved\n",
+                    time_stamp().c_str(), ad.c_str(), slice_tag(idx).c_str(), (unsigned long long)p.batches, (unsigned long long)p.roots,
                     (unsigned long long)p.total, count, count == 1 ? "polynomial" : "polynomials");
             fflush(log_.get());
             report_status();
         };
+        const std::string tag = slice_tag(idx); /* " [k/S]", or empty when nothing is sliced */
         if (ui) {
-            ui->update(RunProgress::stage1, "Stage 1", true, "a_d=%s, preparing special-q roots", ad.c_str());
+            ui->update(RunProgress::stage1, "Stage 1", true, "a_d=%s%s, preparing special-q roots", ad.c_str(),
+                       tag.c_str());
             report = [&](uint64_t done, uint64_t total, double seconds) {
                 if (!total)
                     return;
@@ -767,8 +840,8 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                 const double percent = complete ? 100.0 : std::min(99.9, 100.0 * done / total);
                 const uint64_t restored = checkpoint.position.roots;
                 if (!complete && (done <= restored || seconds < 0.5)) {
-                    ui->update(RunProgress::stage1, "Stage 1", false, "a_d=%s %.1f%%, estimating ETA",
-                               ad.c_str(), percent);
+                    ui->update(RunProgress::stage1, "Stage 1", false, "a_d=%s%s %.1f%%, estimating ETA",
+                               ad.c_str(), tag.c_str(), percent);
                     return;
                 }
                 double eta = complete ? 0.0 : seconds * (total - done) / (done - restored);
@@ -783,22 +856,79 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                     eta /= 60;
                     unit = "min";
                 }
-                ui->update(RunProgress::stage1, "Stage 1", complete, "a_d=%s %.1f%%, ETA %.*f %s",
-                           ad.c_str(), percent, precision, eta, unit);
+                ui->update(RunProgress::stage1, "Stage 1", complete, "a_d=%s%s %.1f%%, ETA %.*f %s",
+                           ad.c_str(), tag.c_str(), percent, precision, eta, unit);
             };
         }
         s1::Coeff c;
         if (!c.high_coeff.set_str(ads_[idx]) || mpz_sgn(c.high_coeff.get()) <= 0)
             throw RunError("a_d " + ads_[idx] + " isn't a positive integer");
         s1::coeff_bounds(c, n_, norm_);
+        /* This unit's special-q window. The slice is cut from CoeffRanges' effective
+           [q_lo, q_hi], so it is already inside the size formula's bound and the audit
+           window; feeding it back as qmin/qmax returns it unchanged whatever q_bound says,
+           since a subset of the bounded window is its own bound. */
+        s1::SearchOptions so = so_;
+        s1::QSlice win;
+        if (slices_ > 1) {
+            const s1::CoeffRanges r = s1::coefficient_ranges(c, so_);
+            win = s1::q_slice(r, (uint32_t)(idx % slices_), slices_);
+            if (win.empty) {
+                /* no special-q in this slice. Two quite different reasons, and the operator
+                   needs to be able to tell them apart: either the window misses this
+                   coefficient's special-q range outright, which is what the unsliced path
+                   reports as "skipped" and counts, or the window is simply narrower than
+                   slices_ so this one slice got none of it. Commit it empty either way --
+                   calling the search with an impossible window would mean a qmax below its
+                   qmin. */
+                const bool missed = r.q_lo > r.q_hi;
+                hits.commit_unit(idx, ads_[idx], {});
+                partial.discard();
+                if (ui) /* the progress line is already open: close it before run_.say prints */
+                    ui->finish(RunProgress::stage1);
+                if (missed) {
+                    /* Count every unit, so the closing "N units skipped" is in the same
+                       units as the message, but say why once a coefficient rather than
+                       repeating it 128 times at the C220 tier. */
+                    skipped++;
+                    if (missed_said != idx / slices_) {
+                        missed_said = idx / slices_;
+                        run_.say("[%s] coeff %s: skipped: the q window %llu - %llu misses its special-q range (1 - "
+                                 "%llu, or to the formula's %llu with --qmax above 2^32 - 1); all %u slices "
+                                 "committed with no hits\n",
+                                 time_stamp().c_str(), ads_[idx].c_str(), (unsigned long long)so_.qmin,
+                                 (unsigned long long)so_.qmax, (unsigned long long)r.special_q_max,
+                                 (unsigned long long)r.q_formula, slices_);
+                        fprintf(log_.get(), "coeff %s: skipped, all %u slices committed with no hits\n",
+                                ads_[idx].c_str(), slices_);
+                    }
+                } else {
+                    run_.say("[%s] coeff %s%s: no special-q in this slice; committed with no hits\n",
+                             time_stamp().c_str(), ads_[idx].c_str(), slice_tag(idx).c_str());
+                    fprintf(log_.get(), "coeff %s%s: empty slice, committed with no hits\n", ads_[idx].c_str(),
+                            slice_tag(idx).c_str());
+                }
+                fflush(log_.get());
+                /* the normal path's order: the stop is recorded before the frontier is
+                   published, so an out-of-order commit (--test-reverse) filling a gap
+                   cannot publish past a stop this unit has just caused */
+                decide_stop();
+                if (on_publish)
+                    on_publish(hits);
+                continue;
+            }
+            so.qmin = win.q_lo;
+            so.qmax = win.q_hi;
+        }
         s1::CoeffResult res;
         fprintf(log_.get(), "[%s] ", time_stamp().c_str());
-        const bool completed = s1::search_coefficient(n_, c, *backend, so_, res, log_.get(),
+        const bool completed = s1::search_coefficient(n_, c, *backend, so, res, log_.get(),
                                                        &g_stage1_hard_stop, report, &checkpoint);
         if (ui)
             ui->finish(RunProgress::stage1);
         if (!completed) {
-            fprintf(log_.get(), "coeff %s: stopped at batch %llu; durable batch %llu\n", ad.c_str(),
+            fprintf(log_.get(), "coeff %s%s: stopped at batch %llu; durable batch %llu\n", ad.c_str(),
+                    slice_tag(idx).c_str(),
                     (unsigned long long)res.batches, (unsigned long long)partial.position().batches);
             interrupted = true;
             break;
@@ -814,16 +944,17 @@ int Stage1Job::run(const std::function<void(const s1::HitLog &)> &on_publish)
                    (unsigned long long)r.q_formula);
             skipped++;
         }
-        run_.say("[%s] coeff %s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
-               ads_[idx].c_str(), res.records.size(), (unsigned long long)res.valid,
+        run_.say("[%s] coeff %s%s: found %zu polys (%llu valid collisions; %llu published)\n", time_stamp().c_str(),
+               ads_[idx].c_str(), slice_tag(idx).c_str(), res.records.size(), (unsigned long long)res.valid,
                (unsigned long long)hits.published_polys());
         fprintf(log_.get(),
-                "coeff %s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
+                "coeff %s%s: %zu polys in %.1f s; %llu batches, %llu q roots of %llu, %llu collisions "
                 "(peak %llu per batch), %llu admitted, %llu valid, %llu not coprime, %llu failed "
                 "Kleinjung's check, %llu over the norm, %llu expansions failed; engine %.3f s%s, "
                 "candidates %llu dedup %llu matched %llu, max bucket %u; replays: %u bucket, %u "
                 "candidate, %u found; hash caps %u, hash cuts %u; filter fallbacks %u; planes max %u (%llu multi); %s\n",
-                ads_[idx].c_str(), res.records.size(), res.seconds, (unsigned long long)res.batches,
+                ads_[idx].c_str(), slice_tag(idx).c_str(), res.records.size(), res.seconds,
+                (unsigned long long)res.batches,
                 (unsigned long long)res.qroots_done, (unsigned long long)res.qroots_total,
                 (unsigned long long)res.found, (unsigned long long)res.found_peak, (unsigned long long)res.admitted,
                 (unsigned long long)res.valid, (unsigned long long)res.not_coprime, (unsigned long long)res.crap,
@@ -870,6 +1001,12 @@ uint64_t Stage1Job::export_results()
     const std::string n_line = "n: " + n_.str() + "\n";
     const std::string ms_path = run_.path("stage1/hits.ms"), tmp_path = ms_path + ".tmp";
     const Json stopped_at = hits.stopped() ? Json::string(ads_[hits.stop_idx()]) : Json();
+    /* With slices the a_d alone does not say where the run stopped -- at C217's 128 slices
+       it names a 24-hour coefficient -- so a sliced run also records the slice. A separate
+       key, so stopped_at keeps meaning "the a_d" for everything that already reads it.
+       1-based, like the log's "[k/S]" tag and report_status's "slice". */
+    const Json stopped_at_slice =
+        hits.stopped() && slices_ > 1 ? Json::integer((long long)(hits.stop_idx() % slices_ + 1)) : Json();
 
     /* kept if an earlier export has the same units and its hits.ms is intact: a resume
        after stage 1 doesn't rewrite a file of several hundred MB */
@@ -881,6 +1018,7 @@ uint64_t Stage1Job::export_results()
             old = Json::parse(read_file(run_.path("stage1/summary.json")));
             same = old.at("n") == Json::integer(n_) && old.at("units").as_int() == (long long)ads_.size() &&
                    old.at("units_published").as_int() == (long long)published && old.at("stopped_at") == stopped_at &&
+                   (slices_ <= 1 || (old.find("stopped_at_slice") && *old.find("stopped_at_slice") == stopped_at_slice)) &&
                    sha256_file(ms_path) == old.at("hits_sha256").as_string();
         } catch (const std::exception &) {
             same = false; /* exported again */
@@ -921,6 +1059,8 @@ uint64_t Stage1Job::export_results()
     sum.set("units_published", Json::integer((long long)published));
     sum.set("polynomials", Json::integer((long long)polys));
     sum.set("stopped_at", stopped_at);
+    if (slices_ > 1)
+        sum.set("stopped_at_slice", stopped_at_slice);
     sum.set("hits_sha256", Json::string(ms_sha.hex()));
     run_.write_atomic("stage1/summary.json", sum.dump() + "\n");
     run_.status("stage1 complete", sum);

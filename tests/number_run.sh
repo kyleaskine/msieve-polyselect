@@ -169,6 +169,60 @@ grep -q 'p mult 48 scale 6.0' preview
 preview "$n" --run-dir prog-saved --p-max-mult 48 --p-scale 6
 refused 1 'stage 1 settings differ from this run' "$n" --run-dir prog-saved --p-scale 4 --show-settings
 refused 1 'stage 1 settings differ from this run' "$n" --run-dir prog-saved --p-max-mult 64 --show-settings
+# --q-slices / aprog: parsed from a search tier, shown in the preview, validated, and --
+# the point of the test -- NOT inherited by a run that already exists, so adding slices to
+# a tier cannot break a job started before it (search_defaults runs only when the run has
+# no stage1/settings.json; STANDALONE_PLAN.md, "Sub-coefficient work units").
+sed 's/"num_polys":16/"num_polys":16,"aprog":1,"q_slices":4/' defaults.json > slice-defaults.json
+"$bin" "$n" --cpu --show-settings --defaults slice-defaults.json > preview
+grep -q '4 slices a coefficient' preview
+grep -q 'aprog 1' preview
+"$bin" "$n" --cpu --show-settings --defaults defaults.json > preview
+grep -q 'whole coefficients' preview
+# --q-slices on the command line overrides the tier, both ways
+"$bin" "$n" --cpu --show-settings --defaults slice-defaults.json --q-slices 1 > preview
+grep -q 'whole coefficients' preview
+"$bin" "$n" --cpu --show-settings --defaults defaults.json --q-slices 8 --aprog 1 > preview
+grep -q '8 slices a coefficient' preview
+# a tier that slices without pinning aprog is refused by stage 1's guard, and out-of-range
+# counts by the tier reader
+sed 's/"num_polys":16/"num_polys":16,"q_slices":4/' defaults.json > slice-noaprog.json
+refused 1 'needs an explicit --aprog' "$n" --defaults slice-noaprog.json
+sed 's/"num_polys":16/"num_polys":16,"aprog":1,"q_slices":0/' defaults.json > bad-slices.json
+refused 1 'q_slices must be from 1 to 1024' "$n" --defaults bad-slices.json
+sed 's/"num_polys":16/"num_polys":16,"aprog":1,"q_slices":2000/' defaults.json > big-slices.json
+refused 1 'q_slices must be from 1 to 1024' "$n" --defaults big-slices.json
+sed 's/"num_polys":16/"num_polys":16,"aprog":9/' defaults.json > bad-aprog.json
+refused 1 'aprog must be from 1 to 5' "$n" --defaults bad-aprog.json
+test ! -e runs
+# a run started before the tier sliced resumes with its own settings, unsliced
+if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint "$bin" "$n" --run-dir preslice --cpu \
+    --max-coeff 120 --defaults defaults.json > first.out 2> first.log; then
+    exit 1
+else
+    test "$?" -eq 137
+fi
+if grep -q 'q_slices' preslice/selection.json; then
+    echo "number_run: a run from an unsliced tier recorded q_slices" >&2
+    exit 1
+fi
+"$bin" "$n" --cpu --show-settings --run-dir preslice --defaults slice-defaults.json > preview
+grep -q 'whole coefficients' preview
+if grep -q 'slices a coefficient' preview; then
+    echo "number_run: an existing run inherited the tier's new q_slices" >&2
+    exit 1
+fi
+# and a run started with slices keeps them on resume without the flag
+if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint "$bin" "$n" --run-dir sliced --cpu \
+    --max-coeff 120 --defaults slice-defaults.json > first.out 2> first.log; then
+    exit 1
+else
+    test "$?" -eq 137
+fi
+grep -q '"q_slices": 4' sliced/selection.json
+"$bin" "$n" --cpu --show-settings --run-dir sliced > preview
+grep -q '4 slices a coefficient' preview
+refused 1 'stage 1 settings differ from this run' "$n" --run-dir sliced --q-slices 8 --show-settings
 if POLYSELECT_CRASH_AT=pipeline_settings:after-checkpoint "$bin" "$n" --run-dir absolute --cpu \
     --no-q-bound --qmax 5000 --max-coeff 120 --defaults defaults.json > first.out 2> first.log; then
     exit 1

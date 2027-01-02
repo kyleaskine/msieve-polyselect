@@ -1123,6 +1123,84 @@ void check_host_search()
    it searches special-q with factors past that bound too (the factor base reaches the
    window's top), where the default skips the coefficient, and the host reference finds
    hits there, all valid. */
+/* q_slice: the slices of a window tile it exactly, degenerate windows give empty slices,
+   and the arithmetic holds at the top of the q range where 64 bits would overflow. */
+void check_q_slice()
+{
+    CoeffRanges r;
+    r.q_lo = 1;
+    r.q_hi = 135631423; /* the C157 golden's formula bound, as check_no_q_bound pins it */
+    for (uint32_t slices : {1u, 2u, 3u, 7u, 64u, 1024u}) {
+        uint64_t covered = 0, prev_end = 0;
+        bool first = true;
+        for (uint32_t k = 0; k < slices; k++) {
+            const QSlice w = q_slice(r, k, slices);
+            CHECK(!w.empty); /* the window is far wider than 1024 */
+            CHECK(w.q_lo <= w.q_hi);
+            CHECK(w.q_lo >= r.q_lo && w.q_hi <= r.q_hi);
+            if (first) {
+                CHECK(w.q_lo == r.q_lo); /* slice 0 owns q = 1: the trivial special-q */
+                first = false;
+            } else {
+                CHECK(w.q_lo == prev_end + 1); /* no gap, no overlap */
+            }
+            prev_end = w.q_hi;
+            covered += w.q_hi - w.q_lo + 1;
+        }
+        CHECK(prev_end == r.q_hi);                        /* the last slice reaches the top */
+        CHECK(covered == r.q_hi - r.q_lo + 1);            /* and together they are the window */
+    }
+    /* out of range, and a zero count, are empty rather than the whole window */
+    CHECK(q_slice(r, 0, 0).empty);
+    CHECK(q_slice(r, 5, 5).empty);
+    CHECK(q_slice(r, 99, 5).empty);
+
+    /* Fewer q than slices. Which slices get the q follows from the floor division, so pin
+       it rather than describe it loosely: with q_lo = 1, q_hi = 2 and 4 slices, slice k
+       spans [1 + 2k/4, 1 + 2(k+1)/4), so slices 1 and 3 get one q each and 0 and 2 get
+       none -- the trailing slice of each pair, not the leading ones. */
+    CoeffRanges tiny;
+    tiny.q_lo = 1;
+    tiny.q_hi = 2; /* the --qmin 1 --qmax 2 --q-slices 4 case */
+    uint32_t nonempty = 0;
+    for (uint32_t k = 0; k < 4; k++) {
+        const QSlice w = q_slice(tiny, k, 4);
+        CHECK(w.empty == (k % 2 == 0)); /* 0 and 2 empty, 1 and 3 one q each */
+        if (!w.empty) {
+            CHECK(w.q_lo == w.q_hi);
+            nonempty++;
+        }
+    }
+    CHECK(nonempty == 2);
+    CHECK(q_slice(tiny, 1, 4).q_lo == 1 && q_slice(tiny, 3, 4).q_lo == 2);
+    CHECK(!q_slice(tiny, 0, 2).empty && !q_slice(tiny, 1, 2).empty);
+    CHECK(q_slice(tiny, 0, 2).q_lo == 1 && q_slice(tiny, 1, 2).q_hi == 2);
+
+    /* a window the coefficient's bound misses entirely (check_window_reaches' test):
+       every slice is empty, not a 2^64-wide one from the underflow of q_hi - q_lo + 1 */
+    CoeffRanges missed;
+    missed.q_lo = 1000;
+    missed.q_hi = 999;
+    for (uint32_t k = 0; k < 4; k++)
+        CHECK(q_slice(missed, k, 4).empty);
+
+    /* the top of the documented q range: q_hi * slices overflows 64 bits, so the bounds
+       are computed in 128. kStage1QLimit is 2^62. */
+    CoeffRanges wide;
+    wide.q_lo = 1;
+    wide.q_hi = (1ull << 62) - 1;
+    uint64_t end = 0;
+    for (uint32_t k = 0; k < 1024; k++) {
+        const QSlice w = q_slice(wide, k, 1024);
+        CHECK(!w.empty && w.q_lo <= w.q_hi);
+        CHECK(k == 0 ? w.q_lo == 1 : w.q_lo == end + 1);
+        end = w.q_hi;
+    }
+    CHECK(end == wide.q_hi);
+    printf("q_slice: 1-1024 slices tile the window exactly, empty slices for a narrow or missed window, "
+           "and 128-bit bounds at the top of the q range\n");
+}
+
 void check_no_q_bound()
 {
     Mpz n;
@@ -1441,6 +1519,7 @@ int main(int, char **argv)
     check_partial_checkpoint();
     check_host_search();
     check_no_q_bound();
+    check_q_slice();
     check_host_backend_reuse();
     check_host_lanes();
     return check_done("test_stage1");
